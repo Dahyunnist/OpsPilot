@@ -153,3 +153,13 @@ Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 m
 manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增隔离断言。污染环境下，复合命令 `python -m pytest tests/test_lab_checkout_e2e.py tests/test_op1_shared_manifest.py -q -p no:cacheprovider` 通过：6 项及 3 子场景。该修复只影响测试子进程环境，不更改生产脚本或调用者环境。
 
 完整安全离线套件未能验收：清除进程级 Git 配置覆盖后，首先失败的是 `tests/test_agents.py::AgentTests::test_a2a_card_message_task_poll_and_message_idempotency`，最小单测复现为本机 loopback bind/connect 被系统拒绝（`PermissionError: [WinError 10013]`），与本次 manifest 改动无关。套件随后停在 `tests/test_mcp.py::MCPInteroperabilityTests::test_live_mcp_exposes_only_read_tools`；该单测独立运行超过 30 秒仍无测试结果。套件运行超过 60 秒无进展后已停止，只停止本次 pytest。两项环境限制均保留为未解决验收项，不通过修改断言掩盖。
+
+## 2026-11-30 连接池耗尽独立 Compose 复现
+
+既有宿主矩阵已覆盖连接池耗尽；本次补充单机制独立运行入口，不把旧矩阵证据说成新复现。`lab/run-op1-pool-exhaustion-isolated.ps1` 为每次运行生成独立 Compose project，依次测健康基线、连接池耗尽、恢复，并用 `finally` 只停止该 project，不删除卷。运行器只读取无 oracle 的 `injection-db-pool-exhaustion.json`；冻结的遥测快照不含真值，评分器继续独立读取垂直场景 oracle。
+
+公开摘要只含三阶段 HTTP 状态与耗时、遥测来源计数、快照 SHA-256、状态及清理结果；原始订单 ID 不进入摘要。摘要与 truth-free 遥测快照分开保存。新增静态回归覆盖随机 project、失败清理、卷保留及 injection/oracle 隔离；相关 4 项测试通过，两个 PowerShell 脚本解析通过。独立宿主运行被本机 Docker Engine 命名管道权限拒绝（`permission denied while trying to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine`）。预检先于 Compose 启动，故未启动容器；清理命令也无法访问 Engine，报告如实保留 `services_empty=false`，不声称清理已验收。失败摘要留在 Git 忽略的 `.tmp/op1-pool-exhaustion-docker-preflight-2.json`。宿主可用时运行：
+
+```powershell
+.\lab\run-op1-pool-exhaustion-isolated.ps1 -OutputFile .tmp\op1-pool-exhaustion-host.json
+```
