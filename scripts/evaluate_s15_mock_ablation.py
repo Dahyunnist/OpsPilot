@@ -48,6 +48,13 @@ CAUSE_NAMES = {
 }
 
 
+def _frozen_manifest_sha256(manifest_bytes: bytes) -> str:
+    """Hash frozen manifest using its original CRLF convention across checkouts."""
+    normalized_lf = manifest_bytes.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    canonical_crlf = normalized_lf.replace(b"\n", b"\r\n")
+    return hashlib.sha256(canonical_crlf).hexdigest()
+
+
 def _load_frozen_cases(benchmark_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, Any]]:
     manifest_path = benchmark_dir / "manifest.json"
     manifest_bytes = manifest_path.read_bytes()
@@ -56,7 +63,7 @@ def _load_frozen_cases(benchmark_dir: Path) -> tuple[dict[str, dict[str, Any]], 
     data_path = benchmark_dir / "test.jsonl"
     labels_path = benchmark_dir / "labels" / "test.json"
     actual_hashes = {
-        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "manifest_sha256": _frozen_manifest_sha256(manifest_bytes),
         "data_sha256": hashlib.sha256(data_path.read_bytes()).hexdigest(),
         "labels_sha256": hashlib.sha256(labels_path.read_bytes()).hexdigest(),
     }
