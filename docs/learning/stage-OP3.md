@@ -188,3 +188,10 @@ OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `co
 ## 2026-11-30 公共 manifest 成本投影回归
 
 合成 OP manifest 的 `cost_usd_estimate=null` 投影至公共 v2 时，normalizer 原先拒绝记录且不带 blocker。现在投影保留 null、`cost_status`、`cost_blocker` 与 null budget spend，并同步标记两个成本字段 blocked、conformance blocked。测试覆盖 unmeasured/blocked、缺原因、零值冒充、非有限值和 no-model null 拒绝。未打开现存报告、账单或 gold；未调用模型。
+
+
+## 2026-11-30 公共成本投影与 Windows socket 限制复核
+
+公共 v2 跨格式回归 15 项、14 个子场景通过；OP manifest 成本回归 8 项、10 个子场景通过；共享 run manifest 纯静态回归 10 项通过、1 项因读取 gold 的宿主快照验证而未运行；OP builder/no-model 定向回归 2 项、11 个子场景通过。投影保留 null/status/blocker，成本与 budget spend 均标 blocked；source failure 保持 public `status=blocked`，原始失败态留在 `source_status`。不同步写零成本。
+
+A2A 定向测试仍失败：临时 HTTP 服务绑定 `127.0.0.1` 成功，客户端连接收到 `PermissionError / WinError 10013`；独立本机 socket 探针复现同一连接拒绝。MCP `test_live_mcp_exposes_only_read_tools` 20 秒无结果；10 秒 faulthandler 栈停在 Windows asyncio Proactor 初始化 `_fallback_socketpair` 的 `accept`，未进入 MCP 工具枚举。测试未跳过、未标为通过；归因为当前 Windows 运行环境的 loopback/socketpair 限制，需在用户普通主机重跑。测试文件保持原样。

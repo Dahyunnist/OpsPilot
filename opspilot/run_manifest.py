@@ -307,10 +307,11 @@ def validate_public_manifest(value: Any) -> list[str]:
     budget = value.get("budget")
     if not isinstance(budget, dict) or not {"cap_usd", "spent_usd", "status"} <= budget.keys():
         errors.append("budget fields missing")
-    elif (budget["spent_usd"] != cost or (budget["cap_usd"] is not None
-          and (not isinstance(budget["cap_usd"], (int, float)) or isinstance(budget["cap_usd"], bool)
-               or isinstance(budget["cap_usd"], float) and not math.isfinite(budget["cap_usd"])
-               or budget["cap_usd"] < 0))):
+    elif (budget["spent_usd"] != cost or (cost is None and budget.get("status") != cost_status)
+          or (budget["cap_usd"] is not None
+              and (not isinstance(budget["cap_usd"], (int, float)) or isinstance(budget["cap_usd"], bool)
+                   or isinstance(budget["cap_usd"], float) and not math.isfinite(budget["cap_usd"])
+                   or budget["cap_usd"] < 0))):
         errors.append("budget values must match the recorded run cost")
     runtime = value.get("runtime")
     if not isinstance(runtime, dict):

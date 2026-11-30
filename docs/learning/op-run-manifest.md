@@ -136,4 +136,4 @@ OP run manifest 允许 `cost_usd_estimate: null`，但仅当同时提供 `cost_s
 
 ## 2026-11-30 公共 v2 成本投影互操作
 
-合成 OP manifest 投影曾因 `cost_usd=null` 被拒绝，且 normalizer 丢弃了 `cost_status/cost_blocker`。现在投影保留成本 null、状态、原因码和 `budget.spent_usd=null`；`cost_usd` 与 `budget.spent_usd` 的 `field_status` 标为 `blocked`，`blocked_fields` 同步包含二者，整份记录保持 `conformance_status=blocked`。公共 validator 拒绝缺状态/原因、以 0 冒充未测、非有限或负成本，以及无模型却声明 null 成本。合成回归不读取历史报告、账单或 gold。
+合成 OP manifest 投影曾因 `cost_usd=null` 被拒绝，且 normalizer 丢弃了 `cost_status/cost_blocker`。现在投影保留成本 null、状态、原因码和 `budget.spent_usd=null`；budget status 必须与成本状态相同。`cost_usd` 与 `budget.spent_usd` 的 `field_status` 标为 `blocked`，`blocked_fields` 同步包含二者，整份记录保持 `conformance_status=blocked`。公共 validator 拒绝缺状态/原因、以 0 冒充未测、非有限或负成本，以及无模型却声明 null 成本。合成回归不读取历史报告、账单或 gold。

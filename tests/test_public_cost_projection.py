@@ -60,6 +60,21 @@ class PublicCostProjectionTests(unittest.TestCase):
                 self.assertIn("cost_usd", public["blocked_fields"])
                 self.assertEqual("blocked", public["conformance_status"])
 
+    def test_failed_source_remains_blocked_in_public_projection(self):
+        source = synthetic_source()
+        source.update(status="failed", passed_count=0, failed_count=1)
+        public = project(source)
+        self.assertEqual("blocked", public["status"])
+        self.assertEqual("failed", public["source_status"])
+        self.assertEqual("blocked", public["conformance_status"])
+        self.assertEqual([], validate_public_manifest(public))
+
+    def test_public_cost_block_state_requires_matching_budget_state(self):
+        public = project(synthetic_source(cost=None, cost_status="blocked",
+            cost_blocker="usage_not_recorded"))
+        public["budget"]["status"] = "cap_not_recorded"
+        self.assertIn("budget values must match the recorded run cost", validate_public_manifest(public))
+
     def test_projection_rejects_unlabeled_null_cost_without_coercing(self):
         for status, blocker in ((None, None), ("blocked", None)):
             with self.subTest(status=status, blocker=blocker):
