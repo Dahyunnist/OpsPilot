@@ -182,4 +182,9 @@ Actions run `43673391511` 对提交 `2af48e9` 的结论为 `failure`，jobs API 
 
 ## 2026-11-30 OP 运行成本未测状态
 
-OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `cost_status=unmeasured|blocked` 且带小写下划线原因码 `cost_blocker` 时可为 null。数值成本须有限且非负；0 不可伪装为未测；无模型运行仍须明确记录 0。纯合成回归覆盖 builder、缺字段、非法状态、负数及非有限值。未读取账单/gold/CSV，未调用模型。共享公共 v2 的 `cost_usd` 仍为独立数值契约，未在本阶段变更。
+OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `cost_status=unmeasured|blocked` 且带小写下划线原因码 `cost_blocker` 时可为 null。数值成本须有限且非负；0 不可伪装为未测；无模型运行仍须明确记录 0。纯合成回归覆盖 builder、缺字段、非法状态、负数及非有限值。未读取账单/gold/CSV，未调用模型。公共 v2 投影也保留 null、状态与原因码，并将成本和 budget spend 标为 blocked；合成互操作测试确认无 0 默认值。
+
+
+## 2026-11-30 公共 manifest 成本投影回归
+
+合成 OP manifest 的 `cost_usd_estimate=null` 投影至公共 v2 时，normalizer 原先拒绝记录且不带 blocker。现在投影保留 null、`cost_status`、`cost_blocker` 与 null budget spend，并同步标记两个成本字段 blocked、conformance blocked。测试覆盖 unmeasured/blocked、缺原因、零值冒充、非有限值和 no-model null 拒绝。未打开现存报告、账单或 gold；未调用模型。

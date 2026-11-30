@@ -160,6 +160,10 @@ def normalize_host_manifest(source: dict[str, Any], *, source_manifest_sha256: s
     if trace_id is not None:
         field_status["trace_id"] = "recorded"
     field_status.update(evaluation_id="blocked", environment="blocked")
+    source_cost = source.get("cost_usd_estimate")
+    if source_cost is None:
+        field_status["cost_usd"] = "blocked"
+        field_status["budget.spent_usd"] = "blocked"
     blocked_fields = sorted(field for field, state in field_status.items() if state == "blocked")
     runtime = {
         "digest_sha256": None,
@@ -180,8 +184,9 @@ def normalize_host_manifest(source: dict[str, Any], *, source_manifest_sha256: s
         "prompt_sha256": None, "tool_schema_sha256": None, "scorer_sha256": None, "split": source.get("split"),
         "runtime": runtime, "model_id": source.get("model_id"), "model_version": None,
         "gold_source": source.get("gold_source"),
-        "budget": {"cap_usd": None, "spent_usd": source.get("cost_usd_estimate"), "status": "cap_not_recorded"},
-        "cost_usd": source.get("cost_usd_estimate"), "max_steps": source.get("max_steps"),
+        "budget": {"cap_usd": None, "spent_usd": source_cost,
+                   "status": source.get("cost_status", "cap_not_recorded")},
+        "cost_usd": source_cost, "max_steps": source.get("max_steps"),
         "max_tokens": None,
         "status": ("passed" if source.get("status") == "completed"
                    and source.get("passed_count") == source.get("case_count")
@@ -195,6 +200,10 @@ def normalize_host_manifest(source: dict[str, Any], *, source_manifest_sha256: s
                              "report_path": source.get("report_path"),
                              "truth_path": source.get("gold_source")},
     }
+    if "cost_status" in source:
+        value["cost_status"] = source["cost_status"]
+    if "cost_blocker" in source:
+        value["cost_blocker"] = source["cost_blocker"]
     errors = validate_public_manifest(value)
     if errors:
         raise ValueError("invalid normalized public manifest: " + "; ".join(errors))
@@ -270,15 +279,38 @@ def validate_public_manifest(value: Any) -> list[str]:
         if value.get("model_version") is not None or value.get("prompt_sha256") is not None or value.get("tool_schema_sha256") is not None:
             errors.append("model_id none requires model version/prompt/tool hashes not_applicable")
     cost = value.get("cost_usd")
-    if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost < 0:
-        errors.append("cost_usd must be a non-negative number")
+    cost_status = value.get("cost_status")
+    cost_blocker = value.get("cost_blocker")
+    if cost_status is not None and (not isinstance(cost_status, str)
+            or cost_status not in {"measured", "unmeasured", "blocked"}):
+        errors.append("cost_status must be measured, unmeasured, or blocked")
+    if cost is None:
+        if not isinstance(cost_status, str) or cost_status not in {"unmeasured", "blocked"}:
+            errors.append("null cost_usd requires cost_status unmeasured or blocked")
+        if not isinstance(cost_blocker, str) or not COST_BLOCKER_CODE.fullmatch(cost_blocker):
+            errors.append("null cost_usd requires a lowercase cost_blocker code")
+        if field_status.get("cost_usd") != "blocked":
+            errors.append("null cost_usd requires blocked field_status")
+        if field_status.get("budget.spent_usd") != "blocked":
+            errors.append("null budget.spent_usd requires blocked field_status")
+    else:
+        finite_cost = (isinstance(cost, int) and not isinstance(cost, bool)) or (
+            isinstance(cost, float) and math.isfinite(cost))
+        if not finite_cost or cost < 0:
+            errors.append("cost_usd must be a finite non-negative number")
+        if isinstance(cost_status, str) and cost_status in {"unmeasured", "blocked"}:
+            errors.append("unmeasured or blocked cost requires null cost_usd")
+        if cost_blocker is not None:
+            errors.append("cost_blocker is only valid when cost is unmeasured or blocked")
     if value.get("environment") is None and field_status.get("environment") not in PUBLIC_FIELD_STATES:
         errors.append("null environment requires explicit field_status")
     budget = value.get("budget")
     if not isinstance(budget, dict) or not {"cap_usd", "spent_usd", "status"} <= budget.keys():
         errors.append("budget fields missing")
     elif (budget["spent_usd"] != cost or (budget["cap_usd"] is not None
-          and (not isinstance(budget["cap_usd"], (int, float)) or isinstance(budget["cap_usd"], bool) or budget["cap_usd"] < 0))):
+          and (not isinstance(budget["cap_usd"], (int, float)) or isinstance(budget["cap_usd"], bool)
+               or isinstance(budget["cap_usd"], float) and not math.isfinite(budget["cap_usd"])
+               or budget["cap_usd"] < 0))):
         errors.append("budget values must match the recorded run cost")
     runtime = value.get("runtime")
     if not isinstance(runtime, dict):
