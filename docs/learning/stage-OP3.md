@@ -178,3 +178,8 @@ Actions run `43673391511` 对提交 `2af48e9` 的结论为 `failure`，jobs API 
 ## 2026-11-15 OP-3 审计事件幂等加固
 
 审计 JSONL 写入增加进程内线程锁和跨进程文件锁；调查事件使用稳定 `event_id`，重复报告不会重复追加。相同审批事件和决策返回 `duplicate_ignored`；同 ID 携带不同决策或审计负载时 fail closed，返回冲突且不执行、不外写。新增重复调查、负载冲突、审批冲突和并发重放回归。`tests.test_s3`、`tests.test_action_safety`、`tests.test_action_cli` 共 37 项通过。MCP 标准 SDK 互通测试在 Windows 本机挂起，未跳过或记为通过；A2A localhost 测试受 `WinError 10013` 阻断。Linux 环境复核命令：`python -m unittest tests.test_s3 tests.test_action_safety tests.test_action_cli tests.test_agents tests.test_mcp -v`。本轮未调用模型/API、未读取凭据、未执行外部写入。`.tmp/` 和 `op1-replay-aa155d06fa154b52b634e56e38d22822/` 保留未动。
+
+
+## 2026-11-30 OP 运行成本未测状态
+
+OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `cost_status=unmeasured|blocked` 且带小写下划线原因码 `cost_blocker` 时可为 null。数值成本须有限且非负；0 不可伪装为未测；无模型运行仍须明确记录 0。纯合成回归覆盖 builder、缺字段、非法状态、负数及非有限值。未读取账单/gold/CSV，未调用模型。共享公共 v2 的 `cost_usd` 仍为独立数值契约，未在本阶段变更。

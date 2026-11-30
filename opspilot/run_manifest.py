@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -19,6 +20,7 @@ REQUIRED = {
 SENSITIVE_KEYS = re.compile(r"(api.?key|secret|password|token|private.?key|chain.?of.?thought|raw.?prompt)", re.I)
 SHA = re.compile(r"^[0-9a-f]{40}$", re.I)
 SHA256 = re.compile(r"^[0-9a-f]{64}$", re.I)
+COST_BLOCKER_CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 STATUSES = {"completed", "failed", "cancelled", "budget_exceeded"}
 EVENT_TYPES = {"timeout", "retry", "budget_exceeded", "unsafe_action_blocked", "cancel", "checkpoint_resume"}
 PUBLIC_MANIFEST_VERSION = 2
@@ -386,10 +388,30 @@ def validate_op_run_manifest(value: Any) -> list[str]:
             errors.append(f"{field} must be a positive integer")
     if "cost_usd_estimate" in value:
         cost = value["cost_usd_estimate"]
-        if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost < 0:
-            errors.append("cost_usd_estimate must be a non-negative number")
-        elif value.get("model_id") == "none" and cost != 0:
-            errors.append("model_id none requires zero estimated cost")
+        cost_status = value.get("cost_status")
+        cost_blocker = value.get("cost_blocker")
+        allowed_cost_statuses = {"measured", "unmeasured", "blocked"}
+        if cost_status is not None and (not isinstance(cost_status, str)
+                or cost_status not in allowed_cost_statuses):
+            errors.append("cost_status must be measured, unmeasured, or blocked")
+        if cost is None:
+            if not isinstance(cost_status, str) or cost_status not in {"unmeasured", "blocked"}:
+                errors.append("null cost_usd_estimate requires cost_status unmeasured or blocked")
+            if not isinstance(cost_blocker, str) or not COST_BLOCKER_CODE.fullmatch(cost_blocker):
+                errors.append("null cost_usd_estimate requires a lowercase cost_blocker code")
+            if value.get("model_id") == "none":
+                errors.append("model_id none requires zero estimated cost")
+        else:
+            finite_number = (isinstance(cost, int) and not isinstance(cost, bool)) or (
+                isinstance(cost, float) and math.isfinite(cost))
+            if not finite_number or cost < 0:
+                errors.append("cost_usd_estimate must be a finite non-negative number")
+            if isinstance(cost_status, str) and cost_status in {"unmeasured", "blocked"}:
+                errors.append("unmeasured or blocked cost requires null cost_usd_estimate")
+            if cost_blocker is not None:
+                errors.append("cost_blocker is only valid when cost is unmeasured or blocked")
+            if value.get("model_id") == "none" and cost != 0:
+                errors.append("model_id none requires zero estimated cost")
     if "parameters" in value and (not isinstance(value["parameters"], dict) or not value["parameters"]):
         errors.append("parameters must be a non-empty object")
     if value.get("model_id") == "none":
@@ -427,9 +449,10 @@ def build_op_run_manifest(*, project: str, run_id: str, evaluation_id: str, data
                           evaluator_sha256: str | None, result_fingerprint_sha256: str,
                           git_sha: str, model_id: str, prompt_sha: str | None, tool_schema_sha: str | None,
                           runtime_digest: str | None, max_steps: int | None, max_tokens: int | None,
-                          scorer_sha: str | None, gold_source: str, cost_usd_estimate: float,
+                          scorer_sha: str | None, gold_source: str, cost_usd_estimate: float | None,
                           trace_id: str | None, started_at: str | None, ended_at: str | None, parameters: dict[str, Any],
-                          status: str = "completed") -> dict[str, Any]:
+                          status: str = "completed", cost_status: str | None = None,
+                          cost_blocker: str | None = None) -> dict[str, Any]:
     """Build and validate a new OP manifest before its report is written."""
     value = {
         "schema_version": OP_RUN_MANIFEST_VERSION, "project": project, "run_id": run_id,
@@ -443,6 +466,10 @@ def build_op_run_manifest(*, project: str, run_id: str, evaluation_id: str, data
         "trace_id": trace_id, "started_at": started_at, "ended_at": ended_at,
         "parameters": parameters, "status": status,
     }
+    if cost_status is not None:
+        value["cost_status"] = cost_status
+    if cost_blocker is not None:
+        value["cost_blocker"] = cost_blocker
     errors = validate_op_run_manifest(value)
     if errors:
         raise ValueError("invalid OP run manifest: " + "; ".join(errors))
