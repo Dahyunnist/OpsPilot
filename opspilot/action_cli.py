@@ -10,7 +10,8 @@ from typing import Any
 
 from .action_safety import (ActionRejected, approval_binding, execute_dry_run, issue_approval,
     load_or_create_key, record_cli_arguments_rejected, revoke_approval,
-    record_approval_issue_rejected, record_approval_revoke_rejected)
+    record_approval_issue_rejected, record_approval_revoke_rejected,
+    record_identity_resolution_rejected)
 from .identity import LocalTestActorResolver, resolve_principal
 
 
@@ -59,7 +60,15 @@ def main(argv: list[str] | None = None) -> int:
         raise
     try:
         resolver = LocalTestActorResolver() if args.identity_mode == "local-test" else None
-        principal = resolve_principal(resolver, args.actor_id)
+        try:
+            principal = resolve_principal(resolver, args.actor_id)
+        except ValueError as exc:
+            reason = str(exc)
+            if reason in {"actor_resolver_unconfigured", "actor_identity_required",
+                          "actor_identity_unverified"}:
+                record_identity_resolution_rejected(args.command, ledger_path=AUDIT_PATH,
+                    reason=reason)
+            raise
         key = load_or_create_key(KEY_PATH)
         if args.command == "revoke":
             approval: Any = json.loads(args.approval_file.read_text(encoding="utf-8"))

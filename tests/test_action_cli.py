@@ -157,6 +157,40 @@ class ActionCliTests(unittest.TestCase):
         self.assertEqual(2, result)
         self.assertEqual("actor_resolver_unconfigured", json.loads(error_output.getvalue())["reason"])
         self.assertFalse(self.approvals.exists())
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_resolver_unconfigured"),
+            (event["command"], event["reason"]))
+        self.assertEqual("identity_resolution_rejected", event["event_type"])
+        self.assertNotIn("local-release-manager", json.dumps(event))
+
+    def test_missing_identity_writes_fixed_rejection(self) -> None:
+        error_output = StringIO()
+        args = [item for item in self.approve_args()
+            if item not in ("--actor-id", "local-release-manager")]
+        with redirect_stderr(error_output):
+            result = action_cli.main(args)
+        self.assertEqual(2, result)
+        self.assertEqual("actor_identity_required", json.loads(error_output.getvalue())["reason"])
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_identity_required"),
+            (event["command"], event["reason"]))
+        self.assertEqual("identity_resolution_rejected", event["event_type"])
+        self.assertFalse(self.approvals.exists())
+
+    def test_unverified_identity_writes_redacted_rejection(self) -> None:
+        error_output = StringIO()
+        args = [item for item in self.approve_args()
+            if item not in ("--actor-id", "local-release-manager")]
+        args.extend(["--actor-id", "synthetic-unknown-identity"])
+        with redirect_stderr(error_output):
+            result = action_cli.main(args)
+        self.assertEqual(2, result)
+        self.assertEqual("actor_identity_unverified", json.loads(error_output.getvalue())["reason"])
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_identity_unverified"),
+            (event["command"], event["reason"]))
+        self.assertNotIn("synthetic-unknown-identity", json.dumps(event))
+        self.assertFalse(self.approvals.exists())
 
     def test_local_resolver_rejects_actor_without_required_role(self) -> None:
         error_output = StringIO()

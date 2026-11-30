@@ -270,6 +270,18 @@ def record_cli_arguments_rejected(command: str, *, ledger_path: Path, reason: st
         "external_system_calls": 0, "external_writes": 0})
 
 
+def record_identity_resolution_rejected(command: str, *, ledger_path: Path, reason: str) -> None:
+    if command not in {"approve", "dry-run", "revoke"}:
+        raise ValueError("unsupported_identity_rejection_command")
+    if reason not in {"actor_resolver_unconfigured", "actor_identity_required",
+                      "actor_identity_unverified"}:
+        raise ValueError("unsupported_identity_rejection_reason")
+    _audit(ledger_path, {"event_id": str(uuid.uuid4()),
+        "event_type": "identity_resolution_rejected", "timestamp": _iso(_time(None)),
+        "command": command, "reason": reason,
+        "external_system_calls": 0, "external_writes": 0})
+
+
 def record_approval_issue_rejected(*, ledger_path: Path, case_id: str, action: str,
                                    target: str, environment: str, reason: str) -> None:
     if reason != "human_confirmation_mismatch":
