@@ -136,4 +136,11 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/checkout -ContentType
 
 ## 2026-11-30 内容寻址文件跨平台换行
 
-Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为 OP-1 和两套冻结 benchmark 的哈希输入设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归检查 LF 属性，并只对冻结样本与真值做 SHA-256；不解析、显示或改写真值内容。S15 manifest 保留既有锁定值，以 CRLF 规范化方式兼容其历史记录；输入数据仍固定为 LF。
+Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为 OP-1 和两套冻结 benchmark 的哈希输入设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归检查 LF 属性，并只对冻结样本与真值做 SHA-256；不解析、显示或改写真值内容。S15 manifest 保留既有锁定值，以 CRLF 规范化方式兼容其历史记录；OP-1 报告按已有 LF/CRLF 哈希匹配，内容变更仍 fail closed。normalizer 源码哈希固定按 LF 计算。
+
+
+## 2026-11-30 Windows 哈希与离线套件复核
+
+干净稀疏检出启用 `core.autocrlf=true`；ledger/CSV 路径未进入检出树。内容寻址回归、OP-1 public manifest 与 run manifest 定向检查共 45 项、23 个子测试通过。真值与冻结标签只做 SHA-256；未显示或改写内容。
+
+安全离线套件排除会读取账单、CSV 或执行 gold 评测的用例，不启动 Docker、不调用外部模型或真实身份。结果为 269 项通过、1 项跳过；PowerShell manifest 子进程有 3 个套件内子场景失败。相同测试文件独立运行 3 项和 3 子测试通过，三种合成调用直接执行也均返回 0；套件顺序下失败原因尚未定位，保留原失败证据。
