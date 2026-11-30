@@ -66,3 +66,8 @@ UTC 时区、24 小时窗口与 limit 契约。回归以禁止任何查询的 fa
 `.\lab\verify-bad-release.ps1 -VerifyMcp` 在全新隔离项目中启动合成 `bad_release`，通过 Python MCP 标准客户端的 stdio transport 完成 initialize 与 tools/list。验证确认只暴露既有五个只读工具，然后对同一 UTC 窗口调用 logs、deployments、traces 与 `investigate_live_incident`。结果绑定唯一 order ID、run ID、orders/v2 deployment、inventory-v2 DNS 错误日志和同订单/同 trace 的 orders span；只读调查结果引用了这三类记录。
 
 完整结构化结果见[新窗口 MCP 宿主验收报告](../../reports/op2-mcp-bad-release-host-a06d8717-5d71-497c-af8b-04dfbea9029f.json)。cleanup 显示容器清空，卷保留。测试只访问本地合成实验台，没有调用模型或生产遥测；这补齐新 Docker 故障窗口上的 MCP 全链路证据，不构成生产连接验收。离线回归 `tests.test_op2_mcp_host_validation tests.test_mcp tests.test_live_telemetry tests.test_op2_telemetry_robustness tests.test_op2_source_status`：49 项通过。
+
+
+## 2026-11-30 bad_release MCP 宿主复核摘要
+
+指定宿主报告的白名单字段确认：合成 checkout 返回 HTTP 502，MCP 验证通过，五个只读工具均已登记调用，容器清理后为空；数据卷保留。摘要见 [OP-1/OP-2 合成宿主证据](../../reports/op1-op2-synthetic-host-evidence-summary.json)。该结果只代表本机合成环境，不证明生产遥测连接。

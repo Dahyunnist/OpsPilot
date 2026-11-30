@@ -127,3 +127,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/checkout -ContentType
 矩阵报告只投影必要日志字段；不输出完整 `error_reason`。trace 标签只保留订单 ID 和 HTTP 状态，不保留请求头或 SQL 内容。finally 期间保留随机 `COMPOSE_PROJECT_NAME`，只停止并检查该项目；检查完成后才恢复调用者环境变量。Compose stop 不删 PostgreSQL/Redis 卷。
 
 `tests/test_op1_truth_isolation.py tests/test_action_safety.py tests/test_action_cli.py tests/test_s3.py`：54 项和 11 子测试通过。未启动 Docker、未调用 Agent/模型。
+
+
+## 2026-11-30 慢 SQL 宿主复核摘要
+
+指定宿主报告的白名单字段确认：故障请求 HTTP 200、耗时 1586.8 ms；恢复请求 HTTP 200、耗时 43.7 ms；遥测关联通过。较早的 trace 关联失败仍保留，不由本次成功覆盖。摘要见 [OP-1/OP-2 合成宿主证据](../../reports/op1-op2-synthetic-host-evidence-summary.json)。该结果只代表本机合成环境。

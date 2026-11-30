@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_op2_synthetic_host_evidence_summary",
+  "synthetic_only": true,
+  "op1_slow_sql": {
+    "status": "passed",
+    "fault_http_status": 200,
+    "fault_duration_ms": 1586.8,
+    "recovery_http_status": 200,
+    "recovery_duration_ms": 43.7,
+    "telemetry_correlated": true,
+    "earlier_trace_correlation_failures_preserved": true
+  },
+  "op2_bad_release_mcp": {
+    "status": "passed",
+    "http_status": 502,
+    "mcp_verification_status": "passed",
+    "read_only_tool_count": 5,
+    "read_only_queries_completed": true,
+    "containers_empty_after_cleanup": true,
+    "volumes_deleted": false
+  },
+  "scope": "local synthetic environment only"
+}
