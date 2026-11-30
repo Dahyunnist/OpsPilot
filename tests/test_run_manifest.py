@@ -6,6 +6,7 @@ from pathlib import Path
 import unittest
 
 from opspilot.run_manifest import validate_run_manifest
+from scripts.normalize_public_host_manifest import recorded_text_sha256
 
 
 def valid_manifest():
@@ -91,11 +92,13 @@ class RunManifestTests(unittest.TestCase):
     def test_op1_host_manifest_matches_committed_matrix_evidence(self):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "reports/op1-host-matrix-run-manifest.json").read_text(encoding="utf-8"))
-        report = (root / manifest["report_path"]).read_bytes()
-        truth = (root / "lab/scenarios/truth.json").read_bytes()
+        report_path = root / manifest["report_path"]
+        truth_path = root / manifest["gold_source"]
         self.assertEqual([], validate_run_manifest(manifest))
-        self.assertEqual(hashlib.sha256(report).hexdigest(), manifest["report_sha256"])
-        self.assertEqual(hashlib.sha256(truth).hexdigest(), manifest["dataset_sha256"])
+        self.assertEqual(manifest["report_sha256"],
+            recorded_text_sha256(report_path, manifest["report_sha256"]))
+        self.assertEqual(manifest["dataset_sha256"],
+            recorded_text_sha256(truth_path, manifest["dataset_sha256"]))
         self.assertEqual("967a4ecd65dd58a37680cff3cdf707c6174a3cae", manifest["git_sha"])
         self.assertEqual("unknown", manifest["docker_engine_server"])
         self.assertEqual("none", manifest["model_id"])

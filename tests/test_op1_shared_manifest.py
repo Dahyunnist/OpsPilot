@@ -55,7 +55,8 @@ class Op1SharedManifestTests(unittest.TestCase):
                     f"-LabStarted {lab_started} -CleanupEmpty $true"
                 )
                 subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", command],
-                    check=True, capture_output=True, text=True, timeout=15)
+                    check=True, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=15)
                 artifact = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
                 self.assertEqual([], validate_op_run_artifact(artifact, is_new_run=True))
                 self.assertEqual(hashlib.sha256(report.read_bytes()).hexdigest(), artifact["report_sha256"])
