@@ -143,4 +143,13 @@ Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 m
 
 干净稀疏检出启用 `core.autocrlf=true`；ledger/CSV 路径未进入检出树。内容寻址回归、OP-1 public manifest 与 run manifest 定向检查共 45 项、23 个子测试通过。真值与冻结标签只做 SHA-256；未显示或改写内容。
 
-安全离线套件排除会读取账单、CSV 或执行 gold 评测的用例，不启动 Docker、不调用外部模型或真实身份。结果为 269 项通过、1 项跳过；PowerShell manifest 子进程有 3 个套件内子场景失败。相同测试文件独立运行 3 项和 3 子测试通过，三种合成调用直接执行也均返回 0；套件顺序下失败原因尚未定位，保留原失败证据。
+此前安全离线套件排除会读取账单、CSV 或执行 gold 评测的用例，不启动 Docker、不调用外部模型或真实身份。结果为 269 项通过、1 项跳过；当时 PowerShell manifest 子进程有 3 个套件内子场景失败。相同测试文件独立运行通过，三种合成调用直接执行也均返回 0；后续已定位并修复为继承的 Git 环境覆盖问题，见下节。
+
+
+## 2026-11-30 PowerShell manifest 测试隔离
+
+复合运行 `test_lab_checkout_e2e.py` 后，OP-1 PowerShell manifest 三个子场景失败；manifest 测试文件独立运行则通过。最小复现确认 `lab` 测试未修改进程环境或工作目录。失败进程继承了不完整的 `GIT_CONFIG_*` 覆盖项，PowerShell 调用 Git 时报告 `missing config value GIT_CONFIG_VALUE_0`，随后 Git revision 为空；不是 manifest 数据或测试顺序造成的产品缺陷。
+
+manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增隔离断言。污染环境下，复合命令 `python -m pytest tests/test_lab_checkout_e2e.py tests/test_op1_shared_manifest.py -q -p no:cacheprovider` 通过：6 项及 3 子场景。该修复只影响测试子进程环境，不更改生产脚本或调用者环境。
+
+完整安全离线套件未能验收：清除进程级 Git 配置覆盖后，首先失败的是 `tests/test_agents.py::AgentTests::test_a2a_card_message_task_poll_and_message_idempotency`，最小单测复现为本机 loopback bind/connect 被系统拒绝（`PermissionError: [WinError 10013]`），与本次 manifest 改动无关。套件随后停在 `tests/test_mcp.py::MCPInteroperabilityTests::test_live_mcp_exposes_only_read_tools`；该单测独立运行超过 30 秒仍无测试结果。套件运行超过 60 秒无进展后已停止，只停止本次 pytest。两项环境限制均保留为未解决验收项，不通过修改断言掩盖。
