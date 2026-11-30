@@ -49,10 +49,13 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         if exc.code != 0:
             known = {"approve", "dry-run", "revoke"}
-            if not raw_argv or raw_argv[0] not in known:
-                command = "unknown" if raw_argv else "missing"
-                reason = "unknown_root_command" if raw_argv else "missing_root_command"
-                record_cli_arguments_rejected(command, ledger_path=AUDIT_PATH, reason=reason)
+            if not raw_argv:
+                command, reason = "missing", "missing_root_command"
+            elif raw_argv[0] not in known:
+                command, reason = "unknown", "unknown_root_command"
+            else:
+                command, reason = raw_argv[0], "cli_arguments_invalid"
+            record_cli_arguments_rejected(command, ledger_path=AUDIT_PATH, reason=reason)
         raise
     try:
         resolver = LocalTestActorResolver() if args.identity_mode == "local-test" else None

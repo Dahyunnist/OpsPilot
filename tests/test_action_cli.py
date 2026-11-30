@@ -143,7 +143,11 @@ class ActionCliTests(unittest.TestCase):
             action_cli.main(["dry-run", "--approval-file", str(self.root / "missing.json"),
                 "--investigation-report", str(self.report_path), "--environment", "test"])
         self.assertEqual(2, raised.exception.code)
-        self.assertFalse(self.ledger.exists())
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("dry-run", "cli_arguments_invalid"),
+            (event["command"], event["reason"]))
+        self.assertEqual(0, event["external_system_calls"])
+        self.assertEqual(0, event["external_writes"])
 
     def test_approval_fails_closed_without_resolver(self) -> None:
         error_output = StringIO()
@@ -188,6 +192,20 @@ class ActionCliTests(unittest.TestCase):
         event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
         self.assertEqual("approval_issue_rejected", event["event_type"])
         self.assertFalse(list(self.approvals.glob("*.json")))
+
+
+    def test_invalid_known_command_arguments_write_fixed_rejection(self) -> None:
+        self.ledger.unlink(missing_ok=True)
+        error_output = StringIO()
+        with redirect_stderr(error_output), self.assertRaises(SystemExit) as raised:
+            action_cli.main(["approve", "--private-sentinel"])
+        self.assertEqual(2, raised.exception.code)
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "cli_arguments_invalid"),
+            (event["command"], event["reason"]))
+        self.assertNotIn("--private-sentinel", json.dumps(event))
+        self.assertEqual(0, event["external_system_calls"])
+        self.assertEqual(0, event["external_writes"])
 
 
 if __name__ == "__main__":
