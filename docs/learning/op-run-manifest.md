@@ -120,3 +120,10 @@ even though the host normalizer emitted `blocked` for the same provenance gaps.
 Validation now rejects this state; regression test covers it. Focused tests
 and commit recorded with this change. No model, provider, or Docker call was
 needed.
+
+
+## 2026-11-30 横向 trace 字段审计
+
+新运行记录最低字段包括 `project`、`git_sha`、`dataset_id`/`dataset_sha256`、`split`、`model_id`、prompt/tool/runtime/scorer 标识、`gold_source` 与成本估算。OP manifest validator 对未记录的可选 provenance 要求显式 `null` 与 `*_not_recorded`；无模型运行对不适用字段使用 `null`，成本必须为 0。公共 v2 视图对缺失值要求 `field_status`，blocked 项同步列入 `blocked_fields`。
+
+trace 事件只允许 `timeout`、`retry`、`budget_exceeded`、`unsafe_action_blocked`、`cancel`、`checkpoint_resume`。每事件须以非空字符串绑定 `run_id`、`trace_id`、`span_id`；span evidence 另要求 `service`、`operation`、`order_id` 和整数时间/耗时。此前整数 `span_id` 会被通用 v1 validator 接受。合成回归复现后，validator 改为拒绝非字符串或空身份字段；测试覆盖完整标准事件词汇和事件/span 身份类型。未读取 gold、账单或 CSV；未调用模型。

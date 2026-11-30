@@ -111,5 +111,39 @@ class RunManifestTests(unittest.TestCase):
         self.assertEqual((12, 12, 0), (manifest["case_count"], manifest["passed_count"], manifest["failed_count"]))
 
 
+    def test_standard_trace_events_and_span_identity_types_fail_closed(self):
+        manifest = valid_manifest()
+        event_types = ("timeout", "retry", "budget_exceeded", "unsafe_action_blocked", "cancel", "checkpoint_resume")
+        manifest["events"] = [{"event_type": event_type, "run_id": manifest["run_id"],
+            "trace_id": manifest["trace_id"], "span_id": f"span-{index}"}
+            for index, event_type in enumerate(event_types)]
+        self.assertEqual([], validate_run_manifest(manifest))
+
+        for field in ("run_id", "trace_id", "span_id"):
+            event = manifest["events"][0]
+            original = event[field]
+            event[field] = 7
+            errors = validate_run_manifest(manifest)
+            if field == "span_id":
+                self.assertTrue(any("event requires run_id, trace_id, and span_id" in error
+                                    for error in errors))
+            else:
+                self.assertTrue(errors)
+            event[field] = original
+
+        manifest["telemetry_evidence"] = [{"event_type": "span_observed",
+            "run_id": manifest["run_id"], "trace_id": "observed-trace", "span_id": "observed-span",
+            "service": "orders", "operation": "orders/orders", "order_id": "synthetic-order",
+            "start_unix_us": 1, "duration_us": 0}]
+        self.assertEqual([], validate_run_manifest(manifest))
+        for field in ("run_id", "trace_id", "span_id"):
+            evidence = manifest["telemetry_evidence"][0]
+            original = evidence[field]
+            evidence[field] = 7
+            self.assertTrue(any("telemetry evidence requires run_id, trace_id, span_id" in error
+                                for error in validate_run_manifest(manifest)))
+            evidence[field] = original
+
+
 if __name__ == "__main__":
     unittest.main()

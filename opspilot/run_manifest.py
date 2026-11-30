@@ -90,7 +90,9 @@ def validate_run_manifest(value: Any) -> list[str]:
             for event in value["events"]:
                 if not isinstance(event, dict) or event.get("event_type") not in EVENT_TYPES:
                     errors.append("event has unsupported event_type")
-                if not isinstance(event, dict) or not event.get("run_id") or not event.get("trace_id") or not event.get("span_id"):
+                event_identity = ("run_id", "trace_id", "span_id")
+                if not isinstance(event, dict) or any(not isinstance(event.get(field), str)
+                        or not event[field].strip() for field in event_identity):
                     errors.append("event requires run_id, trace_id, and span_id")
                 elif event["run_id"] != value.get("run_id") or event["trace_id"] != value.get("trace_id"):
                     errors.append("event run_id and trace_id must match manifest identity")
@@ -101,7 +103,11 @@ def validate_run_manifest(value: Any) -> list[str]:
         else:
             for item in evidence:
                 required_evidence = ("run_id", "trace_id", "span_id", "service", "operation", "order_id")
-                if not isinstance(item, dict) or any(not item.get(key) for key in required_evidence):
+                string_identity = ("run_id", "trace_id", "span_id")
+                if (not isinstance(item, dict)
+                        or any(not item.get(key) for key in required_evidence)
+                        or any(not isinstance(item.get(key), str) or not item[key].strip()
+                               for key in string_identity)):
                     errors.append("telemetry evidence requires run_id, trace_id, span_id, service, operation, and order_id")
                 elif item.get("event_type") != "span_observed":
                     errors.append("telemetry evidence event_type must be span_observed")
