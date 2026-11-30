@@ -1,3 +1,4 @@
+/data/causal-benchmark/** text eol=lf
 /data/benchmark/** text eol=lf
 /lab/scenarios/truth.json text eol=lf
 /reports/op1-host-matrix.json text eol=lf

@@ -136,4 +136,4 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/checkout -ContentType
 
 ## 2026-11-30 内容寻址文件跨平台换行
 
-Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为这些精确路径设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归只检查 Git 的 eol 属性。干净检出验证见本次提交测试记录。
+Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为 OP-1 和两套冻结 benchmark 的哈希输入设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归只检查 Git 的 eol 属性。干净检出验证见本次提交测试记录。
