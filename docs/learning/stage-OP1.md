@@ -132,3 +132,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/checkout -ContentType
 ## 2026-11-30 慢 SQL 宿主复核摘要
 
 指定宿主报告的白名单字段确认：故障请求 HTTP 200、耗时 1586.8 ms；恢复请求 HTTP 200、耗时 43.7 ms；遥测关联通过。较早的 trace 关联失败仍保留，不由本次成功覆盖。摘要见 [OP-1/OP-2 合成宿主证据](../../reports/op1-op2-synthetic-host-evidence-summary.json)。该结果只代表本机合成环境。
+
+
+## 2026-11-30 内容寻址文件跨平台换行
+
+Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为这些精确路径设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归只检查 Git 的 eol 属性。干净检出验证见本次提交测试记录。
