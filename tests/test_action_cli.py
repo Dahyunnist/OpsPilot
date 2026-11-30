@@ -172,5 +172,23 @@ class ActionCliTests(unittest.TestCase):
         self.assertFalse(self.approvals.exists())
 
 
+    def test_missing_and_unknown_root_commands_write_fixed_rejection(self) -> None:
+        for argv, command, reason in (([], "missing", "missing_root_command"),
+                (["UNTRUSTED-ROOT-COMMAND"], "unknown", "unknown_root_command")):
+            self.ledger.unlink(missing_ok=True)
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                action_cli.main(argv)
+            event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual((command, reason), (event["command"], event["reason"]))
+            self.assertNotIn("UNTRUSTED-ROOT-COMMAND", json.dumps(event))
+
+    def test_approval_eof_records_rejection_without_creating_ticket(self) -> None:
+        with patch("builtins.input", side_effect=EOFError), redirect_stderr(StringIO()):
+            self.assertEqual(2, action_cli.main(self.approve_args()))
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual("approval_issue_rejected", event["event_type"])
+        self.assertFalse(list(self.approvals.glob("*.json")))
+
+
 if __name__ == "__main__":
     unittest.main()
