@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.run_op1_catalog_case import plan_case, resolve_output, write_atomic
+from scripts.run_op1_catalog_case import execute_existing_case, plan_case, preflight_local_images, resolve_output, write_atomic
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,3 +50,27 @@ def test_output_path_rejects_traversal_and_atomic_writer_writes_complete_json(tm
     write_atomic(target, {"status": "blocked", "request": None, "response": None})
     assert target.read_text(encoding="utf-8").endswith("}\n")
     assert list(tmp_path.iterdir()) == [target]
+
+
+def test_local_image_preflight_only_inspects_and_never_pulls():
+    calls = []
+
+    class Result:
+        returncode = 0
+
+    def inspect(command, **kwargs):
+        calls.append(command)
+        return Result()
+
+    assert preflight_local_images(inspect) == []
+    assert len(calls) == 9
+    assert all(command[:3] == ["docker", "image", "inspect"] for command in calls)
+    assert all("pull" not in command for command in calls)
+
+
+def test_unapproved_injector_is_blocked_without_launching_runner(tmp_path):
+    case = {"injection": {"fault": "slow_sql"}}
+    result = {"status": "planned", "run_id": "a-b", "request": None, "response": None}
+    output = tmp_path / "result.json"
+    assert execute_existing_case(case, result, output)["failure_reason"] == "no_reviewed_isolated_adapter"
+    assert not output.exists()
