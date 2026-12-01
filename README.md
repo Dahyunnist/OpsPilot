@@ -1,5 +1,15 @@
 # OpsPilot：证据驱动的本地故障调查原型
 
+## OP-1/OP-2 合成验收进度
+
+| 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
+|---|---:|---:|---|---|
+| 可判定 | 20 | 1/20 | 12 个基础 fault、8 个参数变体；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 分数是自生成合同 fixture，不是 Agent 准确率；25 案仍 pending |
+| 证据不足 | 6 | 0/6 | 包含 source unavailable、日志截断、孤立 trace 等弃答合同 | 离线规则合同弃答 6/6；六种现场注入尚未逐案 Compose 复验 |
+| 总计 | 26 | 1/26 | 冻结输入 SHA-256：`9d49911f548c03661c841ecab26d14e4e410606ace113cdc584f8dbb1398a914` | pool/timeout 旧运行隔离未证明，已撤销 verified；Docker复验需显式 `-p` 随机项目 |
+
+Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+
 核心是规则驱动的只读证据采集与故障调查。`rules` 不调用模型。`auto` 在多个根因各有跨源强证据时调用多 Agent；单个强候选仍被规则弃答时调用单 Agent；其余保留规则结果。新合成复测中，这种选择性升级保住多根因召回，调用次数与费用明显低于全量多 Agent。默认仍是 `rules`；`multi-agent` 可显式调用。模式都不连接生产系统，也不执行修复操作。
 
 ## 生成数据

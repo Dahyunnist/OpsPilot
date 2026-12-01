@@ -81,6 +81,8 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 离线路由审计确认 auto 对已有根因走 rules；一个或多个有支持的独立假设分别升级 single/multi；无支持假设走 rules。新增 route-only 回归，不调用 provider。目录现明确包含双根因、日志截断型证据不足案；现有 OP-4 `tests/test_action_cli.py` 覆盖审批签发后 dry-run、调查报告绑定拒绝与撤销后拒绝，均为本地模拟、无真实修复写入。该证据不代表外部人工审批。
 
+当前经显式 Compose 项目标签审计后，26 案中仅 `op1-base-03` bad_release 计为宿主复验；其余 25 案 pending。pool/timeout 旧运行未证明绕过 Compose 顶层 name，因此已撤销通过状态。任何静态 rules 合同指标与既有宿主报告均不叠加冒充 26 案运行结果。
+
 ## 2026-12-01 bad_release 宿主复验入目录
 
 独立运行 `lab/verify-bad-release.ps1` 的宿主报告为 `reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json`。唯一合成 checkout 返回预期 HTTP 502；订单日志绑定 `inventory-v2` DNS 失败，部署证据指向 orders/v2。报告状态通过，专用容器清理完成、卷保留。复验前后用户已有容器保持运行。本结果只覆盖一个合成 bad_release 场景，不代表 26 案矩阵或真实生产诊断。
