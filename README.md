@@ -8,6 +8,8 @@
 | 证据不足 | 6 | 0/6 | Python fixture 覆盖 logs/metrics/deployments error、trace empty、logs truncated、orphan trace | 六案均弃答、0 模型调用；尚无现场注入器，Compose 回放全 pending |
 | 总计 | 26 | 2/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定 | 其余 24 案 pending；pool/timeout 旧运行隔离未证明，已撤销 verified；映射不等于宿主复验，Docker 运行显式使用 `-p` 随机项目 |
 
+执行就绪分组：12 个案例对应现有 `run-scenario.ps1` 注入器；8 个目录变体缺少真实运行时参数合同，仍待实现；6 个证据不足案例只有离线来源故障合同。静态分组见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)。
+
 Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 核心是规则驱动的只读证据采集与故障调查。`rules` 不调用模型。`auto` 在多个根因各有跨源强证据时调用多 Agent；单个强候选仍被规则弃答时调用单 Agent；其余保留规则结果。新合成复测中，这种选择性升级保住多根因召回，调用次数与费用明显低于全量多 Agent。默认仍是 `rules`；`multi-agent` 可显式调用。模式都不连接生产系统，也不执行修复操作。

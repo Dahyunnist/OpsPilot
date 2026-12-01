@@ -188,3 +188,9 @@ Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`�
 目录 12 个基础案例现在全部显式映射 `run-scenario.ps1`。新增回归逐个比对 catalog fault、truth must-observe 和 PowerShell ValidateSet；8 个参数变体与 6 个证据不足合同没有 executor 映射。宿主矩阵为每轮产生 `opspilot-op1-matrix-*` 项目名，并传给 `OP1_COMPOSE_PROJECT`；`run-scenario.ps1`、`stop.ps1` 校验名字并显式使用 `docker compose -p`，不依赖会被 Compose top-level `name` 覆盖的环境变量。
 
 本轮只做静态/离线验证，未运行 Docker。此前未记录容器 project 标签的矩阵结果不能证明隔离；当前宿主证据仍为 2/26，其他 24 案 pending。单案执行适配仍仅 pool、timeout、retry；catalog 映射仅证明 injector 入口存在，不代表该案已重放或 adapter 已验收。
+
+## 2026-12-02 26 案执行就绪分组
+
+新增 `scripts/classify_op1_case_readiness.py` 与 `reports/op1-case-execution-readiness.json`。分组为 12 个已有 fault 注入、8 个参数化候选、6 个证据不足合同。8 个候选仍只有目录中的 `threshold-*` 标签，没有应用层或 Compose 参数合同；因此不算可执行，也不提升 Compose 状态。6 个证据不足案仅有离线 source-failure 模拟，不伪装成宿主故障。
+
+本轮 Docker 只读预检因本机 Docker Desktop 命名管道权限失败；没有启动 Compose。当前仅 2/26 有宿主证据。真实 `single/multi/auto` 尚未运行：冻结评测入口读取跟踪成本账本，且没有新鲜供应商余额预检证据；未读取账本内容、未调用供应商或模型。安全付费评测还需改用私有 fail-closed 账本并完成独立余额预检。分组结果不是运行成绩。

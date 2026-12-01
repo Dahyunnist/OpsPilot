@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_case_execution_readiness",
+  "status": "passed",
+  "scope": "static_mapping_only_no_compose_execution",
+  "counts": {
+    "existing_injector": 12,
+    "parameterization_candidate": 8,
+    "insufficient_evidence": 6
+  },
+  "compose_verified_count": 2,
+  "groups": {
+    "existing_injector": [
+      {
+        "case_id": "op1-base-01",
+        "fault": "db_pool_exhaustion",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-02",
+        "fault": "dependency_timeout",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-03",
+        "fault": "bad_release",
+        "compose_status": "verified",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-04",
+        "fault": "slow_sql",
+        "compose_status": "verified",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-05",
+        "fault": "retry_storm",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-06",
+        "fault": "double_root",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-07",
+        "fault": "inventory_latency",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-08",
+        "fault": "payment_reject",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-09",
+        "fault": "stale_inventory",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-10",
+        "fault": "duplicate_delivery",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-11",
+        "fault": "redis_unavailable",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      },
+      {
+        "case_id": "op1-base-12",
+        "fault": "inventory_depleted",
+        "compose_status": "pending",
+        "adapter": "run-scenario.ps1"
+      }
+    ],
+    "parameterization_candidate": [
+      {
+        "case_id": "op1-variant-01",
+        "fault": "db_pool_exhaustion",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-02",
+        "fault": "dependency_timeout",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-03",
+        "fault": "slow_sql",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-04",
+        "fault": "inventory_latency",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-05",
+        "fault": "retry_storm",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-06",
+        "fault": "bad_release",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-07",
+        "fault": "redis_unavailable",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      },
+      {
+        "case_id": "op1-variant-08",
+        "fault": "payment_reject",
+        "compose_status": "pending",
+        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+      }
+    ],
+    "insufficient_evidence": [
+      {
+        "case_id": "op1-insufficient-01",
+        "fault": "logs_unavailable",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      },
+      {
+        "case_id": "op1-insufficient-02",
+        "fault": "trace_export_delay",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      },
+      {
+        "case_id": "op1-insufficient-03",
+        "fault": "metrics_unavailable",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      },
+      {
+        "case_id": "op1-insufficient-04",
+        "fault": "deployment_gap",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      },
+      {
+        "case_id": "op1-insufficient-05",
+        "fault": "logs_truncated",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      },
+      {
+        "case_id": "op1-insufficient-06",
+        "fault": "orphan_trace",
+        "compose_status": "pending",
+        "reason": "source_failure_contract_only_no_service_injector"
+      }
+    ]
+  },
+  "model_matrix": "blocked_pending_private_budget_and_fresh_provider_preflight"
+}
