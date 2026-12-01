@@ -85,6 +85,8 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 六个证据不足案现在有互不相同的合成合同：logs error、trace bounded empty、metrics error、deployment bounded empty、logs truncated/limit、orphan trace parent/order link missing。它们仍只是离线合同夹具，未增加或声称存在六个服务端故障注入器；宿主回放均 pending。
 
+新增 `simulate_insufficient_case` 纯 Python harness，逐案投影 logs/metrics/deployments error、trace/logs empty、日志 truncated、孤立 trace。六案最终均不预测根因、引用列表为空、模型调用为 0，报告继续把宿主状态记为 pending。该测试只验证拒绝/弃答合同，不注入服务、不访问网络，也不构成 Compose evidence。
+
 ## 2026-12-01 bad_release 宿主复验入目录
 
 独立运行 `lab/verify-bad-release.ps1` 的宿主报告为 `reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json`。唯一合成 checkout 返回预期 HTTP 502；订单日志绑定 `inventory-v2` DNS 失败，部署证据指向 orders/v2。报告状态通过，专用容器清理完成、卷保留。复验前后用户已有容器保持运行。本结果只覆盖一个合成 bad_release 场景，不代表 26 案矩阵或真实生产诊断。

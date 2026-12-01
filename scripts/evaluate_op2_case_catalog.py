@@ -28,6 +28,25 @@ CAUSE_BY_FAMILY = {
     "redis_unavailable": ["cache_dependency_unavailable"],
     "inventory_depleted": ["inventory_capacity_exhausted"],
 }
+INSUFFICIENT_OUTCOMES = {
+    "logs_unavailable": ("logs", "error", "error"),
+    "trace_export_delay": ("traces", "empty", "empty"),
+    "metrics_unavailable": ("metrics", "error", "error"),
+    "deployment_gap": ("deployments", "empty", "empty"),
+    "logs_truncated": ("logs", "truncated", "truncated"),
+    "orphan_trace": ("traces", "orphaned", "abstain"),
+}
+
+
+def simulate_insufficient_case(case: dict[str, Any]) -> dict[str, Any]:
+    fault = case["injection"]["fault"]
+    if fault not in INSUFFICIENT_OUTCOMES:
+        raise ValueError("unsupported insufficient-evidence fixture")
+    source, source_status, observed_result = INSUFFICIENT_OUTCOMES[fault]
+    return {"source": source, "source_status": source_status, "observed_result": observed_result,
+        "decision": "abstain",
+        "root_causes": [], "evidence_references": [], "model_calls": 0,
+        "compose_status": "pending"}
 
 
 def evaluate_catalog(catalog: dict[str, Any], catalog_bytes: bytes) -> dict[str, Any]:
@@ -39,8 +58,9 @@ def evaluate_catalog(catalog: dict[str, Any], catalog_bytes: bytes) -> dict[str,
     exact_root_matches = abstentions = sufficient = 0
     for case in catalog["cases"]:
         if case["class"] == "insufficient":
-            prediction: list[str] = []
-            observed: list[str] = []
+            fixture = simulate_insufficient_case(case)
+            prediction: list[str] = fixture["root_causes"]
+            observed: list[str] = fixture["evidence_references"]
             abstentions += 1
         else:
             prediction = CAUSE_BY_FAMILY.get(case["mechanism_family"], [])
@@ -53,7 +73,8 @@ def evaluate_catalog(catalog: dict[str, Any], catalog_bytes: bytes) -> dict[str,
             tp_evidence += len(set(observed) & set(expected_signals))
         rows.append({"case_id": case["case_id"], "class": case["class"],
             "predicted_root_causes": prediction, "observed_evidence": observed,
-            "decision": "abstain" if case["class"] == "insufficient" else "predict"})
+            "decision": fixture["decision"] if case["class"] == "insufficient" else "predict",
+            **({"source_outcome": fixture} if case["class"] == "insufficient" else {})})
     return {
         "schema_version": 1,
         "artifact_type": "op2_catalog_rules_contract_evaluation",

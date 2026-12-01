@@ -257,43 +257,103 @@
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "logs",
+        "source_status": "error",
+        "observed_result": "error",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     },
     {
       "case_id": "op1-insufficient-02",
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "traces",
+        "source_status": "empty",
+        "observed_result": "empty",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     },
     {
       "case_id": "op1-insufficient-03",
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "metrics",
+        "source_status": "error",
+        "observed_result": "error",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     },
     {
       "case_id": "op1-insufficient-04",
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "deployments",
+        "source_status": "empty",
+        "observed_result": "empty",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     },
     {
       "case_id": "op1-insufficient-05",
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "logs",
+        "source_status": "truncated",
+        "observed_result": "truncated",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     },
     {
       "case_id": "op1-insufficient-06",
       "class": "insufficient",
       "predicted_root_causes": [],
       "observed_evidence": [],
-      "decision": "abstain"
+      "decision": "abstain",
+      "source_outcome": {
+        "source": "traces",
+        "source_status": "orphaned",
+        "observed_result": "abstain",
+        "decision": "abstain",
+        "root_causes": [],
+        "evidence_references": [],
+        "model_calls": 0,
+        "compose_status": "pending"
+      }
     }
   ],
-  "generated_at": "2026-12-01T14:54:41.475509+00:00"
+  "generated_at": "2026-12-01T15:10:49.105036+00:00"
 }
