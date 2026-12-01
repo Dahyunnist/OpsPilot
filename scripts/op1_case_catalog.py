@@ -73,7 +73,7 @@ def generate_catalog() -> dict[str, Any]:
         ("traces", "jaeger.trace.query", "trace_export_delay", "trace source absent within bounded window"),
         ("metrics", "prometheus.query", "metrics_unavailable", "metric source returns error"),
         ("deployments", "gateway.deployments.query", "deployment_gap", "deployment evidence missing in window"),
-        ("logs", "orders.logs.query", "conflicting_log_records", "log records conflict on root cause"),
+        ("logs", "orders.logs.query", "logs_truncated", "bounded log result is truncated before decisive records"),
         ("traces", "jaeger.trace.query", "orphan_trace", "trace lacks matching checkout span"),
     ]
     for index, (service, operation, fault, reason) in enumerate(insufficient):

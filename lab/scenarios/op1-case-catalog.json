@@ -662,17 +662,17 @@
     {
       "case_id": "op1-insufficient-05",
       "class": "insufficient",
-      "mechanism": "evidence_gap:conflicting_log_records",
+      "mechanism": "evidence_gap:logs_truncated",
       "mechanism_family": "evidence_integrity",
       "injection": {
         "service": "logs",
         "operation": "orders.logs.query",
-        "fault": "conflicting_log_records",
+        "fault": "logs_truncated",
         "parameters": {
           "variant": "source_fault"
         }
       },
-      "variant_rationale": "log records conflict on root cause",
+      "variant_rationale": "bounded log result is truncated before decisive records",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
         "source_status",
@@ -682,7 +682,7 @@
       "regression_id": "pending_op1_insufficient_05",
       "compose_status": "pending",
       "service_version": "v1",
-      "insufficiency_reason": "log records conflict on root cause"
+      "insufficiency_reason": "bounded log result is truncated before decisive records"
     },
     {
       "case_id": "op1-insufficient-06",

@@ -78,3 +78,5 @@ OP-2 冻结输入复用 `lab/scenarios/op1-case-catalog.json`：20 个可判定�
 `scripts/evaluate_op2_case_catalog.py` 对同一 SHA-256 冻结目录执行确定性 rules 合同夹具：20/20 根因集合匹配，证据 precision/recall 各 1.0，6/6 证据不足案弃答。该分数由目录合同生成的自测证据驱动，不代表真实遥测诊断能力、真实故障运行或泛化准确率。报告见 `reports/op2-case-catalog-rules-contract.json`。Compose 复验计数来自目录中 verified 标志；未证明隔离的旧运行不计入。
 
 Single、multi、auto 仍待预算和授权核实；未调用模型。成本、token、P95 尚无评测结果。完整 26 案独立注入、真实时间窗、四模式比较与缺失证据变体均未验收。
+
+离线路由审计确认 auto 对已有根因走 rules；一个或多个有支持的独立假设分别升级 single/multi；无支持假设走 rules。新增 route-only 回归，不调用 provider。目录现明确包含双根因、日志截断型证据不足案；现有 OP-4 `tests/test_action_cli.py` 覆盖审批签发后 dry-run、调查报告绑定拒绝与撤销后拒绝，均为本地模拟、无真实修复写入。该证据不代表外部人工审批。

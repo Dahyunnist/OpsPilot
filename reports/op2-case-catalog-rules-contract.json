@@ -3,7 +3,7 @@
   "artifact_type": "op2_catalog_rules_contract_evaluation",
   "status": "completed",
   "evaluation_scope": "self_generated_contract_fixture_only",
-  "dataset_sha256": "cf6ae5439155cc9a0e0e508764f305378360e2281c856287afa74b25c93c1c5c",
+  "dataset_sha256": "9d49911f548c03661c841ecab26d14e4e410606ace113cdc584f8dbb1398a914",
   "case_count": 26,
   "class_counts": {
     "determinable": 20,
@@ -295,5 +295,5 @@
       "decision": "abstain"
     }
   ],
-  "generated_at": "2026-12-01T09:09:51.162990+00:00"
+  "generated_at": "2026-12-01T09:15:06.640594+00:00"
 }
