@@ -576,8 +576,8 @@
       "variant_rationale": "orders logs endpoint returns no records",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "logs.status=error",
+        "logs.records=0"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_01",
@@ -601,8 +601,8 @@
       "variant_rationale": "trace source absent within bounded window",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "traces.status=empty",
+        "trace.window=bounded"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_02",
@@ -626,8 +626,8 @@
       "variant_rationale": "metric source returns error",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "metrics.status=error",
+        "metrics.records=0"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_03",
@@ -651,8 +651,8 @@
       "variant_rationale": "deployment evidence missing in window",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "deployments.status=empty",
+        "deployment.window=bounded"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_04",
@@ -676,8 +676,8 @@
       "variant_rationale": "bounded log result is truncated before decisive records",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "logs.truncated=true",
+        "logs.limit=1"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_05",
@@ -701,8 +701,8 @@
       "variant_rationale": "trace lacks matching checkout span",
       "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
       "expected_evidence": [
-        "source_status",
-        "bounded_query_window"
+        "trace.parent_id=missing",
+        "trace.order_id=missing"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_insufficient_06",

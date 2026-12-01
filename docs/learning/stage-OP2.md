@@ -83,6 +83,8 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 当前经显式 Compose 项目标签审计后，26 案中仅 `op1-base-03` bad_release 计为宿主复验；其余 25 案 pending。pool/timeout 旧运行未证明绕过 Compose 顶层 name，因此已撤销通过状态。任何静态 rules 合同指标与既有宿主报告均不叠加冒充 26 案运行结果。
 
+六个证据不足案现在有互不相同的合成合同：logs error、trace bounded empty、metrics error、deployment bounded empty、logs truncated/limit、orphan trace parent/order link missing。它们仍只是离线合同夹具，未增加或声称存在六个服务端故障注入器；宿主回放均 pending。
+
 ## 2026-12-01 bad_release 宿主复验入目录
 
 独立运行 `lab/verify-bad-release.ps1` 的宿主报告为 `reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json`。唯一合成 checkout 返回预期 HTTP 502；订单日志绑定 `inventory-v2` DNS 失败，部署证据指向 orders/v2。报告状态通过，专用容器清理完成、卷保留。复验前后用户已有容器保持运行。本结果只覆盖一个合成 bad_release 场景，不代表 26 案矩阵或真实生产诊断。

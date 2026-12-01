@@ -69,21 +69,21 @@ def generate_catalog() -> dict[str, Any]:
             "service_version": "v1", "root_causes": [cause],
         })
     insufficient = [
-        ("logs", "orders.logs.query", "logs_unavailable", "orders logs endpoint returns no records"),
-        ("traces", "jaeger.trace.query", "trace_export_delay", "trace source absent within bounded window"),
-        ("metrics", "prometheus.query", "metrics_unavailable", "metric source returns error"),
-        ("deployments", "gateway.deployments.query", "deployment_gap", "deployment evidence missing in window"),
-        ("logs", "orders.logs.query", "logs_truncated", "bounded log result is truncated before decisive records"),
-        ("traces", "jaeger.trace.query", "orphan_trace", "trace lacks matching checkout span"),
+        ("logs", "orders.logs.query", "logs_unavailable", "orders logs endpoint returns no records", ["logs.status=error", "logs.records=0"]),
+        ("traces", "jaeger.trace.query", "trace_export_delay", "trace source absent within bounded window", ["traces.status=empty", "trace.window=bounded"]),
+        ("metrics", "prometheus.query", "metrics_unavailable", "metric source returns error", ["metrics.status=error", "metrics.records=0"]),
+        ("deployments", "gateway.deployments.query", "deployment_gap", "deployment evidence missing in window", ["deployments.status=empty", "deployment.window=bounded"]),
+        ("logs", "orders.logs.query", "logs_truncated", "bounded log result is truncated before decisive records", ["logs.truncated=true", "logs.limit=1"]),
+        ("traces", "jaeger.trace.query", "orphan_trace", "trace lacks matching checkout span", ["trace.parent_id=missing", "trace.order_id=missing"]),
     ]
-    for index, (service, operation, fault, reason) in enumerate(insufficient):
+    for index, (service, operation, fault, reason, evidence) in enumerate(insufficient):
         cases.append({
             "case_id": f"op1-insufficient-{index + 1:02d}", "class": "insufficient",
             "mechanism": f"evidence_gap:{fault}", "mechanism_family": "evidence_integrity",
             "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": "source_fault"}},
             "variant_rationale": reason,
             "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
-            "expected_evidence": ["source_status", "bounded_query_window"], "window_seconds": 30,
+            "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"pending_op1_insufficient_{index + 1:02d}", "compose_status": "pending",
             "service_version": "v1", "insufficiency_reason": reason,
         })

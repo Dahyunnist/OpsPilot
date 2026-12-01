@@ -25,3 +25,7 @@ def test_catalog_contains_double_root_and_distinct_insufficient_evidence_contrac
     assert len(insufficient) == 6
     assert len({case["injection"]["fault"] for case in insufficient}) == 6
     assert any("truncated" in case["variant_rationale"] for case in insufficient)
+    evidence_contracts = {tuple(case["expected_evidence"]) for case in insufficient}
+    assert len(evidence_contracts) == 6
+    assert ("logs.truncated=true", "logs.limit=1") in evidence_contracts
+    assert ("trace.parent_id=missing", "trace.order_id=missing") in evidence_contracts
