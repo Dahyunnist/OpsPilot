@@ -81,7 +81,7 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 离线路由审计确认 auto 对已有根因走 rules；一个或多个有支持的独立假设分别升级 single/multi；无支持假设走 rules。新增 route-only 回归，不调用 provider。目录现明确包含双根因、日志截断型证据不足案；现有 OP-4 `tests/test_action_cli.py` 覆盖审批签发后 dry-run、调查报告绑定拒绝与撤销后拒绝，均为本地模拟、无真实修复写入。该证据不代表外部人工审批。
 
-当前经显式 Compose 项目标签审计后，26 案中仅 `op1-base-03` bad_release 计为宿主复验；其余 25 案 pending。pool/timeout 旧运行未证明绕过 Compose 顶层 name，因此已撤销通过状态。任何静态 rules 合同指标与既有宿主报告均不叠加冒充 26 案运行结果。
+当前目录计入 bad_release 与 slow SQL 两个已有宿主合成证据；其余 24 案 pending。Slow SQL 只引用去敏摘要 `reports/op1-op2-synthetic-host-evidence-summary.json`，不重复运行或重复计数。Pool/timeout 旧运行未证明随机 Compose project，因此仍 pending。任何静态 rules 合同指标与既有宿主报告均不叠加冒充 26 案运行结果。
 
 六个证据不足案现在有互不相同的合成合同：logs error、trace bounded empty、metrics error、deployment bounded empty、logs truncated/limit、orphan trace parent/order link missing。它们仍只是离线合同夹具，未增加或声称存在六个服务端故障注入器；宿主回放均 pending。
 

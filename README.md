@@ -4,9 +4,9 @@
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
 |---|---:|---:|---|---|
-| 可判定 | 20 | 1/20 | 12 个基础 fault、8 个参数变体；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 分数是自生成合同 fixture，不是 Agent 准确率；25 案仍 pending |
+| 可判定 | 20 | 2/20 | 12 个基础 fault、8 个参数变体；bad_release 与 slow SQL 有宿主证据；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 分数是自生成合同 fixture，不是 Agent 准确率；24 案仍 pending |
 | 证据不足 | 6 | 0/6 | Python fixture 覆盖 logs/metrics/deployments error、trace empty、logs truncated、orphan trace | 六案均弃答、0 模型调用；尚无现场注入器，Compose 回放全 pending |
-| 总计 | 26 | 1/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定 | pool/timeout 旧运行隔离未证明，已撤销 verified；Docker 复验需显式 `-p` 随机项目 |
+| 总计 | 26 | 2/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定 | 其余 24 案 pending；pool/timeout 旧运行隔离未证明，已撤销 verified；Docker 复验需显式 `-p` 随机项目 |
 
 Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 

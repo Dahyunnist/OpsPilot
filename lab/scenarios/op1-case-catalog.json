@@ -116,7 +116,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_slow_sql",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "slow_database_query"
@@ -124,7 +124,8 @@
       "executor": {
         "injector": "slow_sql",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-op2-synthetic-host-evidence-summary.json"
     },
     {
       "case_id": "op1-base-05",
