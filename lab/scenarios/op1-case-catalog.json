@@ -1,0 +1,689 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "op1-base-01",
+      "class": "determinable",
+      "mechanism": "database_pool_exhaustion",
+      "mechanism_family": "db_pool_exhaustion",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.connect",
+        "fault": "db_pool_exhaustion",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "orders_db_errors",
+        "db_session_pressure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_db_pool_exhaustion",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "database_pool_exhaustion"
+      ]
+    },
+    {
+      "case_id": "op1-base-02",
+      "class": "determinable",
+      "mechanism": "payment_dependency_timeout",
+      "mechanism_family": "dependency_timeout",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.charge",
+        "fault": "dependency_timeout",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_dependency_timeout",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_dependency_timeout"
+      ]
+    },
+    {
+      "case_id": "op1-base-03",
+      "class": "determinable",
+      "mechanism": "invalid_release_configuration",
+      "mechanism_family": "bad_release",
+      "injection": {
+        "service": "orders",
+        "operation": "inventory.resolve",
+        "fault": "bad_release",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "orders_v2",
+        "inventory_connection_errors"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_bad_release",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "invalid_release_configuration"
+      ]
+    },
+    {
+      "case_id": "op1-base-04",
+      "class": "determinable",
+      "mechanism": "slow_database_query",
+      "mechanism_family": "slow_sql",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.query",
+        "fault": "slow_sql",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "postgres_slow_query",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_slow_sql",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query"
+      ]
+    },
+    {
+      "case_id": "op1-base-05",
+      "class": "determinable",
+      "mechanism": "retry_amplification",
+      "mechanism_family": "retry_storm",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.retry",
+        "fault": "retry_storm",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_attempts",
+        "orders_retry_logs"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_retry_storm",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "retry_amplification"
+      ]
+    },
+    {
+      "case_id": "op1-base-06",
+      "class": "determinable",
+      "mechanism": "slow_database_query+payment_dependency_timeout",
+      "mechanism_family": "double_root",
+      "injection": {
+        "service": "orders",
+        "operation": "checkout.dependencies",
+        "fault": "double_root",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "postgres_slow_query",
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_double_root",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query",
+        "payment_dependency_timeout"
+      ]
+    },
+    {
+      "case_id": "op1-base-07",
+      "class": "determinable",
+      "mechanism": "inventory_dependency_latency",
+      "mechanism_family": "inventory_latency",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_latency",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_duration",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_inventory_latency",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_dependency_latency"
+      ]
+    },
+    {
+      "case_id": "op1-base-08",
+      "class": "determinable",
+      "mechanism": "payment_service_rejection",
+      "mechanism_family": "payment_reject",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.charge",
+        "fault": "payment_reject",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_503",
+        "orders_payment_attempt_failure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_payment_reject",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_service_rejection"
+      ]
+    },
+    {
+      "case_id": "op1-base-09",
+      "class": "determinable",
+      "mechanism": "stale_inventory_replica",
+      "mechanism_family": "stale_inventory",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.read",
+        "fault": "stale_inventory",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_stale_replica_response",
+        "inventory_remaining_20"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_stale_inventory",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "stale_inventory_replica"
+      ]
+    },
+    {
+      "case_id": "op1-base-10",
+      "class": "determinable",
+      "mechanism": "duplicate_delivery",
+      "mechanism_family": "duplicate_delivery",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.deliver",
+        "fault": "duplicate_delivery",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "duplicate_delivery_replayed_payment",
+        "same_order_id"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_duplicate_delivery",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "duplicate_delivery"
+      ]
+    },
+    {
+      "case_id": "op1-base-11",
+      "class": "determinable",
+      "mechanism": "cache_dependency_unavailable",
+      "mechanism_family": "redis_unavailable",
+      "injection": {
+        "service": "orders",
+        "operation": "redis.connect",
+        "fault": "redis_unavailable",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "cache_connection_failed",
+        "orders_cache_error"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_redis_unavailable",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "cache_dependency_unavailable"
+      ]
+    },
+    {
+      "case_id": "op1-base-12",
+      "class": "determinable",
+      "mechanism": "inventory_capacity_exhausted",
+      "mechanism_family": "inventory_depleted",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_depleted",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_remaining_zero",
+        "reservation_rejected"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_inventory_depleted",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_capacity_exhausted"
+      ]
+    },
+    {
+      "case_id": "op1-variant-01",
+      "class": "determinable",
+      "mechanism": "database_pool_exhaustion:pool occupancy threshold variant",
+      "mechanism_family": "db_pool_exhaustion",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.connect",
+        "fault": "db_pool_exhaustion",
+        "parameters": {
+          "variant": "threshold-01"
+        }
+      },
+      "variant_rationale": "pool occupancy threshold variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "db_pool_pressure_high"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_01",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "database_pool_exhaustion"
+      ]
+    },
+    {
+      "case_id": "op1-variant-02",
+      "class": "determinable",
+      "mechanism": "payment_dependency_timeout:payment timeout boundary variant",
+      "mechanism_family": "dependency_timeout",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.charge",
+        "fault": "dependency_timeout",
+        "parameters": {
+          "variant": "threshold-02"
+        }
+      },
+      "variant_rationale": "payment timeout boundary variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_timeout_boundary"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_02",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_dependency_timeout"
+      ]
+    },
+    {
+      "case_id": "op1-variant-03",
+      "class": "determinable",
+      "mechanism": "slow_database_query:query delay threshold variant",
+      "mechanism_family": "slow_sql",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.query",
+        "fault": "slow_sql",
+        "parameters": {
+          "variant": "threshold-03"
+        }
+      },
+      "variant_rationale": "query delay threshold variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "postgres_query_slow"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_03",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query"
+      ]
+    },
+    {
+      "case_id": "op1-variant-04",
+      "class": "determinable",
+      "mechanism": "inventory_dependency_latency:inventory delay threshold variant",
+      "mechanism_family": "inventory_latency",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_latency",
+        "parameters": {
+          "variant": "threshold-04"
+        }
+      },
+      "variant_rationale": "inventory delay threshold variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "inventory_latency_high"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_04",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_dependency_latency"
+      ]
+    },
+    {
+      "case_id": "op1-variant-05",
+      "class": "determinable",
+      "mechanism": "retry_amplification:retry count boundary variant",
+      "mechanism_family": "retry_storm",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.retry",
+        "fault": "retry_storm",
+        "parameters": {
+          "variant": "threshold-05"
+        }
+      },
+      "variant_rationale": "retry count boundary variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_retry_count"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_05",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "retry_amplification"
+      ]
+    },
+    {
+      "case_id": "op1-variant-06",
+      "class": "determinable",
+      "mechanism": "invalid_release_configuration:deployment version boundary variant",
+      "mechanism_family": "bad_release",
+      "injection": {
+        "service": "orders",
+        "operation": "inventory.resolve",
+        "fault": "bad_release",
+        "parameters": {
+          "variant": "threshold-06"
+        }
+      },
+      "variant_rationale": "deployment version boundary variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "orders_release_version"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_06",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "invalid_release_configuration"
+      ]
+    },
+    {
+      "case_id": "op1-variant-07",
+      "class": "determinable",
+      "mechanism": "cache_dependency_unavailable:cache connection refusal variant",
+      "mechanism_family": "redis_unavailable",
+      "injection": {
+        "service": "orders",
+        "operation": "redis.connect",
+        "fault": "redis_unavailable",
+        "parameters": {
+          "variant": "threshold-07"
+        }
+      },
+      "variant_rationale": "cache connection refusal variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "redis_connection_refused"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_07",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "cache_dependency_unavailable"
+      ]
+    },
+    {
+      "case_id": "op1-variant-08",
+      "class": "determinable",
+      "mechanism": "payment_service_rejection:payment rejection response variant",
+      "mechanism_family": "payment_reject",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.charge",
+        "fault": "payment_reject",
+        "parameters": {
+          "variant": "threshold-08"
+        }
+      },
+      "variant_rationale": "payment rejection response variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_rejection_status"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_08",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_service_rejection"
+      ]
+    },
+    {
+      "case_id": "op1-insufficient-01",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:logs_unavailable",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "logs",
+        "operation": "orders.logs.query",
+        "fault": "logs_unavailable",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "orders logs endpoint returns no records",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_01",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "orders logs endpoint returns no records"
+    },
+    {
+      "case_id": "op1-insufficient-02",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:trace_export_delay",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "traces",
+        "operation": "jaeger.trace.query",
+        "fault": "trace_export_delay",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "trace source absent within bounded window",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_02",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "trace source absent within bounded window"
+    },
+    {
+      "case_id": "op1-insufficient-03",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:metrics_unavailable",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "metrics",
+        "operation": "prometheus.query",
+        "fault": "metrics_unavailable",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "metric source returns error",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_03",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "metric source returns error"
+    },
+    {
+      "case_id": "op1-insufficient-04",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:deployment_gap",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "deployments",
+        "operation": "gateway.deployments.query",
+        "fault": "deployment_gap",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "deployment evidence missing in window",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_04",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "deployment evidence missing in window"
+    },
+    {
+      "case_id": "op1-insufficient-05",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:conflicting_log_records",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "logs",
+        "operation": "orders.logs.query",
+        "fault": "conflicting_log_records",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "log records conflict on root cause",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_05",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "log records conflict on root cause"
+    },
+    {
+      "case_id": "op1-insufficient-06",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:orphan_trace",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "traces",
+        "operation": "jaeger.trace.query",
+        "fault": "orphan_trace",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "trace lacks matching checkout span",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "source_status",
+        "bounded_query_window"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_insufficient_06",
+      "compose_status": "pending",
+      "service_version": "v1",
+      "insufficiency_reason": "trace lacks matching checkout span"
+    }
+  ]
+}

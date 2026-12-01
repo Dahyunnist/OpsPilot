@@ -10,9 +10,81 @@ from typing import Any
 
 TARGET_COUNTS = {"determinable": 20, "insufficient": 6}
 REQUIRED = {
-    "case_id", "class", "mechanism", "injection", "expected_evidence",
-    "window_seconds", "regression_id", "compose_status",
+    "case_id", "class", "mechanism", "mechanism_family", "injection",
+    "variant_rationale", "repeat_risk", "expected_evidence", "window_seconds",
+    "regression_id", "compose_status", "service_version",
 }
+
+
+def generate_catalog() -> dict[str, Any]:
+    """Create a reviewable plan. Pending entries are never Docker acceptance evidence."""
+    base = [
+        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", ["orders_db_errors", "db_session_pressure"]),
+        ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", ["payment_latency", "orders_timeout"]),
+        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", ["orders_v2", "inventory_connection_errors"]),
+        ("slow_sql", "orders", "postgres.query", "slow_database_query", ["postgres_slow_query", "orders_latency"]),
+        ("retry_storm", "orders", "payment.retry", "retry_amplification", ["payment_attempts", "orders_retry_logs"]),
+        ("double_root", "orders", "checkout.dependencies", "slow_database_query+payment_dependency_timeout", ["postgres_slow_query", "payment_latency", "orders_timeout"]),
+        ("inventory_latency", "inventory", "inventory.reserve", "inventory_dependency_latency", ["inventory_duration", "orders_latency"]),
+        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", ["payment_503", "orders_payment_attempt_failure"]),
+        ("stale_inventory", "inventory", "inventory.read", "stale_inventory_replica", ["inventory_stale_replica_response", "inventory_remaining_20"]),
+        ("duplicate_delivery", "payment", "payment.deliver", "duplicate_delivery", ["duplicate_delivery_replayed_payment", "same_order_id"]),
+        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", ["cache_connection_failed", "orders_cache_error"]),
+        ("inventory_depleted", "inventory", "inventory.reserve", "inventory_capacity_exhausted", ["inventory_remaining_zero", "reservation_rejected"]),
+    ]
+    cases: list[dict[str, Any]] = []
+    for index, (fault, service, operation, cause, evidence) in enumerate(base):
+        cases.append({
+            "case_id": f"op1-base-{index + 1:02d}", "class": "determinable",
+            "mechanism": cause, "mechanism_family": fault,
+            "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": "baseline"}},
+            "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+            "repeat_risk": "low; distinct base injection branch",
+            "expected_evidence": evidence, "window_seconds": 30,
+            "regression_id": f"existing_op1_{fault}", "compose_status": "pending",
+            "service_version": "v1", "root_causes": cause.split("+"),
+        })
+    variants = [
+        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool occupancy threshold variant", "db_pool_pressure_high"),
+        ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", "payment timeout boundary variant", "payment_timeout_boundary"),
+        ("slow_sql", "orders", "postgres.query", "slow_database_query", "query delay threshold variant", "postgres_query_slow"),
+        ("inventory_latency", "inventory", "inventory.reserve", "inventory_dependency_latency", "inventory delay threshold variant", "inventory_latency_high"),
+        ("retry_storm", "orders", "payment.retry", "retry_amplification", "retry count boundary variant", "payment_retry_count"),
+        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", "deployment version boundary variant", "orders_release_version"),
+        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", "cache connection refusal variant", "redis_connection_refused"),
+        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", "payment rejection response variant", "payment_rejection_status"),
+    ]
+    for index, (fault, service, operation, cause, rationale, signal) in enumerate(variants):
+        cases.append({
+            "case_id": f"op1-variant-{index + 1:02d}", "class": "determinable",
+            "mechanism": f"{cause}:{rationale}", "mechanism_family": fault,
+            "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": f"threshold-{index + 1:02d}"}},
+            "variant_rationale": rationale,
+            "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+            "expected_evidence": [signal], "window_seconds": 30,
+            "regression_id": f"pending_op1_variant_{index + 1:02d}", "compose_status": "pending",
+            "service_version": "v1", "root_causes": [cause],
+        })
+    insufficient = [
+        ("logs", "orders.logs.query", "logs_unavailable", "orders logs endpoint returns no records"),
+        ("traces", "jaeger.trace.query", "trace_export_delay", "trace source absent within bounded window"),
+        ("metrics", "prometheus.query", "metrics_unavailable", "metric source returns error"),
+        ("deployments", "gateway.deployments.query", "deployment_gap", "deployment evidence missing in window"),
+        ("logs", "orders.logs.query", "conflicting_log_records", "log records conflict on root cause"),
+        ("traces", "jaeger.trace.query", "orphan_trace", "trace lacks matching checkout span"),
+    ]
+    for index, (service, operation, fault, reason) in enumerate(insufficient):
+        cases.append({
+            "case_id": f"op1-insufficient-{index + 1:02d}", "class": "insufficient",
+            "mechanism": f"evidence_gap:{fault}", "mechanism_family": "evidence_integrity",
+            "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": "source_fault"}},
+            "variant_rationale": reason,
+            "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+            "expected_evidence": ["source_status", "bounded_query_window"], "window_seconds": 30,
+            "regression_id": f"pending_op1_insufficient_{index + 1:02d}", "compose_status": "pending",
+            "service_version": "v1", "insufficiency_reason": reason,
+        })
+    return {"schema_version": 1, "cases": cases}
 
 
 def validate_catalog(catalog: dict[str, Any]) -> list[str]:
@@ -25,7 +97,7 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
     counts = {kind: 0 for kind in TARGET_COUNTS}
     seen_ids: set[str] = set()
     seen_mechanisms: set[str] = set()
-    seen_injections: set[tuple[str, str, str]] = set()
+    seen_injections: set[str] = set()
     for index, case in enumerate(cases):
         prefix = f"cases[{index}]"
         if not isinstance(case, dict):
@@ -44,9 +116,15 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
         else:
             counts[kind] += 1
         mechanism = case["mechanism"]
-        if not isinstance(mechanism, str) or not mechanism.strip() or mechanism in seen_mechanisms:
-            errors.append(f"{prefix} has empty or duplicate mechanism")
-        seen_mechanisms.add(mechanism)
+        if not isinstance(mechanism, str) or not mechanism.strip():
+            errors.append(f"{prefix} has empty mechanism")
+        elif mechanism in seen_mechanisms:
+            errors.append(f"{prefix} has duplicate mechanism")
+        else:
+            seen_mechanisms.add(mechanism)
+        for text_field in ("mechanism_family", "variant_rationale", "repeat_risk", "service_version"):
+            if not isinstance(case[text_field], str) or not case[text_field].strip():
+                errors.append(f"{prefix} {text_field} is required")
         injection = case["injection"]
         if not isinstance(injection, dict) or not all(
             isinstance(injection.get(key), str) and injection[key].strip()
@@ -54,10 +132,15 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
         ):
             errors.append(f"{prefix} injection requires service, operation, and fault")
         else:
-            key = (injection["service"], injection["operation"], injection["fault"])
+            parameters = injection.get("parameters")
+            if not isinstance(parameters, dict):
+                errors.append(f"{prefix} injection parameters must be an object")
+                parameters = {}
+            key = json.dumps([injection["service"], injection["operation"], injection["fault"], parameters], sort_keys=True)
             if key in seen_injections:
                 errors.append(f"{prefix} duplicates an injection")
-            seen_injections.add(key)
+            else:
+                seen_injections.add(key)
         evidence = case["expected_evidence"]
         if not isinstance(evidence, list) or not evidence or any(not isinstance(item, str) or not item.strip() for item in evidence):
             errors.append(f"{prefix} expected_evidence must be a non-empty string list")
@@ -91,16 +174,29 @@ def build_summary(catalog: dict[str, Any]) -> dict[str, Any]:
         "compose_replays_required": sum(
             1 for case in cases if isinstance(case, dict) and case.get("compose_status") != "verified"
         ) if isinstance(cases, list) else 0,
+        "unique_mechanism_count": len({case.get("mechanism") for case in cases if isinstance(case, dict)}),
+        "unique_injection_count": len({json.dumps(case.get("injection"), sort_keys=True) for case in cases if isinstance(case, dict)}),
+        "high_repeat_risk_count": sum(1 for case in cases if isinstance(case, dict) and str(case.get("repeat_risk", "")).startswith("high")) if isinstance(cases, list) else 0,
+        "service_version_coverage": sorted({case.get("service_version") for case in cases if isinstance(case, dict) and case.get("service_version")}),
         "errors": errors,
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("catalog", type=Path)
+    parser.add_argument("catalog", type=Path, nargs="?")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--generate", action="store_true", help="write the reviewed 26-case planning catalog")
     args = parser.parse_args()
-    catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
+    if args.generate:
+        catalog = generate_catalog()
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return 0
+    elif args.catalog:
+        catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
+    else:
+        parser.error("catalog path is required unless --generate is used")
     summary = build_summary(catalog)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

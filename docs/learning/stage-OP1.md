@@ -167,4 +167,4 @@ manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增�
 
 新增 `scripts/op1_case_catalog.py`，要求清单恰有 20 个可判定案和 6 个证据不足案。每案必须给唯一 ID、机制、注入服务/操作/fault、预期证据、1–300 秒窗口和回归 ID；证据不足案必须说明缺失原因，可判定案必须列 root cause。机制或注入重复、字段缺失、数量错误均阻断摘要生成。摘要计数 `compose_status=pending` 的案例，避免把静态定义算作运行验收。
 
-当前仅用随机合成 fixture 验证校验器边界；未新增 26 个产品故障机制，也未把现有 12 案复制为规模证据。26 案 catalog、每案独立实现/回归及 Docker Compose 重放仍未验收。Docker Engine 仍因命名管道权限不可达；无 Docker 启动、镜像拉取或模型调用。
+生成目录 `lab/scenarios/op1-case-catalog.json` 含 20 判定案和 6 证据不足案；审计摘要为 26/26 唯一机制签名、26/26 唯一注入签名、8 个高重复风险参数变体、26 项 Compose 重放待验。12 条基础案映射现有 fault 分支；另外 8 条是现有机制参数边界变体，不能声称为独立机制；6 条是日志、trace、metrics 或 deployment 证据故障模型。每案列 service/version、操作、参数、预期证据、窗口、回归 ID 与 Compose 状态。目录是审阅计划，不是实跑成绩；参数变体和证据故障注入器仍需实现并逐案回归，全部标 `pending`。审计摘要见 `reports/op1-case-catalog-audit.json`。Docker Engine 命名管道权限仍拒绝访问；未启动容器、拉镜像或调用模型。

@@ -1,42 +1,22 @@
 from copy import deepcopy
 
-from scripts.op1_case_catalog import build_summary, validate_catalog
-
-
-def make_catalog():
-    cases = []
-    for index in range(20):
-        cases.append({
-            "case_id": f"det-{index:02}", "class": "determinable",
-            "mechanism": f"mechanism-{index:02}",
-            "injection": {"service": f"service-{index:02}", "operation": f"operation-{index:02}", "fault": f"fault-{index:02}"},
-            "expected_evidence": [f"signal-{index:02}"], "window_seconds": 30,
-            "regression_id": f"test_det_{index:02}", "compose_status": "pending",
-            "root_causes": [f"cause-{index:02}"],
-        })
-    for index in range(6):
-        cases.append({
-            "case_id": f"ins-{index:02}", "class": "insufficient",
-            "mechanism": f"insufficient-mechanism-{index:02}",
-            "injection": {"service": f"ins-service-{index:02}", "operation": f"ins-operation-{index:02}", "fault": f"ins-fault-{index:02}"},
-            "expected_evidence": [f"missing-signal-{index:02}"], "window_seconds": 30,
-            "regression_id": f"test_ins_{index:02}", "compose_status": "pending",
-            "insufficiency_reason": f"missing independent source {index:02}",
-        })
-    return {"schema_version": 1, "cases": cases}
+from scripts.op1_case_catalog import build_summary, generate_catalog, validate_catalog
 
 
 def test_catalog_accepts_20_determinable_and_6_insufficient_unique_cases():
-    catalog = make_catalog()
+    catalog = generate_catalog()
     assert validate_catalog(catalog) == []
     summary = build_summary(catalog)
     assert summary["status"] == "passed"
     assert summary["class_counts"] == {"determinable": 20, "insufficient": 6}
     assert summary["compose_replays_required"] == 26
+    assert summary["unique_mechanism_count"] == 26
+    assert summary["unique_injection_count"] == 26
+    assert summary["high_repeat_risk_count"] == 8
 
 
 def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency_reason():
-    catalog = make_catalog()
+    catalog = generate_catalog()
     catalog["cases"][1]["mechanism"] = catalog["cases"][0]["mechanism"]
     catalog["cases"][1]["injection"] = deepcopy(catalog["cases"][0]["injection"])
     del catalog["cases"][20]["insufficiency_reason"]
@@ -47,7 +27,7 @@ def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency
 
 
 def test_catalog_rejects_wrong_counts_and_unbounded_evidence_window():
-    catalog = make_catalog()
+    catalog = generate_catalog()
     catalog["cases"].pop()
     catalog["cases"][0]["window_seconds"] = 301
     errors = validate_catalog(catalog)
