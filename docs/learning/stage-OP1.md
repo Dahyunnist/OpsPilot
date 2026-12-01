@@ -163,3 +163,8 @@ manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增�
 ```powershell
 .\lab\run-op1-pool-exhaustion-isolated.ps1 -OutputFile .tmp\op1-pool-exhaustion-host.json
 ```
+## 2026-12-01 26 案清单离线校验器
+
+新增 `scripts/op1_case_catalog.py`，要求清单恰有 20 个可判定案和 6 个证据不足案。每案必须给唯一 ID、机制、注入服务/操作/fault、预期证据、1–300 秒窗口和回归 ID；证据不足案必须说明缺失原因，可判定案必须列 root cause。机制或注入重复、字段缺失、数量错误均阻断摘要生成。摘要计数 `compose_status=pending` 的案例，避免把静态定义算作运行验收。
+
+当前仅用随机合成 fixture 验证校验器边界；未新增 26 个产品故障机制，也未把现有 12 案复制为规模证据。26 案 catalog、每案独立实现/回归及 Docker Compose 重放仍未验收。Docker Engine 仍因命名管道权限不可达；无 Docker 启动、镜像拉取或模型调用。
