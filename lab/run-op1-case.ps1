@@ -6,6 +6,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $composeFile = Join-Path $PSScriptRoot "compose.yaml"
+$projectName = $env:OP1_COMPOSE_PROJECT
+if (-not $projectName -or $projectName -notmatch '^opspilot-op1-[a-z0-9-]{8,48}$') {
+    throw "OP1_COMPOSE_PROJECT must be a unique opspilot-op1-* project name."
+}
+$composeArgs = @("-p", $projectName, "-f", $composeFile)
 $case = Get-Content -LiteralPath $CaseFile -Raw | ConvertFrom-Json
 $fault = [string]$case.injection.fault
 if ($case.injection.service -ne "orders" -or $fault -notin @("dependency_timeout", "db_pool_exhaustion", "retry_storm")) {
@@ -30,7 +35,7 @@ foreach ($image in $images) {
 $env:LAB_FAULT = "none"
 $env:LAB_ORDERS_VERSION = "v1"
 $env:LAB_INVENTORY_URL = "http://inventory:8080"
-docker compose -f $composeFile config --quiet
+docker compose @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw "Invalid compose configuration." }
 $applicationImages = @("opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest", "opspilot-lab-payment:latest")
 $missingApplicationImages = @()
@@ -39,10 +44,10 @@ foreach ($image in $applicationImages) {
     if ($LASTEXITCODE -ne 0) { $missingApplicationImages += $image }
 }
 if ($missingApplicationImages.Count -gt 0) {
-    docker compose -f $composeFile build --pull=false gateway orders inventory payment
+    docker compose @composeArgs build --pull=false gateway orders inventory payment
     if ($LASTEXITCODE -ne 0) { throw "Offline application image build failed; pull is disabled." }
 }
-docker compose -f $composeFile up --no-build --force-recreate -d
+docker compose @composeArgs up --no-build --force-recreate -d
 if ($LASTEXITCODE -ne 0) { throw "Could not start local services from existing images." }
 
 function Wait-Ready([int]$Attempts = 60) {
@@ -57,7 +62,7 @@ function Wait-Ready([int]$Attempts = 60) {
 }
 
 Wait-Ready
-docker compose -f $composeFile exec -T postgres psql -U opspilot -d opspilot -c "UPDATE inventory SET available=20 WHERE sku='demo-1'; DELETE FROM orders;"
+docker compose @composeArgs exec -T postgres psql -U opspilot -d opspilot -c "UPDATE inventory SET available=20 WHERE sku='demo-1'; DELETE FROM orders;"
 if ($LASTEXITCODE -ne 0) { throw "Could not reset local database." }
 
 $baselineId = [guid]::NewGuid().ToString()
@@ -75,7 +80,7 @@ if ($baselineStatus -ne 200) { throw "Healthy baseline failed; injection skipped
 Start-Sleep -Seconds 4
 
 $env:LAB_FAULT = $fault
-docker compose -f $composeFile up --no-build --force-recreate -d orders payment
+docker compose @composeArgs up --no-build --force-recreate -d orders payment
 if ($LASTEXITCODE -ne 0) { throw "Could not enable reviewed fault." }
 Wait-Ready
 $faultStart = [DateTime]::UtcNow.ToString("o")
@@ -113,7 +118,7 @@ if ($fault -eq "retry_storm") {
 }
 
 $env:LAB_FAULT = "none"
-docker compose -f $composeFile up --no-build --force-recreate -d orders payment
+docker compose @composeArgs up --no-build --force-recreate -d orders payment
 if ($LASTEXITCODE -ne 0) { throw "Could not disable fault for recovery." }
 Wait-Ready
 $recoveryWatch = [Diagnostics.Stopwatch]::StartNew()

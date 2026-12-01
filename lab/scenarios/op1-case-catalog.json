@@ -22,7 +22,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_db_pool_exhaustion",
-      "compose_status": "verified",
+      "compose_status": "pending",
       "service_version": "v1",
       "root_causes": [
         "database_pool_exhaustion"
@@ -30,8 +30,7 @@
       "executor": {
         "injector": "db_pool_exhaustion",
         "adapter": "run-scenario.ps1"
-      },
-      "compose_evidence_ref": ".tmp/op1-pool-c26790955ef54d3b9b91e8ae721db372.json"
+      }
     },
     {
       "case_id": "op1-base-02",
@@ -54,7 +53,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_dependency_timeout",
-      "compose_status": "verified",
+      "compose_status": "pending",
       "service_version": "v1",
       "root_causes": [
         "payment_dependency_timeout"
@@ -62,8 +61,7 @@
       "executor": {
         "injector": "dependency_timeout",
         "adapter": "run-scenario.ps1"
-      },
-      "compose_evidence_ref": ".tmp/op1-timeout-ef887279b39a447d96c2673113d1111c.json"
+      }
     },
     {
       "case_id": "op1-base-03",

@@ -173,6 +173,10 @@ manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增�
 
 为 retry storm 新增垂直 case 与 runner 适配。一次 fault checkout 使用唯一 order ID；冻结快照必须有至少三条同订单 `payment attempt failed` 日志，否则该案失败；随后关闭注入并要求恢复 checkout 成功。finally cleanup 复用只停止当前 Compose project 的包装器，不删卷。新增单测验证请求关联、重试证据门槛、恢复顺序和清理边界。Docker 当前受 npipe ACL 阻塞；本次仅离线测试，catalog 仍保持 pending，未计入宿主通过数。
 
+## 2026-12-01 Compose 项目名隔离修正
+
+Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`。此前 pool/timeout 运行虽记录随机环境变量，但没有记录容器 `com.docker.compose.project` 标签，不能据此证明用了随机 project。撤销这两案的 catalog `verified` 状态，恢复 `pending`；旧报告和快照保留，不据此声称项目隔离。Runner 现在要求 `OP1_COMPOSE_PROJECT` 符合固定随机名前缀校验，并在每个 Compose 命令显式传 `-p`。cleanup 验证只剩该标签的项目容器，并比较运行前后全部容器 ID；stop 不删除卷。Docker 本轮未运行；需未来宿主重放确认。
+
 
 ## 2026-12-01 本机连接池与依赖超时 Compose 复验
 

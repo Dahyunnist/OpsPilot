@@ -97,11 +97,12 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
     }[fault]
     scenario = ROOT / "lab/scenarios" / scenario_name
     run_id = result["run_id"].replace("-", "")
-    project = f"opspilot-case-{run_id[:16]}"
+    project = f"opspilot-op1-{fault[:10]}-{run_id[:12]}"
     snapshot = output.with_name(output.stem + ".snapshot.json")
     raw_result = output.with_name(output.stem + ".internal.json")
     env = os.environ.copy()
     env.pop("OPSPILOT_COMPOSE_OVERRIDE", None)
+    env["OP1_COMPOSE_PROJECT"] = project
     env["COMPOSE_PROJECT_NAME"] = project
     result["compose_project"] = project
     try:
