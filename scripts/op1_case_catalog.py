@@ -34,7 +34,7 @@ def generate_catalog() -> dict[str, Any]:
     ]
     cases: list[dict[str, Any]] = []
     for index, (fault, service, operation, cause, evidence) in enumerate(base):
-        cases.append({
+        item = {
             "case_id": f"op1-base-{index + 1:02d}", "class": "determinable",
             "mechanism": cause, "mechanism_family": fault,
             "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": "baseline"}},
@@ -43,7 +43,10 @@ def generate_catalog() -> dict[str, Any]:
             "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"existing_op1_{fault}", "compose_status": "pending",
             "service_version": "v1", "root_causes": cause.split("+"),
-        })
+        }
+        if index < 6:
+            item["executor"] = {"injector": fault, "adapter": "run-scenario.ps1"}
+        cases.append(item)
     variants = [
         ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool occupancy threshold variant", "db_pool_pressure_high"),
         ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", "payment timeout boundary variant", "payment_timeout_boundary"),
@@ -176,6 +179,7 @@ def build_summary(catalog: dict[str, Any]) -> dict[str, Any]:
         ) if isinstance(cases, list) else 0,
         "unique_mechanism_count": len({case.get("mechanism") for case in cases if isinstance(case, dict)}),
         "unique_injection_count": len({json.dumps(case.get("injection"), sort_keys=True) for case in cases if isinstance(case, dict)}),
+        "explicit_injector_mapping_count": sum(1 for case in cases if isinstance(case, dict) and isinstance(case.get("executor"), dict)),
         "high_repeat_risk_count": sum(1 for case in cases if isinstance(case, dict) and str(case.get("repeat_risk", "")).startswith("high")) if isinstance(cases, list) else 0,
         "service_version_coverage": sorted({case.get("service_version") for case in cases if isinstance(case, dict) and case.get("service_version")}),
         "errors": errors,

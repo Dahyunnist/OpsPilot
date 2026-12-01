@@ -13,6 +13,7 @@ def test_catalog_accepts_20_determinable_and_6_insufficient_unique_cases():
     assert summary["unique_mechanism_count"] == 26
     assert summary["unique_injection_count"] == 26
     assert summary["high_repeat_risk_count"] == 8
+    assert summary["explicit_injector_mapping_count"] == 6
 
 
 def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency_reason():

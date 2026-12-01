@@ -26,7 +26,11 @@
       "service_version": "v1",
       "root_causes": [
         "database_pool_exhaustion"
-      ]
+      ],
+      "executor": {
+        "injector": "db_pool_exhaustion",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-02",
@@ -53,7 +57,11 @@
       "service_version": "v1",
       "root_causes": [
         "payment_dependency_timeout"
-      ]
+      ],
+      "executor": {
+        "injector": "dependency_timeout",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-03",
@@ -80,7 +88,11 @@
       "service_version": "v1",
       "root_causes": [
         "invalid_release_configuration"
-      ]
+      ],
+      "executor": {
+        "injector": "bad_release",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-04",
@@ -107,7 +119,11 @@
       "service_version": "v1",
       "root_causes": [
         "slow_database_query"
-      ]
+      ],
+      "executor": {
+        "injector": "slow_sql",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-05",
@@ -134,7 +150,11 @@
       "service_version": "v1",
       "root_causes": [
         "retry_amplification"
-      ]
+      ],
+      "executor": {
+        "injector": "retry_storm",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-06",
@@ -163,7 +183,11 @@
       "root_causes": [
         "slow_database_query",
         "payment_dependency_timeout"
-      ]
+      ],
+      "executor": {
+        "injector": "double_root",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-07",
