@@ -1,0 +1,56 @@
+{
+    "schema_version":  1,
+    "artifact_type":  "op4_bad_release_host_verification",
+    "status":  "passed",
+    "run_id":  "1839f314-fd40-4828-aaa3-b7b9b1820324",
+    "compose_project":  "opspilot-bad-release-1839f314fd40",
+    "order_id":  "bad-release-1839f314-fd40-4828-aaa3-b7b9b1820324",
+    "synthetic_only":  true,
+    "request_attempts":  1,
+    "expected_http_status":  502,
+    "actual_http_status":  502,
+    "window_start_utc":  "2026-12-01T09:22:23.1364753Z",
+    "window_end_utc":  "2026-12-01T09:22:27.2904090Z",
+    "deployment":  {
+                       "record_id":  "d9149f71-b2b8-4af2-8666-e8e630b9e7ff",
+                       "run_id":  "1839f314-fd40-4828-aaa3-b7b9b1820324",
+                       "order_id":  "bad-release-1839f314-fd40-4828-aaa3-b7b9b1820324",
+                       "timestamp":  "2026-12-01T09:22:23.1364753Z",
+                       "service":  "orders",
+                       "version":  "v2",
+                       "synthetic":  true
+                   },
+    "matching_order_logs":  [
+                                {
+                                    "timestamp":  "2026-12-01T09:22:27.244Z",
+                                    "severity":  "error",
+                                    "message":  "inventory dependency failed",
+                                    "service":  "orders",
+                                    "service_version":  "v2",
+                                    "trace_id":  "13cba73b2d02debb26d8d63b525b8ecf",
+                                    "span_id":  "fa32ad9ff92f0724",
+                                    "error_type":  "URLError",
+                                    "order_id":  "bad-release-1839f314-fd40-4828-aaa3-b7b9b1820324",
+                                    "dependency_host":  "inventory-v2",
+                                    "error_reason":  "[Errno -5] No address associated with hostname"
+                                },
+                                {
+                                    "timestamp":  "2026-12-01T09:22:27.255Z",
+                                    "severity":  "error",
+                                    "message":  "request failed",
+                                    "service":  "orders",
+                                    "service_version":  "v2",
+                                    "trace_id":  null,
+                                    "span_id":  null,
+                                    "path":  "/orders",
+                                    "error_type":  "RuntimeError",
+                                    "order_id":  "bad-release-1839f314-fd40-4828-aaa3-b7b9b1820324"
+                                }
+                            ],
+    "cleanup":  {
+                    "volumes_deleted":  false,
+                    "attempted":  true,
+                    "containers_empty":  true
+                },
+    "report":  "reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json"
+}
