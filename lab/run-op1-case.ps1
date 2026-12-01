@@ -19,13 +19,12 @@ foreach ($port in @(18080, 18081, 18082, 18083, 14318, 16686, 19090)) {
     if ($listener) { throw "Required lab port $port is already in use; no services were started." }
 }
 $images = @(
-    "opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest", "opspilot-lab-payment:latest",
     "postgres:16-alpine", "redis:7-alpine", "otel/opentelemetry-collector-contrib:0.138.0",
-    "jaegertracing/all-in-one:1.76.0", "prom/prometheus:v3.7.3"
+    "jaegertracing/all-in-one:1.76.0", "prom/prometheus:v3.7.3", "python:3.12-slim"
 )
 foreach ($image in $images) {
     docker image inspect $image --format "{{.Id}}" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Missing local image; refusing build or pull: $image" }
+    if ($LASTEXITCODE -ne 0) { throw "Missing local base image; refusing pull: $image" }
 }
 
 $env:LAB_FAULT = "none"
@@ -33,6 +32,16 @@ $env:LAB_ORDERS_VERSION = "v1"
 $env:LAB_INVENTORY_URL = "http://inventory:8080"
 docker compose -f $composeFile config --quiet
 if ($LASTEXITCODE -ne 0) { throw "Invalid compose configuration." }
+$applicationImages = @("opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest", "opspilot-lab-payment:latest")
+$missingApplicationImages = @()
+foreach ($image in $applicationImages) {
+    docker image inspect $image --format "{{.Id}}" | Out-Null
+    if ($LASTEXITCODE -ne 0) { $missingApplicationImages += $image }
+}
+if ($missingApplicationImages.Count -gt 0) {
+    docker compose -f $composeFile build --pull=false gateway orders inventory payment
+    if ($LASTEXITCODE -ne 0) { throw "Offline application image build failed; pull is disabled." }
+}
 docker compose -f $composeFile up --no-build --force-recreate -d
 if ($LASTEXITCODE -ne 0) { throw "Could not start local services from existing images." }
 
@@ -87,8 +96,12 @@ $faultCompleted = [DateTime]::UtcNow.ToString("o")
 Start-Sleep -Seconds 4
 $windowEnd = [DateTime]::UtcNow.ToString("o")
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $repoRoot ".venv/Scripts/python.exe"
-if (-not (Test-Path -LiteralPath $python)) { throw "Expected project Python environment is missing: $python" }
+$python = $env:OP1_PYTHON
+if (-not $python) {
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) { $python = $pythonCommand.Source }
+}
+if (-not $python -or -not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Set OP1_PYTHON or install system Python; snapshot capture requires Python." }
 & $python (Join-Path $repoRoot "scripts/capture_lab_snapshot.py") --start $assessmentStart --end $windowEnd --output $SnapshotFile
 if ($LASTEXITCODE -ne 0) { throw "Could not freeze truth-free telemetry before service recovery." }
 

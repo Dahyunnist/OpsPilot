@@ -63,7 +63,7 @@ def test_local_image_preflight_only_inspects_and_never_pulls():
         return Result()
 
     assert preflight_local_images(inspect) == []
-    assert len(calls) == 9
+    assert len(calls) == 6
     assert all(command[:3] == ["docker", "image", "inspect"] for command in calls)
     assert all("pull" not in command for command in calls)
 

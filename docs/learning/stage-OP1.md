@@ -167,6 +167,11 @@ manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增�
 
 新增 `scripts/op1_case_catalog.py`，要求清单恰有 20 个可判定案和 6 个证据不足案。每案必须给唯一 ID、机制、注入服务/操作/fault、预期证据、1–300 秒窗口和回归 ID；证据不足案必须说明缺失原因，可判定案必须列 root cause。机制或注入重复、字段缺失、数量错误均阻断摘要生成。摘要计数 `compose_status=pending` 的案例，避免把静态定义算作运行验收。
 
-生成目录 `lab/scenarios/op1-case-catalog.json` 含 20 判定案和 6 证据不足案；审计摘要为 26/26 唯一机制签名、26/26 唯一注入签名、8 个高重复风险参数变体、6 个显式映射到现有 fault injector、26 项 Compose 重放待验。12 条基础案映射现有 fault 分支；另外 8 条是现有机制参数边界变体，不能声称为独立机制；6 条是日志、trace、metrics 或 deployment 证据故障模型。每案列 service/version、操作、参数、预期证据、窗口、回归 ID 与 Compose 状态。目录是审阅计划，不是实跑成绩；参数变体和证据故障注入器仍需实现并逐案回归，全部标 `pending`。新增 `scripts/run_op1_catalog_case.py`：默认 dry-run；无显式映射、未 Compose 验收或无执行适配器时写原子 `blocked` 结果，不调用 Docker，不伪造请求/响应。执行器支持安全映射、本地镜像预检和随机 Compose project 尚未实现。审计摘要见 `reports/op1-case-catalog-audit.json`。Docker Engine 命名管道权限仍拒绝访问；未启动容器、拉镜像或调用模型。
+生成目录 `lab/scenarios/op1-case-catalog.json` 含 20 判定案和 6 证据不足案；审计摘要为 26/26 唯一机制签名、26/26 唯一注入签名、8 个高重复风险参数变体、6 个显式映射到现有 fault injector、26 项 Compose 重放待验。12 条基础案映射现有 fault 分支；另外 8 条是现有机制参数边界变体，不能声称为独立机制；6 条是日志、trace、metrics 或 deployment 证据故障模型。每案列 service/version、操作、参数、预期证据、窗口、回归 ID 与 Compose 状态。目录是审阅计划，不是实跑成绩；参数变体和证据故障注入器仍需实现并逐案回归，全部标 `pending`。新增 `scripts/run_op1_catalog_case.py`：默认 dry-run；未映射、未 Compose 验收或无执行适配器时写原子 `blocked` 结果。两个已有故障适配只检查本地基础镜像；业务镜像缺失时 `run-op1-case.ps1` 用 `docker compose build --pull=false` 构建。运行采用随机 Compose project，finally cleanup 不删卷。审计摘要见 `reports/op1-case-catalog-audit.json`。
 
-单案 runner 已支持 `db_pool_exhaustion` 与 `dependency_timeout` 的显式执行适配；仅当 catalog 标记 `compose_status=verified` 才可进入本地镜像 inspect 和随机 Compose project。镜像检查只调用 `docker image inspect`，没有 pull 路径。执行复用带 finally cleanup 的 OP-1 wrapper，报告包含请求状态/耗时、证据窗口、快照 SHA 与 cleanup 状态。其它 fault 和六类证据不足注入均保持 blocked，直到有经审查的适配器。离线回归验证未知案、未映射案、路径越界、原子输出和无 pull 镜像预检。宿主 Docker ACL 仍拒绝本机进程；未运行 smoke，Compose 状态没有升级。
+单案 runner 已支持 `db_pool_exhaustion` 与 `dependency_timeout` 的显式执行适配；仅当 catalog 标记 `compose_status=verified` 才可执行。报告包含请求状态/耗时、证据窗口、快照 SHA 与 cleanup 状态。其它 fault 和六类证据不足注入均保持 blocked，直到有经审查的适配器。离线回归验证未知案、未映射案、路径越界、原子输出和无 pull 镜像预检。
+
+
+## 2026-12-01 本机连接池与依赖超时 Compose 复验
+
+在随机 Compose project 下运行 pool exhaustion 与 dependency timeout。运行前七个映射端口空闲；固定的九个既有用户容器前后名称一致（9/9，无缺失、无新增）。业务镜像从本地 python:3.12-slim 用 docker compose build --pull=false 构建；未拉取镜像。两案 baseline 均 HTTP 200；故障均 HTTP 502；恢复均 HTTP 200。Pool 故障/恢复耗时 117.6/54.8 ms；dependency timeout 为 494.5/43.3 ms。两案快照均同时含预期故障日志和 trace（各 1 项）。finally 清理各自 project 容器与网络，未删卷。原报告和快照保存在 Git 忽略的 .tmp/op1-pool-* 与 .tmp/op1-timeout-* 文件；catalog 仅把对应两项标记 verified，其余 24 项仍 pending。该结果仅为本机合成 Compose 复验。

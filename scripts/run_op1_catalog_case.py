@@ -18,8 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "lab/scenarios/op1-case-catalog.json"
 ALLOWED_INJECTORS = {"db_pool_exhaustion", "dependency_timeout", "bad_release", "slow_sql", "retry_storm", "double_root"}
 LOCAL_IMAGES = (
-    "opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest",
-    "opspilot-lab-payment:latest", "postgres:16-alpine", "redis:7-alpine",
+    "postgres:16-alpine", "redis:7-alpine", "python:3.12-slim",
     "otel/opentelemetry-collector-contrib:0.138.0", "jaegertracing/all-in-one:1.76.0", "prom/prometheus:v3.7.3",
 )
 

@@ -66,8 +66,10 @@ class LabManifestTests(unittest.TestCase):
     def test_op1_runner_refuses_to_report_results_without_required_local_images(self) -> None:
         runner = (ROOT / "lab" / "run-op1-case.ps1").read_text(encoding="utf-8")
         self.assertIn("docker image inspect", runner)
-        self.assertIn("Missing local image; refusing build or pull", runner)
+        self.assertIn("Missing local base image; refusing pull", runner)
         self.assertIn("--no-build", runner)
+        self.assertIn("build --pull=false gateway orders inventory payment", runner)
+        self.assertIn("OP1_PYTHON", runner)
         self.assertLess(runner.index("docker image inspect"), runner.index("docker compose -f $composeFile up"))
 
     def test_op1_truth_is_not_mounted_into_compose_services(self) -> None:
