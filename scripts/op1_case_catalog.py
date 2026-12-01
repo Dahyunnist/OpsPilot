@@ -44,8 +44,7 @@ def generate_catalog() -> dict[str, Any]:
             "regression_id": f"existing_op1_{fault}", "compose_status": "pending",
             "service_version": "v1", "root_causes": cause.split("+"),
         }
-        if index < 6:
-            item["executor"] = {"injector": fault, "adapter": "run-scenario.ps1"}
+        item["executor"] = {"injector": fault, "adapter": "run-scenario.ps1"}
         cases.append(item)
     variants = [
         ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool occupancy threshold variant", "db_pool_pressure_high"),

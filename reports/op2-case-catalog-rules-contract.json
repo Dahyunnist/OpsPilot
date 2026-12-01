@@ -3,7 +3,7 @@
   "artifact_type": "op2_catalog_rules_contract_evaluation",
   "status": "completed",
   "evaluation_scope": "self_generated_contract_fixture_only",
-  "dataset_sha256": "4898ec31aa8484642cedb07326a3928993331f950312be9c4101ff3edae3b319",
+  "dataset_sha256": "5a801ce49b6b1f105650299f39bc04a6b66b1bf1e1d48aee2e06b806c7f5d525",
   "case_count": 26,
   "class_counts": {
     "determinable": 20,
@@ -355,5 +355,5 @@
       }
     }
   ],
-  "generated_at": "2026-12-01T15:17:52.384553+00:00"
+  "generated_at": "2026-12-01T15:43:33.351485+00:00"
 }

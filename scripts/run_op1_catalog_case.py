@@ -16,7 +16,11 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "lab/scenarios/op1-case-catalog.json"
-ALLOWED_INJECTORS = {"db_pool_exhaustion", "dependency_timeout", "bad_release", "slow_sql", "retry_storm", "double_root"}
+ALLOWED_INJECTORS = {
+    "db_pool_exhaustion", "dependency_timeout", "bad_release", "slow_sql", "retry_storm",
+    "double_root", "inventory_latency", "payment_reject", "stale_inventory", "duplicate_delivery",
+    "redis_unavailable", "inventory_depleted",
+}
 LOCAL_IMAGES = (
     "postgres:16-alpine", "redis:7-alpine", "python:3.12-slim",
     "otel/opentelemetry-collector-contrib:0.138.0", "jaegertracing/all-in-one:1.76.0", "prom/prometheus:v3.7.3",

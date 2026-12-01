@@ -7,6 +7,10 @@ param(
 $ErrorActionPreference = "Stop"
 $composeFile = Join-Path $PSScriptRoot "compose.yaml"
 $composeFiles = @("-f", $composeFile)
+if ($env:OP1_COMPOSE_PROJECT) {
+    if ($env:OP1_COMPOSE_PROJECT -notmatch '^opspilot-op1-[a-z0-9-]{8,48}$') { throw "Invalid OP1_COMPOSE_PROJECT." }
+    $composeFiles = @("-p", $env:OP1_COMPOSE_PROJECT, "-f", $composeFile)
+}
 if ($env:OPSPILOT_COMPOSE_OVERRIDE) {
     $composeFiles += @("-f", $env:OPSPILOT_COMPOSE_OVERRIDE)
 }

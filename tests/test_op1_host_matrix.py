@@ -17,7 +17,9 @@ def test_host_matrix_is_isolated_continues_cases_and_never_deletes_volumes():
     truth = (ROOT / "lab/scenarios/truth.json").read_text(encoding="utf-8")
     assert '.tmp/op1-host-matrix-host.json' in script.splitlines()[0]
     assert "foreach ($case in $truth.cases)" in script
-    assert "opspilot-matrix-" in script and "Set-Content -Encoding utf8 $OutputFile" in script
+    assert "opspilot-op1-matrix-" in script and "Set-Content -Encoding utf8 $OutputFile" in script
+    assert '$composeFiles = @("-p", $runId, "-f", $compose)' in script
+    assert '$runId = "opspilot-op1-matrix-$([guid]::NewGuid().ToString(\'N\').Substring(0,12))"' in script
     assert "docker info --format" in script and "docker image inspect $image" in script
     assert "Missing local image; refusing network pull" in script and "config --format json" in script
     assert "foreach ($port in @(18080, 18081, 18082, 18083, 14318, 16686, 19090))" in script
@@ -26,17 +28,20 @@ def test_host_matrix_is_isolated_continues_cases_and_never_deletes_volumes():
     assert "Get-NetTCPConnection -State Listen -LocalPort $port" in script
     assert "finally" in script and "stop.ps1" in script and "ps --all" in script
     assert "$env:COMPOSE_PROJECT_NAME = $runId" in script
-    assert script.index("$env:COMPOSE_PROJECT_NAME =") < script.index("foreach ($case in $truth.cases)")
+    assert "$env:OP1_COMPOSE_PROJECT = $runId" in script
+    assert 'if ($env:OP1_COMPOSE_PROJECT -notmatch \'^opspilot-op1-[a-z0-9-]{8,48}$\')' in scenario_runner
+    assert '$composeFiles = @("-p", $env:OP1_COMPOSE_PROJECT, "-f", $composeFile)' in scenario_runner
+    assert script.index("$env:OP1_COMPOSE_PROJECT = $runId") < script.index("foreach ($case in $truth.cases)")
     cleanup_call = script.index('& (Join-Path $PSScriptRoot "stop.ps1")')
     project_restore = script.index('Remove-Item Env:COMPOSE_PROJECT_NAME')
     assert script.index("$env:COMPOSE_PROJECT_NAME = $runId") < cleanup_call < project_restore
-    assert "docker compose -p $env:COMPOSE_PROJECT_NAME @composeFiles ps --all --format json" in script
-    assert "docker compose @composeFiles down" in stop and "docker compose -p" not in stop
+    assert "docker compose @composeFiles ps --all --format json" in script
+    assert 'docker compose @composeProjectArgs @composeFiles down' in stop
+    assert '"-p", $env:OP1_COMPOSE_PROJECT' in stop
     assert scenario_runner.count("docker compose @composeFiles up --build") == 1
     assert "function Wait-LabReady([int]$TimeoutSeconds = 60)" in scenario_runner
     assert scenario_runner.count("\nWait-LabReady\n") == 1
     assert scenario_runner.index("\nWait-LabReady\n") < scenario_runner.index('Write-Host "Scenario ready:')
-    assert "docker compose @composeFiles down" in stop
     assert "-v" not in stop and "docker volume rm" not in stop
     assert "pgdata:/var/lib/postgresql/data" in compose and "redisdata:/data" in compose
     assert "volume_deletion=$false" in script

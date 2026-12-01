@@ -4,12 +4,12 @@ $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "op1-matrix-contract.ps1")
 . (Join-Path $PSScriptRoot "op1-run-manifest.ps1")
 $runStartedAt = [DateTime]::UtcNow.ToString("o")
-$runId = "opspilot-matrix-$([guid]::NewGuid().ToString('N').Substring(0,8))"
+$runId = "opspilot-op1-matrix-$([guid]::NewGuid().ToString('N').Substring(0,12))"
 $traceId = [guid]::NewGuid().ToString("N")
 $manifestPath = [IO.Path]::ChangeExtension($OutputFile, ".run-manifest.json")
 $compose = Join-Path $PSScriptRoot "compose.yaml"
 $truth = Get-Content (Join-Path $PSScriptRoot "scenarios/truth.json") -Raw | ConvertFrom-Json
-$composeFiles = @("-f", $compose)
+$composeFiles = @("-p", $runId, "-f", $compose)
 if ($env:OPSPILOT_COMPOSE_OVERRIDE) { $composeFiles += @("-f", $env:OPSPILOT_COMPOSE_OVERRIDE) }
 $preflightError = $null
 try {
@@ -58,11 +58,13 @@ if ($preflightError) {
     exit 1
 }
 $priorProject = $env:COMPOSE_PROJECT_NAME
+$priorOp1Project = $env:OP1_COMPOSE_PROJECT
 $priorLabFault = $env:LAB_FAULT
 $priorOrdersVersion = $env:LAB_ORDERS_VERSION
 $priorInventoryUrl = $env:LAB_INVENTORY_URL
+$env:OP1_COMPOSE_PROJECT = $runId
 $env:COMPOSE_PROJECT_NAME = $runId
-$projectName = $env:COMPOSE_PROJECT_NAME
+$projectName = $runId
 $runScript = Join-Path $PSScriptRoot "run-scenario.ps1"
 $rows = @()
 $normalControl = $null
@@ -182,10 +184,11 @@ try {
         $stopCode=$LASTEXITCODE
     } catch { $stopError=$_.Exception.Message }
     try {
-        $remaining=docker compose -p $env:COMPOSE_PROJECT_NAME @composeFiles ps --all --format json
+        $remaining=docker compose @composeFiles ps --all --format json
         $clean=($LASTEXITCODE -eq 0 -and -not $remaining)
     } catch { $remainingError=$_.Exception.Message }
     if ($null -eq $priorProject) { Remove-Item Env:COMPOSE_PROJECT_NAME -ErrorAction SilentlyContinue } else { $env:COMPOSE_PROJECT_NAME=$priorProject }
+    if ($null -eq $priorOp1Project) { Remove-Item Env:OP1_COMPOSE_PROJECT -ErrorAction SilentlyContinue } else { $env:OP1_COMPOSE_PROJECT=$priorOp1Project }
     if ($null -eq $priorLabFault) { Remove-Item Env:LAB_FAULT -ErrorAction SilentlyContinue } else { $env:LAB_FAULT=$priorLabFault }
     if ($null -eq $priorOrdersVersion) { Remove-Item Env:LAB_ORDERS_VERSION -ErrorAction SilentlyContinue } else { $env:LAB_ORDERS_VERSION=$priorOrdersVersion }
     if ($null -eq $priorInventoryUrl) { Remove-Item Env:LAB_INVENTORY_URL -ErrorAction SilentlyContinue } else { $env:LAB_INVENTORY_URL=$priorInventoryUrl }

@@ -216,7 +216,11 @@
       "service_version": "v1",
       "root_causes": [
         "inventory_dependency_latency"
-      ]
+      ],
+      "executor": {
+        "injector": "inventory_latency",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-08",
@@ -243,7 +247,11 @@
       "service_version": "v1",
       "root_causes": [
         "payment_service_rejection"
-      ]
+      ],
+      "executor": {
+        "injector": "payment_reject",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-09",
@@ -270,7 +278,11 @@
       "service_version": "v1",
       "root_causes": [
         "stale_inventory_replica"
-      ]
+      ],
+      "executor": {
+        "injector": "stale_inventory",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-10",
@@ -297,7 +309,11 @@
       "service_version": "v1",
       "root_causes": [
         "duplicate_delivery"
-      ]
+      ],
+      "executor": {
+        "injector": "duplicate_delivery",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-11",
@@ -324,7 +340,11 @@
       "service_version": "v1",
       "root_causes": [
         "cache_dependency_unavailable"
-      ]
+      ],
+      "executor": {
+        "injector": "redis_unavailable",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-base-12",
@@ -351,7 +371,11 @@
       "service_version": "v1",
       "root_causes": [
         "inventory_capacity_exhausted"
-      ]
+      ],
+      "executor": {
+        "injector": "inventory_depleted",
+        "adapter": "run-scenario.ps1"
+      }
     },
     {
       "case_id": "op1-variant-01",

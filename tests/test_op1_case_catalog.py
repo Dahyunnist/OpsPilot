@@ -13,7 +13,33 @@ def test_catalog_accepts_20_determinable_and_6_insufficient_unique_cases():
     assert summary["unique_mechanism_count"] == 26
     assert summary["unique_injection_count"] == 26
     assert summary["high_repeat_risk_count"] == 8
-    assert summary["explicit_injector_mapping_count"] == 6
+    assert summary["explicit_injector_mapping_count"] == 12
+
+
+def test_base_catalog_cases_map_one_to_one_to_truth_and_scenario_injectors():
+    import json
+    import re
+    from pathlib import Path
+    from scripts.run_op1_catalog_case import ALLOWED_INJECTORS
+
+    root = Path(__file__).resolve().parents[1]
+    catalog = json.loads((root / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
+    truth = json.loads((root / "lab/scenarios/truth.json").read_text(encoding="utf-8"))
+    scenario_script = (root / "lab/run-scenario.ps1").read_text(encoding="utf-8-sig")
+    validate_set = re.search(r'ValidateSet\(([^)]*)\)', scenario_script)
+    assert validate_set
+    supported_faults = set(re.findall(r'"([a-z0-9_]+)"', validate_set.group(1))) - {"none"}
+    truth_by_fault = {case["fault"]: case for case in truth["cases"]}
+    bases = [case for case in catalog["cases"] if case["case_id"].startswith("op1-base-")]
+    assert len(bases) == len(truth_by_fault) == 12
+    assert {case["injection"]["fault"] for case in bases} == set(truth_by_fault)
+    assert set(truth_by_fault) <= ALLOWED_INJECTORS
+    for case in bases:
+        fault = case["injection"]["fault"]
+        assert fault in supported_faults
+        assert case["executor"] == {"injector": fault, "adapter": "run-scenario.ps1"}
+        assert case["expected_evidence"] == truth_by_fault[fault]["must_observe"]
+    assert all("executor" not in case for case in catalog["cases"] if not case["case_id"].startswith("op1-base-"))
 
 
 def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency_reason():
