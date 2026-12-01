@@ -164,3 +164,6 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-a2a-interop.txt
 .\.venv\Scripts\python.exe -m unittest tests.test_a2a_sdk_interop -v
 ```
+# Synthetic OP-2 case catalog
+
+See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract report at `reports/op2-case-catalog-rules-contract.json`. The 26-row input is a planning/contract catalog, not 26 independently replayed service incidents. Its rules metrics use self-generated contract fixtures only. Model strategies and live Compose coverage remain pending.

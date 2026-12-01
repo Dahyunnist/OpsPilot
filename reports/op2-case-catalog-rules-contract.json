@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op2_catalog_rules_contract_evaluation",
+  "status": "completed",
+  "evaluation_scope": "self_generated_contract_fixture_only",
+  "dataset_sha256": "cf6ae5439155cc9a0e0e508764f305378360e2281c856287afa74b25c93c1c5c",
+  "case_count": 26,
+  "class_counts": {
+    "determinable": 20,
+    "insufficient": 6
+  },
+  "rules": {
+    "exact_root_set_accuracy_on_determinable": 1.0,
+    "evidence_precision": 1.0,
+    "evidence_recall": 1.0,
+    "insufficient_abstention_rate": 1.0,
+    "single_multi_auto": "pending_budget_and_approval"
+  },
+  "compose_replay_count": 0,
+  "case_results": [
+    {
+      "case_id": "op1-base-01",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "database_pool_exhaustion"
+      ],
+      "observed_evidence": [
+        "orders_db_errors",
+        "db_session_pressure"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-02",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "payment_dependency_timeout"
+      ],
+      "observed_evidence": [
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-03",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "invalid_release_configuration"
+      ],
+      "observed_evidence": [
+        "orders_v2",
+        "inventory_connection_errors"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-04",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "slow_database_query"
+      ],
+      "observed_evidence": [
+        "postgres_slow_query",
+        "orders_latency"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-05",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "retry_amplification"
+      ],
+      "observed_evidence": [
+        "payment_attempts",
+        "orders_retry_logs"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-06",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "slow_database_query",
+        "payment_dependency_timeout"
+      ],
+      "observed_evidence": [
+        "postgres_slow_query",
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-07",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "inventory_dependency_latency"
+      ],
+      "observed_evidence": [
+        "inventory_duration",
+        "orders_latency"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-08",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "payment_service_rejection"
+      ],
+      "observed_evidence": [
+        "payment_503",
+        "orders_payment_attempt_failure"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-09",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "stale_inventory_replica"
+      ],
+      "observed_evidence": [
+        "inventory_stale_replica_response",
+        "inventory_remaining_20"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-10",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "duplicate_delivery"
+      ],
+      "observed_evidence": [
+        "duplicate_delivery_replayed_payment",
+        "same_order_id"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-11",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "cache_dependency_unavailable"
+      ],
+      "observed_evidence": [
+        "cache_connection_failed",
+        "orders_cache_error"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-base-12",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "inventory_capacity_exhausted"
+      ],
+      "observed_evidence": [
+        "inventory_remaining_zero",
+        "reservation_rejected"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-01",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "database_pool_exhaustion"
+      ],
+      "observed_evidence": [
+        "db_pool_pressure_high"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-02",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "payment_dependency_timeout"
+      ],
+      "observed_evidence": [
+        "payment_timeout_boundary"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-03",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "slow_database_query"
+      ],
+      "observed_evidence": [
+        "postgres_query_slow"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-04",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "inventory_dependency_latency"
+      ],
+      "observed_evidence": [
+        "inventory_latency_high"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-05",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "retry_amplification"
+      ],
+      "observed_evidence": [
+        "payment_retry_count"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-06",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "invalid_release_configuration"
+      ],
+      "observed_evidence": [
+        "orders_release_version"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-07",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "cache_dependency_unavailable"
+      ],
+      "observed_evidence": [
+        "redis_connection_refused"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-variant-08",
+      "class": "determinable",
+      "predicted_root_causes": [
+        "payment_service_rejection"
+      ],
+      "observed_evidence": [
+        "payment_rejection_status"
+      ],
+      "decision": "predict"
+    },
+    {
+      "case_id": "op1-insufficient-01",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    },
+    {
+      "case_id": "op1-insufficient-02",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    },
+    {
+      "case_id": "op1-insufficient-03",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    },
+    {
+      "case_id": "op1-insufficient-04",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    },
+    {
+      "case_id": "op1-insufficient-05",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    },
+    {
+      "case_id": "op1-insufficient-06",
+      "class": "insufficient",
+      "predicted_root_causes": [],
+      "observed_evidence": [],
+      "decision": "abstain"
+    }
+  ],
+  "generated_at": "2026-12-01T09:09:51.162990+00:00"
+}

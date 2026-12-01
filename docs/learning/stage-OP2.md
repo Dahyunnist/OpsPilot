@@ -71,3 +71,10 @@ UTC 时区、24 小时窗口与 limit 契约。回归以禁止任何查询的 fa
 ## 2026-11-30 bad_release MCP 宿主复核摘要
 
 指定宿主报告的白名单字段确认：合成 checkout 返回 HTTP 502，MCP 验证通过，五个只读工具均已登记调用，容器清理后为空；数据卷保留。摘要见 [OP-1/OP-2 合成宿主证据](../../reports/op1-op2-synthetic-host-evidence-summary.json)。该结果只代表本机合成环境，不证明生产遥测连接。
+# 2026-12-01 合成故障目录 rules 合同评测
+
+OP-2 冻结输入复用 `lab/scenarios/op1-case-catalog.json`：20 个可判定合同、6 个证据不足合同。它们来自 12 个现有机制、8 个高重复风险参数变体及 6 个证据源故障模型；不是 26 个独立已运行服务场景。两个 pool/timeout 旧报告因 Compose project 隔离未被证明，目录状态已回退 pending。
+
+`scripts/evaluate_op2_case_catalog.py` 对同一 SHA-256 冻结目录执行确定性 rules 合同夹具：20/20 根因集合匹配，证据 precision/recall 各 1.0，6/6 证据不足案弃答。该分数由目录合同生成的自测证据驱动，不代表真实遥测诊断能力、真实故障运行或泛化准确率。报告见 `reports/op2-case-catalog-rules-contract.json`。Compose 复验计数来自目录中 verified 标志；未证明隔离的旧运行不计入。
+
+Single、multi、auto 仍待预算和授权核实；未调用模型。成本、token、P95 尚无评测结果。完整 26 案独立注入、真实时间窗、四模式比较与缺失证据变体均未验收。
