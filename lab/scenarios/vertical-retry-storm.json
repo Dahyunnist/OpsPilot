@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "op1-vertical-retry-storm-20261201-01",
+  "injection": {"fault": "retry_storm", "service": "orders", "operation": "payment.charge"},
+  "oracle": {
+    "root_causes": ["retry_amplification"],
+    "affected_services": ["orders", "payment"],
+    "independent_questions": ["Does one checkout produce repeated failed payment attempts before recovery?"],
+    "gold_evidence_rules": ["at least three payment attempt failed log records share the fault order ID"]
+  }
+}

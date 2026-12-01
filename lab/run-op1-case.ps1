@@ -8,8 +8,8 @@ $ErrorActionPreference = "Stop"
 $composeFile = Join-Path $PSScriptRoot "compose.yaml"
 $case = Get-Content -LiteralPath $CaseFile -Raw | ConvertFrom-Json
 $fault = [string]$case.injection.fault
-if ($case.injection.service -ne "orders" -or $fault -notin @("dependency_timeout", "db_pool_exhaustion")) {
-    throw "Only reviewed orders dependency_timeout and db_pool_exhaustion cases are allowed."
+if ($case.injection.service -ne "orders" -or $fault -notin @("dependency_timeout", "db_pool_exhaustion", "retry_storm")) {
+    throw "Only reviewed orders dependency_timeout, db_pool_exhaustion, and retry_storm cases are allowed."
 }
 $null = Get-Command docker -ErrorAction Stop
 docker info --format "{{.ServerVersion}}" | Out-Null
@@ -104,6 +104,13 @@ if (-not $python) {
 if (-not $python -or -not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Set OP1_PYTHON or install system Python; snapshot capture requires Python." }
 & $python (Join-Path $repoRoot "scripts/capture_lab_snapshot.py") --start $assessmentStart --end $windowEnd --output $SnapshotFile
 if ($LASTEXITCODE -ne 0) { throw "Could not freeze truth-free telemetry before service recovery." }
+if ($fault -eq "retry_storm") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $failedAttempts = @($snapshotData.logs.records | Where-Object {
+        $_.service -eq "orders" -and $_.message -eq "payment attempt failed" -and $_.order_id -eq $faultId
+    })
+    if ($failedAttempts.Count -lt 3) { throw "Retry storm evidence needs three failed attempts for the unique fault order." }
+}
 
 $env:LAB_FAULT = "none"
 docker compose -f $composeFile up --no-build --force-recreate -d orders payment

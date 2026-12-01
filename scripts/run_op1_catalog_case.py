@@ -82,7 +82,7 @@ def preflight_local_images(inspect=subprocess.run) -> list[str]:
 
 def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: Path) -> dict[str, Any]:
     fault = case["injection"]["fault"]
-    if fault not in {"db_pool_exhaustion", "dependency_timeout"}:
+    if fault not in {"db_pool_exhaustion", "dependency_timeout", "retry_storm"}:
         result.update(status="blocked", failure_reason="no_reviewed_isolated_adapter")
         return result
     missing = preflight_local_images()
@@ -90,7 +90,12 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
         result.update(status="blocked", failure_reason="required_local_images_missing")
         result["missing_local_image_count"] = len(missing)
         return result
-    scenario = ROOT / "lab/scenarios" / ("vertical-db-pool-exhaustion.json" if fault == "db_pool_exhaustion" else "vertical-dependency-timeout.json")
+    scenario_name = {
+        "db_pool_exhaustion": "vertical-db-pool-exhaustion.json",
+        "dependency_timeout": "vertical-dependency-timeout.json",
+        "retry_storm": "vertical-retry-storm.json",
+    }[fault]
+    scenario = ROOT / "lab/scenarios" / scenario_name
     run_id = result["run_id"].replace("-", "")
     project = f"opspilot-case-{run_id[:16]}"
     snapshot = output.with_name(output.stem + ".snapshot.json")

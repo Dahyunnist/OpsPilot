@@ -171,6 +171,8 @@ manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增�
 
 单案 runner 已支持 `db_pool_exhaustion` 与 `dependency_timeout` 的显式执行适配；仅当 catalog 标记 `compose_status=verified` 才可执行。报告包含请求状态/耗时、证据窗口、快照 SHA 与 cleanup 状态。其它 fault 和六类证据不足注入均保持 blocked，直到有经审查的适配器。离线回归验证未知案、未映射案、路径越界、原子输出和无 pull 镜像预检。
 
+为 retry storm 新增垂直 case 与 runner 适配。一次 fault checkout 使用唯一 order ID；冻结快照必须有至少三条同订单 `payment attempt failed` 日志，否则该案失败；随后关闭注入并要求恢复 checkout 成功。finally cleanup 复用只停止当前 Compose project 的包装器，不删卷。新增单测验证请求关联、重试证据门槛、恢复顺序和清理边界。Docker 当前受 npipe ACL 阻塞；本次仅离线测试，catalog 仍保持 pending，未计入宿主通过数。
+
 
 ## 2026-12-01 本机连接池与依赖超时 Compose 复验
 
