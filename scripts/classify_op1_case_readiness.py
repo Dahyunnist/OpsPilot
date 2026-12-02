@@ -21,13 +21,13 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
     allowed = set(re.findall(r'"([a-z0-9_]+)"', match.group(1))) - {"none"}
     truth_faults = {case["fault"] for case in truth.get("cases", [])}
     groups: dict[str, list[dict[str, Any]]] = {
-        "existing_injector": [], "parameterization_candidate": [], "insufficient_evidence": [],
+        "existing_injector": [], "safe_parameterized": [], "blocked_or_insufficient": [],
     }
     for case in catalog.get("cases", []):
         case_id = case.get("case_id")
         fault = case.get("injection", {}).get("fault")
         if case.get("class") == "insufficient":
-            groups["insufficient_evidence"].append({
+            groups["blocked_or_insufficient"].append({
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
                 "reason": "source_failure_contract_only_no_service_injector",
             })
@@ -36,10 +36,16 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
                 "adapter": "run-scenario.ps1",
             })
-        else:
-            groups["parameterization_candidate"].append({
+        elif case.get("executor", {}).get("adapter") == "run-op1-case.ps1":
+            groups["safe_parameterized"].append({
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
-                "reason": "catalog_variant_has_no_runtime_parameter_contract",
+                "parameters": case.get("injection", {}).get("parameters", {}),
+                "adapter": "run-op1-case.ps1",
+            })
+        else:
+            groups["blocked_or_insufficient"].append({
+                "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
+                "reason": "no_runtime_parameter_contract",
             })
     total = sum(map(len, groups.values()))
     if total != len(catalog.get("cases", [])) or total != 26:

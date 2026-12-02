@@ -42,7 +42,8 @@ class LabManifestTests(unittest.TestCase):
         source = (ROOT / "lab" / "service" / "app.py").read_text(encoding="utf-8")
         self.assertIn('FAULT == "inventory_latency"', source)
         self.assertIn('FAULT == "payment_reject"', source)
-        self.assertIn('time.sleep(0.8)', source)
+        self.assertIn('INVENTORY_DELAY_SECONDS = bounded_float_env("LAB_INVENTORY_DELAY_SECONDS", 0.8, 0.1, 5.0)', source)
+        self.assertIn('time.sleep(INVENTORY_DELAY_SECONDS)', source)
         self.assertIn('ResponseError(503, "synthetic payment rejection")', source)
         runner = (ROOT / "lab" / "run-scenario.ps1").read_text(encoding="utf-8")
         self.assertIn('"inventory_latency"', runner)
@@ -70,7 +71,7 @@ class LabManifestTests(unittest.TestCase):
         self.assertIn("--no-build", runner)
         self.assertIn("build --pull=false gateway orders inventory payment", runner)
         self.assertIn("OP1_PYTHON", runner)
-        self.assertLess(runner.index("docker image inspect"), runner.index("docker compose -f $composeFile up"))
+        self.assertLess(runner.index("docker image inspect"), runner.index("docker compose @composeArgs up --no-build --force-recreate -d"))
 
     def test_op1_truth_is_not_mounted_into_compose_services(self) -> None:
         compose = (ROOT / "lab" / "compose.yaml").read_text(encoding="utf-8")
@@ -166,8 +167,8 @@ class LabManifestTests(unittest.TestCase):
 
     def test_inventory_latency_fault_timeout_allows_injected_delay_to_complete(self) -> None:
         source = (ROOT / "lab" / "service" / "app.py").read_text(encoding="utf-8")
-        self.assertIn('inventory_timeout = 1.5 if FAULT == "inventory_latency" else 0.5', source)
-        self.assertIn('time.sleep(0.8)', source)
+        self.assertIn('max(1.5, INVENTORY_DELAY_SECONDS + 0.2) if FAULT == "inventory_latency" else 0.5', source)
+        self.assertIn('time.sleep(INVENTORY_DELAY_SECONDS)', source)
         contract = (ROOT / "lab" / "op1-matrix-contract.ps1").read_text(encoding="utf-8")
         self.assertIn('"orders_latency" { $matches = @($spans | Where-Object { $_.service -eq "orders" -and $_.operation -match "orders" -and $_.duration -ge 750000 }) }', contract)
 

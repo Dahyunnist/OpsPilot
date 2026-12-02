@@ -5,10 +5,10 @@
   "scope": "static_mapping_only_no_compose_execution",
   "counts": {
     "existing_injector": 12,
-    "parameterization_candidate": 8,
-    "insufficient_evidence": 6
+    "safe_parameterized": 4,
+    "blocked_or_insufficient": 10
   },
-  "compose_verified_count": 2,
+  "compose_verified_count": 9,
   "groups": {
     "existing_injector": [
       {
@@ -20,7 +20,7 @@
       {
         "case_id": "op1-base-02",
         "fault": "dependency_timeout",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
@@ -38,7 +38,7 @@
       {
         "case_id": "op1-base-05",
         "fault": "retry_storm",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
@@ -50,7 +50,7 @@
       {
         "case_id": "op1-base-07",
         "fault": "inventory_latency",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
@@ -84,57 +84,70 @@
         "adapter": "run-scenario.ps1"
       }
     ],
-    "parameterization_candidate": [
-      {
-        "case_id": "op1-variant-01",
-        "fault": "db_pool_exhaustion",
-        "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
-      },
+    "safe_parameterized": [
       {
         "case_id": "op1-variant-02",
         "fault": "dependency_timeout",
-        "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "compose_status": "verified",
+        "parameters": {
+          "payment_delay_seconds": 2.4,
+          "payment_timeout_seconds": 0.6
+        },
+        "adapter": "run-op1-case.ps1"
       },
       {
         "case_id": "op1-variant-03",
         "fault": "slow_sql",
-        "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "compose_status": "verified",
+        "parameters": {
+          "sql_delay_seconds": 2.0
+        },
+        "adapter": "run-op1-case.ps1"
       },
       {
         "case_id": "op1-variant-04",
         "fault": "inventory_latency",
-        "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "compose_status": "verified",
+        "parameters": {
+          "inventory_delay_seconds": 1.2
+        },
+        "adapter": "run-op1-case.ps1"
       },
       {
         "case_id": "op1-variant-05",
         "fault": "retry_storm",
+        "compose_status": "verified",
+        "parameters": {
+          "retry_failures": 4
+        },
+        "adapter": "run-op1-case.ps1"
+      }
+    ],
+    "blocked_or_insufficient": [
+      {
+        "case_id": "op1-variant-01",
+        "fault": "db_pool_exhaustion",
         "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "reason": "no_runtime_parameter_contract"
       },
       {
         "case_id": "op1-variant-06",
         "fault": "bad_release",
         "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "reason": "no_runtime_parameter_contract"
       },
       {
         "case_id": "op1-variant-07",
         "fault": "redis_unavailable",
         "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
+        "reason": "no_runtime_parameter_contract"
       },
       {
         "case_id": "op1-variant-08",
         "fault": "payment_reject",
         "compose_status": "pending",
-        "reason": "catalog_variant_has_no_runtime_parameter_contract"
-      }
-    ],
-    "insufficient_evidence": [
+        "reason": "no_runtime_parameter_contract"
+      },
       {
         "case_id": "op1-insufficient-01",
         "fault": "logs_unavailable",

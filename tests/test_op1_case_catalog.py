@@ -13,7 +13,7 @@ def test_catalog_accepts_20_determinable_and_6_insufficient_unique_cases():
     assert summary["unique_mechanism_count"] == 26
     assert summary["unique_injection_count"] == 26
     assert summary["high_repeat_risk_count"] == 8
-    assert summary["explicit_injector_mapping_count"] == 12
+    assert summary["explicit_injector_mapping_count"] == 16
 
 
 def test_base_catalog_cases_map_one_to_one_to_truth_and_scenario_injectors():
@@ -37,9 +37,13 @@ def test_base_catalog_cases_map_one_to_one_to_truth_and_scenario_injectors():
     for case in bases:
         fault = case["injection"]["fault"]
         assert fault in supported_faults
-        assert case["executor"] == {"injector": fault, "adapter": "run-scenario.ps1"}
+        adapter = "run-op1-case.ps1" if fault == "bad_release" else "run-scenario.ps1"
+        assert case["executor"] == {"injector": fault, "adapter": adapter}
         assert case["expected_evidence"] == truth_by_fault[fault]["must_observe"]
-    assert all("executor" not in case for case in catalog["cases"] if not case["case_id"].startswith("op1-base-"))
+    mapped_variants = {case["case_id"] for case in catalog["cases"]
+        if case["case_id"].startswith("op1-variant-")
+        and case.get("executor", {}).get("adapter") == "run-op1-case.ps1"}
+    assert mapped_variants == {"op1-variant-02", "op1-variant-03", "op1-variant-04", "op1-variant-05"}
 
 
 def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency_reason():

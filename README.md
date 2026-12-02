@@ -4,11 +4,11 @@
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
 |---|---:|---:|---|---|
-| 可判定 | 20 | 2/20 | 12 个基础 fault 映射到 truth、场景注入器和预期信号，另有 8 个参数变体；bad_release 与 slow SQL 有宿主证据；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 分数是自生成合同 fixture，不是 Agent 准确率；24 案仍 pending |
-| 证据不足 | 6 | 0/6 | Python fixture 覆盖 logs/metrics/deployments error、trace empty、logs truncated、orphan trace | 六案均弃答、0 模型调用；尚无现场注入器，Compose 回放全 pending |
-| 总计 | 26 | 2/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定 | 其余 24 案 pending；pool/timeout 旧运行隔离未证明，已撤销 verified；映射不等于宿主复验，Docker 运行显式使用 `-p` 随机项目 |
+| 可判定 | 20 | 9/20 | 12 个基础故障映射、4 个参数化故障注入有真实 Compose 适配；9 个 case 有宿主证据；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 合同分数不是 Agent 准确率；11 个可判定 case 仍 pending |
+| 证据不足 | 6 | 0/6 | Python fixture 覆盖 logs/metrics/deployments error、trace empty、logs truncated、orphan trace | 六案仅离线合同；Compose 回放全 pending |
+| 总计 | 26 | 9/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定；本地复跑摘要见 `reports/op1-parameterized-host-matrix-summary.json` | 17 案 pending；仅合成宿主环境；Docker 使用随机 `-p` 项目，不删除卷；模型四模式未运行 |
 
-执行就绪分组：12 个案例对应现有 `run-scenario.ps1` 注入器；8 个目录变体缺少真实运行时参数合同，仍待实现；6 个证据不足案例只有离线来源故障合同。静态分组见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)。
+执行就绪分组：12 个案例对应现有 `run-scenario.ps1` 注入器；4 个参数变体由 `run-op1-case.ps1` 实际注入并完成宿主复验；其余 4 个确定性变体和 6 个证据不足案例仍无可验收的宿主注入合同。静态分组见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)。
 
 Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 

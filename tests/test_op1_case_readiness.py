@@ -16,16 +16,14 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
 
     assert report["counts"] == {
         "existing_injector": 12,
-        "parameterization_candidate": 8,
-        "insufficient_evidence": 6,
+        "safe_parameterized": 4,
+        "blocked_or_insufficient": 10,
     }
-    assert report["compose_verified_count"] == 2
+    assert report["compose_verified_count"] == 9
     assert report["scope"] == "static_mapping_only_no_compose_execution"
     assert report["model_matrix"] == "blocked_pending_private_budget_and_fresh_provider_preflight"
-    assert all(
-        row["reason"] == "catalog_variant_has_no_runtime_parameter_contract"
-        for row in report["groups"]["parameterization_candidate"]
-    )
+    assert {row["fault"] for row in report["groups"]["safe_parameterized"]} == {
+        "dependency_timeout", "slow_sql", "inventory_latency", "retry_storm"}
 
 
 def test_readiness_fails_closed_when_scenario_allowlist_is_missing():

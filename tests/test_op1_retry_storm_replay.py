@@ -11,8 +11,12 @@ def test_retry_storm_uses_one_fault_order_and_requires_three_failed_attempts():
     assert '"retry_storm"' in runner
     assert '$faultId = [guid]::NewGuid().ToString()' in runner
     assert 'Body (@{order_id=$faultId}|ConvertTo-Json)' in runner
-    assert '$failedAttempts.Count -lt 3' in runner
-    assert '"retry_storm" else 1' in app
+    assert '$failedAttempts.Count -lt $expectedFailures' in runner
+    assert '$_.raw.message -eq "payment attempt failed"' in runner
+    assert '$_.raw.order_id -eq $faultId' in runner
+    assert '$fault -notin @("bad_release", "retry_storm")' in runner
+    assert 'RETRY_FAILURE_COUNT + 1 if FAULT == "retry_storm" else 1' in app
+    assert 'PAYMENT_FAILURES_REMAINING = RETRY_FAILURE_COUNT' in app
     assert '"payment attempt failed"' in runner
     assert '"retry_amplification"' in case
 

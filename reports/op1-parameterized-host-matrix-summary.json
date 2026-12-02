@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_parameterized_host_matrix_summary",
+  "status": "passed",
+  "synthetic_only": true,
+  "scope": "local_compose_host_replays; no_model_calls",
+  "case_count": 8,
+  "verified_cases": [
+    {
+      "case_id": "op1-base-02",
+      "scenario": "dependency_timeout",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        502,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 92.4,
+        "fault": 557.3,
+        "recovery": 48.1
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-03",
+      "scenario": "bad_release",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        502,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 96.6,
+        "fault": 4103.7,
+        "recovery": 91.0
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-05",
+      "scenario": "retry_storm",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 96.1,
+        "fault": 70.6,
+        "recovery": 70.0
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-07",
+      "scenario": "inventory_latency",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 69.9,
+        "fault": 860.0,
+        "recovery": 60.1
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-variant-02",
+      "scenario": "dependency_timeout",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        502,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 109.9,
+        "fault": 756.9,
+        "recovery": 41.7
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-variant-03",
+      "scenario": "slow_sql",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 96.2,
+        "fault": 2082.6,
+        "recovery": 45.4
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-variant-04",
+      "scenario": "inventory_latency",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 83.5,
+        "fault": 1256.9,
+        "recovery": 62.4
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-variant-05",
+      "scenario": "retry_storm",
+      "status": "verified",
+      "http_statuses": [
+        200,
+        200,
+        200
+      ],
+      "duration_ms": {
+        "baseline": 108.4,
+        "fault": 58.1,
+        "recovery": 67.5
+      },
+      "fault_log_correlated": true,
+      "fault_trace_correlated": true,
+      "expected_deployment_version_observed": true,
+      "model_calls": 0
+    }
+  ],
+  "cleanup": {
+    "isolated_compose_projects": true,
+    "existing_container_set_unchanged": true,
+    "volumes_deleted": false
+  }
+}

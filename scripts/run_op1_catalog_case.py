@@ -86,7 +86,24 @@ def preflight_local_images(inspect=subprocess.run) -> list[str]:
 
 def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: Path) -> dict[str, Any]:
     fault = case["injection"]["fault"]
-    if fault not in {"db_pool_exhaustion", "dependency_timeout", "retry_storm"}:
+    adapter = case.get("executor", {}).get("adapter")
+    if adapter == "run-op1-case.ps1" and fault in {"dependency_timeout", "slow_sql", "inventory_latency", "retry_storm", "bad_release"}:
+        scenario = output.with_name(output.stem + ".case.json")
+        injection = dict(case["injection"])
+        if injection.get("parameters") == {"variant": "baseline"}:
+            injection["parameters"] = {}
+        write_atomic(scenario, {"schema_version": 1, "case_id": case["case_id"], "injection": injection})
+        runner = ROOT / "lab/run-op1-case-clean.ps1"
+        run_args = ["-CaseFile", str(scenario)]
+    elif fault in {"db_pool_exhaustion", "dependency_timeout", "retry_storm"}:
+        scenario = ROOT / "lab/scenarios" / {
+            "db_pool_exhaustion": "vertical-db-pool-exhaustion.json",
+            "dependency_timeout": "vertical-dependency-timeout.json",
+            "retry_storm": "vertical-retry-storm.json",
+        }[fault]
+        runner = ROOT / "lab/run-op1-case-clean.ps1"
+        run_args = ["-CaseFile", str(scenario)]
+    else:
         result.update(status="blocked", failure_reason="no_reviewed_isolated_adapter")
         return result
     missing = preflight_local_images()
@@ -94,12 +111,6 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
         result.update(status="blocked", failure_reason="required_local_images_missing")
         result["missing_local_image_count"] = len(missing)
         return result
-    scenario_name = {
-        "db_pool_exhaustion": "vertical-db-pool-exhaustion.json",
-        "dependency_timeout": "vertical-dependency-timeout.json",
-        "retry_storm": "vertical-retry-storm.json",
-    }[fault]
-    scenario = ROOT / "lab/scenarios" / scenario_name
     run_id = result["run_id"].replace("-", "")
     project = f"opspilot-op1-{fault[:10]}-{run_id[:12]}"
     snapshot = output.with_name(output.stem + ".snapshot.json")
@@ -111,8 +122,8 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
     result["compose_project"] = project
     try:
         completed = subprocess.run([
-            "pwsh", "-NoProfile", "-File", str(ROOT / "lab/run-op1-case-clean.ps1"),
-            "-CaseFile", str(scenario), "-OutputFile", str(raw_result), "-SnapshotFile", str(snapshot),
+            "pwsh", "-NoProfile", "-File", str(runner), *run_args,
+            "-OutputFile", str(raw_result), "-SnapshotFile", str(snapshot),
         ], cwd=ROOT, env=env, capture_output=True, text=True, timeout=240, check=False)
         result["cleanup"] = {"status": "requested_by_finally_wrapper", "exit_code": completed.returncode, "volumes_preserved": True}
         if raw_result.is_file():

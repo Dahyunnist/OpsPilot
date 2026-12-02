@@ -21,7 +21,7 @@ def test_frozen_case_catalog_hash_and_rules_contract_metrics_are_reproducible():
     assert result["rules"]["insufficient_abstention_rate"] == 1.0
     assert result["rules"]["single_multi_auto"] == "pending_budget_and_approval"
     assert result["evaluation_scope"] == "self_generated_contract_fixture_only"
-    assert result["compose_replay_count"] == 2
+    assert result["compose_replay_count"] == 9
 
 
 def test_insufficient_cases_have_no_root_prediction_or_evidence_references():

@@ -3,7 +3,7 @@
   "artifact_type": "op2_catalog_rules_contract_evaluation",
   "status": "completed",
   "evaluation_scope": "self_generated_contract_fixture_only",
-  "dataset_sha256": "5a801ce49b6b1f105650299f39bc04a6b66b1bf1e1d48aee2e06b806c7f5d525",
+  "dataset_sha256": "0024f30ebcdc544f65020396883e5ea79e68ea3462a40f08bb208ef377ec1eb7",
   "case_count": 26,
   "class_counts": {
     "determinable": 20,
@@ -16,7 +16,7 @@
     "insufficient_abstention_rate": 1.0,
     "single_multi_auto": "pending_budget_and_approval"
   },
-  "compose_replay_count": 2,
+  "compose_replay_count": 9,
   "case_results": [
     {
       "case_id": "op1-base-01",
@@ -182,7 +182,8 @@
         "payment_dependency_timeout"
       ],
       "observed_evidence": [
-        "payment_timeout_boundary"
+        "payment_latency",
+        "orders_timeout"
       ],
       "decision": "predict"
     },
@@ -193,7 +194,8 @@
         "slow_database_query"
       ],
       "observed_evidence": [
-        "postgres_query_slow"
+        "postgres_slow_query",
+        "orders_latency"
       ],
       "decision": "predict"
     },
@@ -204,7 +206,8 @@
         "inventory_dependency_latency"
       ],
       "observed_evidence": [
-        "inventory_latency_high"
+        "inventory_duration",
+        "orders_latency"
       ],
       "decision": "predict"
     },
@@ -215,7 +218,8 @@
         "retry_amplification"
       ],
       "observed_evidence": [
-        "payment_retry_count"
+        "payment_attempts",
+        "orders_retry_logs"
       ],
       "decision": "predict"
     },
@@ -355,5 +359,5 @@
       }
     }
   ],
-  "generated_at": "2026-12-01T15:43:33.351485+00:00"
+  "generated_at": "2026-12-02T04:24:17.531140+00:00"
 }

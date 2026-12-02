@@ -194,3 +194,12 @@ Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`�
 新增 `scripts/classify_op1_case_readiness.py` 与 `reports/op1-case-execution-readiness.json`。分组为 12 个已有 fault 注入、8 个参数化候选、6 个证据不足合同。8 个候选仍只有目录中的 `threshold-*` 标签，没有应用层或 Compose 参数合同；因此不算可执行，也不提升 Compose 状态。6 个证据不足案仅有离线 source-failure 模拟，不伪装成宿主故障。
 
 本轮 Docker 只读预检因本机 Docker Desktop 命名管道权限失败；没有启动 Compose。当前仅 2/26 有宿主证据。真实 `single/multi/auto` 尚未运行：冻结评测入口读取跟踪成本账本，且没有新鲜供应商余额预检证据；未读取账本内容、未调用供应商或模型。安全付费评测还需改用私有 fail-closed 账本并完成独立余额预检。分组结果不是运行成绩。
+
+
+## 2026-12-02 参数化宿主复验
+
+修复 catalog runner 对 `run-op1-case.ps1` 的 bad_release/参数变体适配；此前 `no_reviewed_isolated_adapter` 结论不再适用于这些已显式映射案例。运行器依赖每案随机 Compose project，并通过 `-p` 固定所有 Compose 操作；本轮未拉取镜像、未删除卷。
+
+八个 case 的宿主复跑均通过基线/故障/恢复状态检查，故障订单均有相关日志和 trace，部署版本符合注入预期。涵盖连接池压力、bad_release、retry storm、inventory latency、dependency timeout、slow SQL 参数变体及 inventory latency/retry storm 参数变体。bad_release/dependency timeout 为 HTTP 502；延迟/重试场景均保持 HTTP 200，并由相应注入信号及耗时/重试证据判定。容器集合运行前后相同。详细脱敏指标见 [参数化宿主摘要](../../reports/op1-parameterized-host-matrix-summary.json)。
+
+目录共 26 案：20 可判定、6 证据不足。现在 9 个 case 有宿主 Compose 证据（含既有 slow SQL 与 bad_release）；17 个仍 pending。参数变体属于已有机制的变体，不增加独立机制数。离线 rules 合同分仍只是合同夹具指标，不能代替单/多 Agent 实测。模型四模式未运行，生产泛化和其余案例的宿主覆盖未证明。完整冻结目录与运行就绪审计需在生成后复核哈希。

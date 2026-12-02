@@ -7,10 +7,10 @@
     "determinable": 20,
     "insufficient": 6
   },
-  "compose_replays_required": 24,
+  "compose_replays_required": 17,
   "unique_mechanism_count": 26,
   "unique_injection_count": 26,
-  "explicit_injector_mapping_count": 12,
+  "explicit_injector_mapping_count": 16,
   "high_repeat_risk_count": 8,
   "service_version_coverage": [
     "v1"

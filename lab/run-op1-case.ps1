@@ -13,8 +13,38 @@ if (-not $projectName -or $projectName -notmatch '^opspilot-op1-[a-z0-9-]{8,48}$
 $composeArgs = @("-p", $projectName, "-f", $composeFile)
 $case = Get-Content -LiteralPath $CaseFile -Raw | ConvertFrom-Json
 $fault = [string]$case.injection.fault
-if ($case.injection.service -ne "orders" -or $fault -notin @("dependency_timeout", "db_pool_exhaustion", "retry_storm")) {
-    throw "Only reviewed orders dependency_timeout, db_pool_exhaustion, and retry_storm cases are allowed."
+$parameters = $case.injection.parameters
+if ($null -eq $parameters) { $parameters = [pscustomobject]@{} }
+$parameterRules = @{
+    slow_sql = @{ sql_delay_seconds = @{ minimum = 0.1; maximum = 8.0; environment = "LAB_SQL_DELAY_SECONDS" } }
+    dependency_timeout = @{
+        payment_delay_seconds = @{ minimum = 0.1; maximum = 8.0; environment = "LAB_PAYMENT_DELAY_SECONDS" }
+        payment_timeout_seconds = @{ minimum = 0.05; maximum = 5.0; environment = "LAB_PAYMENT_TIMEOUT_SECONDS" }
+    }
+    inventory_latency = @{ inventory_delay_seconds = @{ minimum = 0.1; maximum = 5.0; environment = "LAB_INVENTORY_DELAY_SECONDS" } }
+    retry_storm = @{ retry_failures = @{ minimum = 1; maximum = 8; environment = "LAB_RETRY_FAILURES" } }
+}
+$allowedFaults = @("dependency_timeout", "db_pool_exhaustion", "retry_storm", "slow_sql", "inventory_latency", "bad_release")
+if ($fault -notin $allowedFaults -or
+    ($fault -eq "inventory_latency" -and $case.injection.service -ne "inventory") -or
+    ($fault -ne "inventory_latency" -and $case.injection.service -ne "orders")) {
+    throw "Only reviewed dependency_timeout, db_pool_exhaustion, retry_storm, slow_sql, inventory_latency, and bad_release cases are allowed."
+}
+$supportedParameters = if ($parameterRules.ContainsKey($fault)) { $parameterRules[$fault] } else { @{} }
+foreach ($property in $parameters.PSObject.Properties) {
+    if (-not $supportedParameters.ContainsKey($property.Name)) { throw "Unsupported parameter for selected fault." }
+    $rule = $supportedParameters[$property.Name]
+    $value = 0.0
+    if (-not [double]::TryParse([string]$property.Value, [Globalization.NumberStyles]::Float,
+        [Globalization.CultureInfo]::InvariantCulture, [ref]$value) -or
+        [double]::IsNaN($value) -or [double]::IsInfinity($value) -or
+        $value -lt $rule.minimum -or $value -gt $rule.maximum) {
+        throw "Fault parameter is outside its supported numeric range."
+    }
+    if ($property.Name -eq "retry_failures" -and $value -ne [math]::Truncate($value)) {
+        throw "retry_failures must be an integer."
+    }
+    Set-Item -Path "Env:$($rule.environment)" -Value ([string]$property.Value)
 }
 $null = Get-Command docker -ErrorAction Stop
 docker info --format "{{.ServerVersion}}" | Out-Null
@@ -35,6 +65,8 @@ foreach ($image in $images) {
 $env:LAB_FAULT = "none"
 $env:LAB_ORDERS_VERSION = "v1"
 $env:LAB_INVENTORY_URL = "http://inventory:8080"
+$scenarioServices = @("orders", "payment")
+if ($fault -eq "inventory_latency") { $scenarioServices += "inventory" }
 docker compose @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw "Invalid compose configuration." }
 $applicationImages = @("opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest", "opspilot-lab-payment:latest")
@@ -80,11 +112,16 @@ if ($baselineStatus -ne 200) { throw "Healthy baseline failed; injection skipped
 Start-Sleep -Seconds 4
 
 $env:LAB_FAULT = $fault
-docker compose @composeArgs up --no-build --force-recreate -d orders payment
+if ($fault -eq "bad_release") {
+    $env:LAB_ORDERS_VERSION = "v2"
+    $env:LAB_INVENTORY_URL = "http://inventory-v2:8080"
+}
+docker compose @composeArgs up --no-build --force-recreate -d @scenarioServices
 if ($LASTEXITCODE -ne 0) { throw "Could not enable reviewed fault." }
 Wait-Ready
 $faultStart = [DateTime]::UtcNow.ToString("o")
-$deployment = @{record_id=[guid]::NewGuid().ToString();timestamp=$faultStart;service="orders";version="v1"}|ConvertTo-Json -Compress
+$deploymentVersion = if ($fault -eq "bad_release") { "v2" } else { "v1" }
+$deployment = @{record_id=[guid]::NewGuid().ToString();timestamp=$faultStart;service="orders";version=$deploymentVersion}|ConvertTo-Json -Compress
 [IO.File]::AppendAllText((Join-Path $PSScriptRoot "telemetry/deployments.jsonl"),$deployment+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
 $faultWatch = [Diagnostics.Stopwatch]::StartNew()
 $faultStatus = $null
@@ -111,14 +148,27 @@ if (-not $python -or -not (Test-Path -LiteralPath $python -PathType Leaf)) { thr
 if ($LASTEXITCODE -ne 0) { throw "Could not freeze truth-free telemetry before service recovery." }
 if ($fault -eq "retry_storm") {
     $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $expectedFailures = if ($parameters.retry_failures) { [int]$parameters.retry_failures } else { 3 }
     $failedAttempts = @($snapshotData.logs.records | Where-Object {
-        $_.service -eq "orders" -and $_.message -eq "payment attempt failed" -and $_.order_id -eq $faultId
+        $_.raw.service -eq "orders" -and $_.raw.message -eq "payment attempt failed" -and $_.raw.order_id -eq $faultId
     })
-    if ($failedAttempts.Count -lt 3) { throw "Retry storm evidence needs three failed attempts for the unique fault order." }
+    if ($failedAttempts.Count -lt $expectedFailures) { throw "Retry storm evidence is below the configured failure count for the unique fault order." }
+}
+if ($fault -eq "bad_release") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $dnsFailures = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "orders" -and $_.raw.order_id -eq $faultId -and
+        ($_.raw.dependency_host -eq "inventory-v2" -or $_.raw.error_reason -match "No address associated|Name or service not known")
+    })
+    if ($faultStatus -notin @(502, 504) -or $dnsFailures.Count -eq 0) {
+        throw "Bad-release evidence requires an upstream failure and matching synthetic DNS log."
+    }
 }
 
 $env:LAB_FAULT = "none"
-docker compose @composeArgs up --no-build --force-recreate -d orders payment
+$env:LAB_ORDERS_VERSION = "v1"
+$env:LAB_INVENTORY_URL = "http://inventory:8080"
+docker compose @composeArgs up --no-build --force-recreate -d @scenarioServices
 if ($LASTEXITCODE -ne 0) { throw "Could not disable fault for recovery." }
 Wait-Ready
 $recoveryWatch = [Diagnostics.Stopwatch]::StartNew()
@@ -131,6 +181,7 @@ $recoveryWatch.Stop()
 
 $result = @{
     case_id=$case.case_id; scenario=$fault; trial_id=[guid]::NewGuid().ToString()
+    parameters=$parameters
     timeline=@{
         assessment_start=$assessmentStart; assessment_window=@{start=$assessmentStart;end=$windowEnd}
         baseline_order_id=$baselineId; baseline_response_status=$baselineStatus; baseline_request_duration_ms=[math]::Round($baselineWatch.Elapsed.TotalMilliseconds,1)
@@ -143,6 +194,9 @@ $parent = Split-Path -Parent $OutputFile
 New-Item -ItemType Directory -Path $parent -Force | Out-Null
 $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $OutputFile -Encoding utf8
 Write-Host "scenario=$fault baseline=$baselineStatus/$([math]::Round($baselineWatch.Elapsed.TotalMilliseconds,1))ms fault=$faultStatus/$([math]::Round($faultWatch.Elapsed.TotalMilliseconds,1))ms recovery=$recoveryStatus/$([math]::Round($recoveryWatch.Elapsed.TotalMilliseconds,1))ms"
-if ($null -eq $faultStatus -or $recoveryStatus -ne 200 -or $faultWatch.Elapsed.TotalMilliseconds -le $baselineWatch.Elapsed.TotalMilliseconds -or $faultWatch.Elapsed.TotalMilliseconds -le $recoveryWatch.Elapsed.TotalMilliseconds) {
+if ($null -eq $faultStatus -or $recoveryStatus -ne 200 -or
+    ($fault -notin @("bad_release", "retry_storm") -and
+        ($faultWatch.Elapsed.TotalMilliseconds -le $baselineWatch.Elapsed.TotalMilliseconds -or
+         $faultWatch.Elapsed.TotalMilliseconds -le $recoveryWatch.Elapsed.TotalMilliseconds))) {
     throw "Fault did not create a measurable degradation followed by recovery."
 }

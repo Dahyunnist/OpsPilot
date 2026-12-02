@@ -53,7 +53,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_dependency_timeout",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "payment_dependency_timeout"
@@ -61,7 +61,8 @@
       "executor": {
         "injector": "dependency_timeout",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-03",
@@ -91,9 +92,9 @@
       ],
       "executor": {
         "injector": "bad_release",
-        "adapter": "run-scenario.ps1"
+        "adapter": "run-op1-case.ps1"
       },
-      "compose_evidence_ref": "reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json"
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-04",
@@ -148,7 +149,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_retry_storm",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "retry_amplification"
@@ -156,7 +157,8 @@
       "executor": {
         "injector": "retry_storm",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-06",
@@ -212,7 +214,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_inventory_latency",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "inventory_dependency_latency"
@@ -220,7 +222,8 @@
       "executor": {
         "injector": "inventory_latency",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-08",
@@ -413,21 +416,28 @@
         "operation": "payment.charge",
         "fault": "dependency_timeout",
         "parameters": {
-          "variant": "threshold-02"
+          "payment_delay_seconds": 2.4,
+          "payment_timeout_seconds": 0.6
         }
       },
       "variant_rationale": "payment timeout boundary variant",
       "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
       "expected_evidence": [
-        "payment_timeout_boundary"
+        "payment_latency",
+        "orders_timeout"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_variant_02",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "payment_dependency_timeout"
-      ]
+      ],
+      "executor": {
+        "injector": "dependency_timeout",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-variant-03",
@@ -439,21 +449,27 @@
         "operation": "postgres.query",
         "fault": "slow_sql",
         "parameters": {
-          "variant": "threshold-03"
+          "sql_delay_seconds": 2.0
         }
       },
       "variant_rationale": "query delay threshold variant",
       "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
       "expected_evidence": [
-        "postgres_query_slow"
+        "postgres_slow_query",
+        "orders_latency"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_variant_03",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "slow_database_query"
-      ]
+      ],
+      "executor": {
+        "injector": "slow_sql",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-variant-04",
@@ -465,21 +481,27 @@
         "operation": "inventory.reserve",
         "fault": "inventory_latency",
         "parameters": {
-          "variant": "threshold-04"
+          "inventory_delay_seconds": 1.2
         }
       },
       "variant_rationale": "inventory delay threshold variant",
       "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
       "expected_evidence": [
-        "inventory_latency_high"
+        "inventory_duration",
+        "orders_latency"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_variant_04",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "inventory_dependency_latency"
-      ]
+      ],
+      "executor": {
+        "injector": "inventory_latency",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-variant-05",
@@ -491,21 +513,27 @@
         "operation": "payment.retry",
         "fault": "retry_storm",
         "parameters": {
-          "variant": "threshold-05"
+          "retry_failures": 4
         }
       },
       "variant_rationale": "retry count boundary variant",
       "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
       "expected_evidence": [
-        "payment_retry_count"
+        "payment_attempts",
+        "orders_retry_logs"
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_variant_05",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "retry_amplification"
-      ]
+      ],
+      "executor": {
+        "injector": "retry_storm",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-parameterized-host-matrix-summary.json"
     },
     {
       "case_id": "op1-variant-06",

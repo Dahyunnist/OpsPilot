@@ -44,29 +44,32 @@ def generate_catalog() -> dict[str, Any]:
             "regression_id": f"existing_op1_{fault}", "compose_status": "pending",
             "service_version": "v1", "root_causes": cause.split("+"),
         }
-        item["executor"] = {"injector": fault, "adapter": "run-scenario.ps1"}
+        item["executor"] = {"injector": fault, "adapter": "run-op1-case.ps1" if fault == "bad_release" else "run-scenario.ps1"}
         cases.append(item)
     variants = [
-        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool occupancy threshold variant", "db_pool_pressure_high"),
-        ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", "payment timeout boundary variant", "payment_timeout_boundary"),
-        ("slow_sql", "orders", "postgres.query", "slow_database_query", "query delay threshold variant", "postgres_query_slow"),
-        ("inventory_latency", "inventory", "inventory.reserve", "inventory_dependency_latency", "inventory delay threshold variant", "inventory_latency_high"),
-        ("retry_storm", "orders", "payment.retry", "retry_amplification", "retry count boundary variant", "payment_retry_count"),
-        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", "deployment version boundary variant", "orders_release_version"),
-        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", "cache connection refusal variant", "redis_connection_refused"),
-        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", "payment rejection response variant", "payment_rejection_status"),
+        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool threshold awaits safe runtime contract", {}, ["orders_db_errors", "db_session_pressure"], None),
+        ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", "payment delay and timeout boundary", {"payment_delay_seconds": 2.4, "payment_timeout_seconds": 0.6}, ["payment_latency", "orders_timeout"], "run-op1-case.ps1"),
+        ("slow_sql", "orders", "postgres.query", "slow_database_query", "query delay boundary", {"sql_delay_seconds": 2.0}, ["postgres_slow_query", "orders_latency"], "run-op1-case.ps1"),
+        ("inventory_latency", "inventory", "inventory.reserve", "inventory_dependency_latency", "inventory delay boundary", {"inventory_delay_seconds": 1.2}, ["inventory_duration", "orders_latency"], "run-op1-case.ps1"),
+        ("retry_storm", "orders", "payment.retry", "retry_amplification", "retry count boundary", {"retry_failures": 4}, ["payment_attempts", "orders_retry_logs"], "run-op1-case.ps1"),
+        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", "deployment version variant awaits runtime contract", {"planned_parameter": "inventory_host"}, ["orders_v2", "inventory_connection_errors"], None),
+        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", "connection refusal variant awaits runtime contract", {"planned_parameter": "redis_fault_mode"}, ["cache_connection_failed", "orders_cache_error"], None),
+        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", "rejection status variant awaits runtime contract", {"planned_parameter": "payment_status"}, ["payment_503", "orders_payment_attempt_failure"], None),
     ]
-    for index, (fault, service, operation, cause, rationale, signal) in enumerate(variants):
-        cases.append({
+    for index, (fault, service, operation, cause, rationale, parameters, evidence, adapter) in enumerate(variants):
+        item = {
             "case_id": f"op1-variant-{index + 1:02d}", "class": "determinable",
             "mechanism": f"{cause}:{rationale}", "mechanism_family": fault,
-            "injection": {"service": service, "operation": operation, "fault": fault, "parameters": {"variant": f"threshold-{index + 1:02d}"}},
+            "injection": {"service": service, "operation": operation, "fault": fault, "parameters": parameters},
             "variant_rationale": rationale,
             "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
-            "expected_evidence": [signal], "window_seconds": 30,
+            "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"pending_op1_variant_{index + 1:02d}", "compose_status": "pending",
             "service_version": "v1", "root_causes": [cause],
-        })
+        }
+        if adapter:
+            item["executor"] = {"injector": fault, "adapter": adapter}
+        cases.append(item)
     insufficient = [
         ("logs", "orders.logs.query", "logs_unavailable", "orders logs endpoint returns no records", ["logs.status=error", "logs.records=0"]),
         ("traces", "jaeger.trace.query", "trace_export_delay", "trace source absent within bounded window", ["traces.status=empty", "trace.window=bounded"]),

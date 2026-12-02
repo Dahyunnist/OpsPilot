@@ -1,8 +1,11 @@
 from copy import deepcopy
+import json
 from pathlib import Path
+import subprocess
 
 import pytest
 
+import scripts.run_op1_catalog_case as runner_module
 from scripts.run_op1_catalog_case import execute_existing_case, plan_case, preflight_local_images, resolve_output, write_atomic
 
 
@@ -74,3 +77,59 @@ def test_unapproved_injector_is_blocked_without_launching_runner(tmp_path):
     output = tmp_path / "result.json"
     assert execute_existing_case(case, result, output)["failure_reason"] == "no_reviewed_isolated_adapter"
     assert not output.exists()
+
+
+def test_parameterized_case_passes_selected_scenario_to_reviewed_runner(tmp_path, monkeypatch):
+    case = {"case_id": "op1-variant-03", "injection": {"fault": "slow_sql", "parameters": {"sql_delay_seconds": 2.0}},
+            "executor": {"injector": "slow_sql", "adapter": "run-op1-case.ps1"}}
+    result = {"status": "planned", "run_id": "a-b", "request": None, "response": None}
+    output = tmp_path / "result.json"
+    calls = []
+    monkeypatch.setattr(runner_module, "preflight_local_images", lambda: [])
+
+    class Completed:
+        returncode = 1
+        stdout = ""
+        stderr = "synthetic runner stop"
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return Completed()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    observed = execute_existing_case(case, result, output)
+
+    assert observed["failure_reason"] == "compose_runner_failed"
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert Path(args[args.index("-File") + 1]).name == "run-op1-case-clean.ps1"
+    case_file = Path(args[args.index("-CaseFile") + 1])
+    assert json.loads(case_file.read_text(encoding="utf-8"))["injection"] == case["injection"]
+    assert kwargs["timeout"] == 240
+
+
+def test_bad_release_case_uses_reviewed_isolated_adapter(tmp_path, monkeypatch):
+    case = {"case_id": "op1-base-03", "injection": {"service": "orders", "fault": "bad_release",
+            "parameters": {"variant": "baseline"}}, "executor": {"injector": "bad_release", "adapter": "run-op1-case.ps1"}}
+    result = {"status": "planned", "run_id": "a-b", "request": None, "response": None}
+    output = tmp_path / "bad-release.json"
+    calls = []
+    monkeypatch.setattr(runner_module, "preflight_local_images", lambda: [])
+
+    class Completed:
+        returncode = 1
+        stdout = ""
+        stderr = "synthetic runner stop"
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return Completed()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    observed = execute_existing_case(case, result, output)
+    assert observed["failure_reason"] == "compose_runner_failed"
+    args, _ = calls[0]
+    case_file = Path(args[args.index("-CaseFile") + 1])
+    injection = json.loads(case_file.read_text(encoding="utf-8"))["injection"]
+    assert injection["service"] == "orders"
+    assert injection["parameters"] == {}
