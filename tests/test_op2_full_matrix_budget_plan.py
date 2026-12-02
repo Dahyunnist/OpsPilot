@@ -30,6 +30,20 @@ def test_full_matrix_plan_is_blocked_without_case_bound_snapshots():
     assert all(row["matrix_snapshot_sha256"] is None for row in plan["cases"])
     assert all(row["model_matrix_eligible"] is False for row in plan["cases"])
     assert sum(row["case_class"] == "insufficient" for row in plan["cases"]) == 6
+    gate = published.pop("latest_read_only_gate")
+    assert gate == {
+        "observed_on": "2026-12-02",
+        "approved_three_snapshot_hashes_match": True,
+        "private_ignored_ledger_copy": "missing",
+        "provider_balance_preflight": "blocked_network_error",
+        "inference_requests": 0,
+        "snapshot_or_prompt_sent": False,
+        "matrix_scope_expanded": False,
+        "account_level_values_published": False,
+    }
+    published["blockers"].remove(
+        "Latest private ledger copy is unavailable and live provider balance could not be refreshed; paid evaluation remains blocked."
+    )
     assert published == plan
 
 

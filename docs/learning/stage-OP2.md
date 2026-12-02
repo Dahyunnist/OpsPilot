@@ -142,3 +142,13 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 ## 2026-12-02 独立评分输入绑定校验
 
 追加审计发现 scorer 只验证冻结快照文件 SHA，却未验证 Agent 输出中的 case/run/window 与冻结索引绑定，也未确认策略集合仅含 rules 和模型调用为 0。另一个字段差异已明确：`evaluate_snapshot.snapshot_sha256` 是四源数据规范化指纹，不等于包含 metadata 的快照文件 SHA。评分器现在分别验证文件 SHA 与规范化指纹，并交叉校验 case ID、run ID、快照路径/hash、窗口、rules-only 策略和零调用。新增 5 个合成篡改回归覆盖错 run、错 case、错指纹、额外策略及非零调用。定向套件 **100 passed、21 subtests passed**；未运行 Docker 或模型。
+
+## 2026-12-02 四策略预算门禁与离线证据摘要
+
+三份此前获批快照的哈希重新核对匹配；没有扩大题目或遥测，也没有向供应商发送快照或提示。付费 runner 在本分支缺少 `.env`；另用本机已配置端点做只读余额/模型目录 GET，但网络返回 `URLError`，余额与模型目录均未刷新。推理调用为 0。忽略的本地私账副本缺失；不把仓库跟踪账本作为付费授权依据，也不公开累计账单值。
+
+26 案×4 模式计划仍为 **blocked**：逐案绑定快照 0/26；规划的 286 请求峰值约 `$1.04109720`，高于 `$0.60` cap 至少 `$0.44109720`，尚未计历史消费。估算依赖付费 runner 尚未强制的输入字节上限，不能当作硬费用上界。single、multi、auto 未运行；仅保留已有 v2 rules-only 合同结果和真实失败数。后续若扩展到其他题目，须先给出精确快照哈希、出站字段和费用上限，并取得明确授权。
+
+新增一个不读取 catalog gold 的内存合成多根因测试。`investigate_live` 对独立指标/日志信号和两个规范化 Jaeger spans 返回两个高置信假设；父子 span 关联到 PostgreSQL 查询，持续约 1.5 秒。测试锁定合成输入 SHA，并验证两项假设各有多个来源。它不是 OTLP Collector 或 Jaeger 宿主采集结果。`test_jaeger_span_mapping_preserves_parent_and_deduplicates_trace_queries` 另验证适配层保留父子关系。
+
+审批轨迹引用现有 `test_confirmed_cli_ticket_reaches_simulated_review_only`：CLI 签发本地测试票据后，执行 `dry_run_completed`，结果为模拟通过，`external_system_calls=0`、`external_writes=0`，`real_environment_verified=false`。票据签发不是审计事件。没有真实身份、人工审批或修复执行。

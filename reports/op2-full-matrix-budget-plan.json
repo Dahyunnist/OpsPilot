@@ -89,12 +89,23 @@
     "current_remaining_cap": "not_checked_private_ledger_not_read",
     "actual_peak_reserve": null
   },
+  "latest_read_only_gate": {
+    "observed_on": "2026-12-02",
+    "approved_three_snapshot_hashes_match": true,
+    "private_ignored_ledger_copy": "missing",
+    "provider_balance_preflight": "blocked_network_error",
+    "inference_requests": 0,
+    "snapshot_or_prompt_sent": false,
+    "matrix_scope_expanded": false,
+    "account_level_values_published": false
+  },
   "blockers": [
     "No case-bound frozen evidence snapshots are registered for the 26 catalog cases.",
     "The current paid runner only accepts the previously frozen three-case subset.",
     "The planned 8192-byte prompt limit is not enforced by the current paid runner; cost is conditional, not a hard maximum.",
     "Projected upper-bound reserve exceeds the project cap before any prior usage is counted.",
-    "No cap-feasible representative case subset can be selected until immutable case-bound snapshots exist."
+    "No cap-feasible representative case subset can be selected until immutable case-bound snapshots exist.",
+    "Latest private ledger copy is unavailable and live provider balance could not be refreshed; paid evaluation remains blocked."
   ],
   "cases": [
     {
