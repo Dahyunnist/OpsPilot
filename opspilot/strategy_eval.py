@@ -328,7 +328,7 @@ def evaluate_snapshot(case_id: str, start: str, end: str,
 
     for strategy in strategies:
         active_strategy = strategy
-        started = time.perf_counter()
+        started_ns = time.perf_counter_ns()
         calls = 0
         errors: list[str] = []
         error_trace: list[dict[str, Any]] = []
@@ -362,7 +362,8 @@ def evaluate_snapshot(case_id: str, start: str, end: str,
                 fallback_route = "rules"
         evaluated[strategy] = {"strategy": strategy, "selected_route": selected,
             "fallback_route": fallback_route, "evaluation_status": "failed" if errors else "complete",
-            "prediction": prediction, "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            "prediction": prediction,
+            "duration_ms": round((time.perf_counter_ns() - started_ns) / 1_000_000, 6),
             "model_calls": tracker[strategy]["calls"], "provider_rate_estimate_usd": round(tracker[strategy]["cost"], 8),
             "usage": usage, "failures": errors, "error_trace": error_trace,
             "failure_outcomes": failure_outcome_counts(error_trace)}

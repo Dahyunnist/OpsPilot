@@ -160,3 +160,9 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 现有 26 案 rules-only 合同报告记录 20 可判定、6 证据不足、6/6 正确弃答；根因集合 precision `1.0`、recall `0.190476`，证据 precision `0.948718`、recall `1.0`。报告声明不是 Agent accuracy，不能泛化到宿主或生产。它没有 token/cost 字段；single/multi/auto 仍未运行。完整 26×4 预算计划仍 blocked：峰值预留 `$1.04109720`，比 `$0.60` cap 高 `$0.44109720`，且未计历史消费；本轮没有模型请求。复现见 `docs/learning/op2-synthetic-catalog-repro.md`。
 
 新增目录边界回归：即使生成器稳定产生 26 个 scenario-generated 合同快照，预算计划仍要求 26 个 case-bound 冻结遥测快照，保持 `eligible=0/26`。合成合同输出不会解锁模型矩阵，也不会改写模型预算状态。
+
+## 2026-12-02 rules-only 26 案复跑与计时精度修复
+
+完整 generate → investigate → score → publish 本地复跑完成，run ID 为 `44444444-4444-4444-8444-444444444444`，输出保留在本机 `.tmp/op2-rules-replay-20261202-44444444`。26 案全部完成，16 案保留失败，模型调用为 0。根因 precision/recall 为 `1.0/0.190476`，证据 precision/recall 为 `0.948718/1.0`，证据不足集 6/6 正确弃答。snapshot bundle SHA-256 为 `870180b1e4221f960eee865fd092a71fd62d24033735ab363f7ab2dd2feece0b`。
+
+回归先发现旧计时把毫秒舍入到两位，26 案的规则推理 P95 都变成 `0.0 ms`。已改用 `perf_counter_ns`，以 6 位毫秒精度记录；本次 `rules_p95_ms=0.0037`，单案规则预测区间为 `0.002–0.0037 ms`。计时范围只含规则预测阶段，不含快照读取、验证和 gold 评分，不能当端到端或 Compose P95。此 rules-only 报告没有 token/cost 字段；model calls 为 0，所以没有模型 token 或供应商费用。single/multi/auto 仍未运行，完整预算计划仍超 cap。

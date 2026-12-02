@@ -146,6 +146,9 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert report["summary"]["per_class"]["determinable"]["wrong_root_case_count"] == 0
     assert report["summary"]["per_class"]["insufficient"]["correct_abstention_count"] == 6
     assert "rules_p95_ms" in report["summary"]
+    assert report["summary"]["rules_p95_ms"] > 0
+    assert all(row["evaluation"]["strategies"]["rules"]["duration_ms"] > 0
+               for row in agent_output["cases"])
     public_path = tmp_path / "public-score.json"
     public = publish(score_path, snapshot_dir, agent_path, public_path)
     public_text = public_path.read_text(encoding="utf-8")
