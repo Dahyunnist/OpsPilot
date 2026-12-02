@@ -15,8 +15,11 @@ def test_host_matrix_is_isolated_continues_cases_and_never_deletes_volumes():
     contract = (ROOT / "lab/op1-matrix-contract.ps1").read_text(encoding="utf-8-sig")
     compose = (ROOT / "lab/compose.yaml").read_text(encoding="utf-8")
     truth = (ROOT / "lab/scenarios/truth.json").read_text(encoding="utf-8")
-    assert '.tmp/op1-host-matrix-host.json' in script.splitlines()[0]
-    assert "foreach ($case in $truth.cases)" in script
+    assert '.tmp/op1-host-matrix-host.json' in script
+    assert "foreach ($case in $selectedCases)" in script
+    assert "$selectedCases = @(Select-Op1MatrixCases $truth.cases $Faults)" in script
+    assert "docker compose @composeFiles build --pull=false gateway orders inventory payment" in script
+    assert "$env:OP1_NO_BUILD = \"1\"" in script
     assert "opspilot-op1-matrix-" in script and "Set-Content -Encoding utf8 $OutputFile" in script
     assert '$composeFiles = @("-p", $runId, "-f", $compose)' in script
     assert '$runId = "opspilot-op1-matrix-$([guid]::NewGuid().ToString(\'N\').Substring(0,12))"' in script
@@ -31,14 +34,14 @@ def test_host_matrix_is_isolated_continues_cases_and_never_deletes_volumes():
     assert "$env:OP1_COMPOSE_PROJECT = $runId" in script
     assert 'if ($env:OP1_COMPOSE_PROJECT -notmatch \'^opspilot-op1-[a-z0-9-]{8,48}$\')' in scenario_runner
     assert '$composeFiles = @("-p", $env:OP1_COMPOSE_PROJECT, "-f", $composeFile)' in scenario_runner
-    assert script.index("$env:OP1_COMPOSE_PROJECT = $runId") < script.index("foreach ($case in $truth.cases)")
+    assert script.index("$env:OP1_COMPOSE_PROJECT = $runId") < script.index("foreach ($case in $selectedCases)")
     cleanup_call = script.index('& (Join-Path $PSScriptRoot "stop.ps1")')
     project_restore = script.index('Remove-Item Env:COMPOSE_PROJECT_NAME')
     assert script.index("$env:COMPOSE_PROJECT_NAME = $runId") < cleanup_call < project_restore
     assert "docker compose @composeFiles ps --all --format json" in script
     assert 'docker compose @composeProjectArgs @composeFiles down' in stop
     assert '"-p", $env:OP1_COMPOSE_PROJECT' in stop
-    assert scenario_runner.count("docker compose @composeFiles up --build") == 1
+    assert "OP1_NO_BUILD" in scenario_runner and "--no-build" in scenario_runner
     assert "function Wait-LabReady([int]$TimeoutSeconds = 60)" in scenario_runner
     assert scenario_runner.count("\nWait-LabReady\n") == 1
     assert scenario_runner.index("\nWait-LabReady\n") < scenario_runner.index('Write-Host "Scenario ready:')
@@ -70,6 +73,8 @@ def test_host_matrix_is_isolated_continues_cases_and_never_deletes_volumes():
     assert '& $runScript -Scenario none' in script and "recovery.http_status -eq 200" in script
     assert '18081/logs?start=$recoveryFrom&end=$recoveryTo&limit=100' in script
     assert '18080/deployments?start=$recoveryFrom&end=$recoveryTo&limit=100' in script
+    assert 'for ($recoveryAttempt=0; $recoveryAttempt -le 5; $recoveryAttempt++)' in script
+    assert 'if ($recovery.logs_observed -and $recovery.deployment_version_observed) { break }' in script
     assert 'recovery=$recovery' in script
     assert 'run_id=$runId;case_id=$case.case_id' in script
     assert 'query_scope=@{run_id=$RunId;start=$Start;end=$End;order_id=$OrderId;source=$source}' in contract
@@ -105,6 +110,33 @@ def test_every_truth_signal_has_a_report_mapping():
     matrix = (ROOT / "lab/run-host-matrix.ps1").read_text(encoding="utf-8-sig")
     assert "signal_results=$signals" in matrix
     assert "missing_signals=$missingSignals" in matrix
+
+
+def test_host_matrix_fault_filter_selects_only_requested_unique_scenarios():
+    import json
+
+    powershell = shutil.which("pwsh") or shutil.which("powershell")
+    if not powershell:
+        pytest.skip("PowerShell is not installed")
+    truth_path = str(ROOT / "lab/scenarios/truth.json").replace("'", "''")
+    contract_path = str(ROOT / "lab/op1-matrix-contract.ps1").replace("'", "''")
+    command = (
+        f". '{contract_path}'; $truth=Get-Content '{truth_path}' -Raw|ConvertFrom-Json; "
+        "$selected=@(Select-Op1MatrixCases $truth.cases @('double_root','payment_reject','redis_unavailable')); "
+        "$default=@(Select-Op1MatrixCases $truth.cases @()); $duplicate=$false; $unknown=$false; "
+        "try { $null=Select-Op1MatrixCases $truth.cases @('double_root','double_root') } catch { $duplicate=$true }; "
+        "try { $null=Select-Op1MatrixCases $truth.cases @('not_a_fault') } catch { $unknown=$true }; "
+        "[pscustomobject]@{selected=@($selected|%{$_.fault});default_count=$default.Count;duplicate_rejected=$duplicate;unknown_rejected=$unknown}|ConvertTo-Json -Compress"
+    )
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", command],
+        capture_output=True, text=True, check=True, timeout=15,
+    )
+    outcome = json.loads(result.stdout.strip().splitlines()[-1])
+    assert outcome["selected"] == ["double_root", "payment_reject", "redis_unavailable"]
+    assert outcome["default_count"] == 12
+    assert outcome["duplicate_rejected"] is True
+    assert outcome["unknown_rejected"] is True
 
 
 def test_user_host_bad_release_smoke_does_not_claim_full_matrix_or_agent_diagnosis():

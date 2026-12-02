@@ -7,7 +7,7 @@
     "determinable": 20,
     "insufficient": 6
   },
-  "compose_replays_required": 17,
+  "compose_replays_required": 10,
   "unique_mechanism_count": 26,
   "unique_injection_count": 26,
   "explicit_injector_mapping_count": 16,

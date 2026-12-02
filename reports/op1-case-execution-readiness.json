@@ -8,13 +8,13 @@
     "safe_parameterized": 4,
     "blocked_or_insufficient": 10
   },
-  "compose_verified_count": 9,
+  "compose_verified_count": 16,
   "groups": {
     "existing_injector": [
       {
         "case_id": "op1-base-01",
         "fault": "db_pool_exhaustion",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
@@ -44,7 +44,7 @@
       {
         "case_id": "op1-base-06",
         "fault": "double_root",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
@@ -56,31 +56,31 @@
       {
         "case_id": "op1-base-08",
         "fault": "payment_reject",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
         "case_id": "op1-base-09",
         "fault": "stale_inventory",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
         "case_id": "op1-base-10",
         "fault": "duplicate_delivery",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
         "case_id": "op1-base-11",
         "fault": "redis_unavailable",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       },
       {
         "case_id": "op1-base-12",
         "fault": "inventory_depleted",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "adapter": "run-scenario.ps1"
       }
     ],

@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_pending_host_matrix_summary",
+  "status": "passed",
+  "synthetic_only": true,
+  "scope": "selected_unverified_base_faults_only; no_model_calls",
+  "case_count": 7,
+  "verified_cases": [
+    {
+      "case_id": "op1-base-01",
+      "scenario": "db_pool_exhaustion",
+      "status": "verified",
+      "fault_http_status": 502,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-06",
+      "scenario": "double_root",
+      "status": "verified",
+      "fault_http_status": 502,
+      "required_signal_count": 3,
+      "observed_signal_count": 3,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-08",
+      "scenario": "payment_reject",
+      "status": "verified",
+      "fault_http_status": 502,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-09",
+      "scenario": "stale_inventory",
+      "status": "verified",
+      "fault_http_status": 200,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-10",
+      "scenario": "duplicate_delivery",
+      "status": "verified",
+      "fault_http_status": 200,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-11",
+      "scenario": "redis_unavailable",
+      "status": "verified",
+      "fault_http_status": 502,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    },
+    {
+      "case_id": "op1-base-12",
+      "scenario": "inventory_depleted",
+      "status": "verified",
+      "fault_http_status": 200,
+      "required_signal_count": 2,
+      "observed_signal_count": 2,
+      "fault_logs_observed": true,
+      "fault_traces_observed": true,
+      "deployment_version_observed": true,
+      "recovery_http_status": 200,
+      "recovery_logs_observed": true,
+      "recovery_deployment_v1_observed": true,
+      "model_calls": 0
+    }
+  ],
+  "preserved_failure_history": {
+    "initial_matrix_status": "failed",
+    "cases": [
+      "op1-base-08",
+      "op1-base-09",
+      "op1-base-12"
+    ],
+    "reason": "recovery_log_not_observed_in_initial_bounded_query",
+    "recheck_status": "passed"
+  },
+  "cleanup": {
+    "isolated_compose_project": true,
+    "existing_container_set_unchanged": true,
+    "volume_deletion": false,
+    "image_pull": false
+  }
+}

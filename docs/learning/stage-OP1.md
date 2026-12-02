@@ -203,3 +203,12 @@ Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`�
 八个 case 的宿主复跑均通过基线/故障/恢复状态检查，故障订单均有相关日志和 trace，部署版本符合注入预期。涵盖连接池压力、bad_release、retry storm、inventory latency、dependency timeout、slow SQL 参数变体及 inventory latency/retry storm 参数变体。bad_release/dependency timeout 为 HTTP 502；延迟/重试场景均保持 HTTP 200，并由相应注入信号及耗时/重试证据判定。容器集合运行前后相同。详细脱敏指标见 [参数化宿主摘要](../../reports/op1-parameterized-host-matrix-summary.json)。
 
 目录共 26 案：20 可判定、6 证据不足。现在 9 个 case 有宿主 Compose 证据（含既有 slow SQL 与 bad_release）；17 个仍 pending。参数变体属于已有机制的变体，不增加独立机制数。离线 rules 合同分仍只是合同夹具指标，不能代替单/多 Agent 实测。模型四模式未运行，生产泛化和其余案例的宿主覆盖未证明。完整冻结目录与运行就绪审计需在生成后复核哈希。
+
+
+## 2026-12-02 剩余基础故障宿主复验
+
+新增 `-Faults` 筛选，避免重跑已有通过场景。矩阵只选未验证的七类基础故障；每轮使用唯一 Compose project，构建参数固定 `--pull=false`，服务启动使用 `--no-build`。七案包括连接池压力、双根因、支付拒绝、陈旧库存、重复投递、Redis 不可用和库存耗尽。
+
+首轮故障证据七案全通过；其中三案的恢复日志未进入首次查询窗口，整轮如实判失败并保留原始报告。加入最多六次、每秒一次的恢复遥测轮询后，只重跑这三案，恢复 HTTP 200、订单日志及 v1 部署证据均通过。脱敏结果与失败沿革见 [筛选宿主矩阵摘要](../../reports/op1-pending-host-matrix-summary.json)。容器集合前后相同；隔离 project 清理完成；未拉镜像、未删卷。
+
+宿主证据现覆盖 16/26 个目录 case；另 10 案保持 pending：4 个参数变体缺运行时合同，6 个证据不足案只有离线来源故障合同。证据不足合同不是 Compose 注入结果。模型四模式仍因账本及新鲜余额预检条件不满足而 blocked。

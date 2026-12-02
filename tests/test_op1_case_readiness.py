@@ -19,7 +19,7 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
         "safe_parameterized": 4,
         "blocked_or_insufficient": 10,
     }
-    assert report["compose_verified_count"] == 9
+    assert report["compose_verified_count"] == 16
     assert report["scope"] == "static_mapping_only_no_compose_execution"
     assert report["model_matrix"] == "blocked_pending_private_budget_and_fresh_provider_preflight"
     assert {row["fault"] for row in report["groups"]["safe_parameterized"]} == {

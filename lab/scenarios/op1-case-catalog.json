@@ -22,7 +22,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_db_pool_exhaustion",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "database_pool_exhaustion"
@@ -30,7 +30,8 @@
       "executor": {
         "injector": "db_pool_exhaustion",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-02",
@@ -182,7 +183,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_double_root",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "slow_database_query",
@@ -191,7 +192,8 @@
       "executor": {
         "injector": "double_root",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-07",
@@ -246,7 +248,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_payment_reject",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "payment_service_rejection"
@@ -254,7 +256,8 @@
       "executor": {
         "injector": "payment_reject",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-09",
@@ -277,7 +280,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_stale_inventory",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "stale_inventory_replica"
@@ -285,7 +288,8 @@
       "executor": {
         "injector": "stale_inventory",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-10",
@@ -308,7 +312,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_duplicate_delivery",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "duplicate_delivery"
@@ -316,7 +320,8 @@
       "executor": {
         "injector": "duplicate_delivery",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-11",
@@ -339,7 +344,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_redis_unavailable",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "cache_dependency_unavailable"
@@ -347,7 +352,8 @@
       "executor": {
         "injector": "redis_unavailable",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-base-12",
@@ -370,7 +376,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "existing_op1_inventory_depleted",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "inventory_capacity_exhausted"
@@ -378,7 +384,8 @@
       "executor": {
         "injector": "inventory_depleted",
         "adapter": "run-scenario.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-pending-host-matrix-summary.json"
     },
     {
       "case_id": "op1-variant-01",
