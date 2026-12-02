@@ -29,9 +29,10 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
         if case.get("class") == "insufficient":
             groups["blocked_or_insufficient"].append({
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
-                "reason": case.get("execution_blocker"),
+                "reason": case.get("insufficiency_reason"),
                 "required_fixture": case.get("required_fixture"),
                 "offline_fixture_ref": case.get("offline_fixture_ref"),
+                "compose_evidence_ref": case.get("compose_evidence_ref"),
             })
         elif case_id.startswith("op1-base-") and fault in truth_faults and fault in allowed:
             groups["existing_injector"].append({

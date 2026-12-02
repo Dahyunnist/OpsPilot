@@ -19,7 +19,7 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
         "safe_parameterized": 8,
         "blocked_or_insufficient": 6,
     }
-    assert report["compose_verified_count"] == 20
+    assert report["compose_verified_count"] == 26
     assert report["scope"] == "static_mapping_only_no_compose_execution"
     assert report["model_matrix"] == "blocked_pending_private_budget_and_fresh_provider_preflight"
     assert {row["fault"] for row in report["groups"]["safe_parameterized"]} == {
@@ -33,6 +33,7 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
     blocked = report["groups"]["blocked_or_insufficient"]
     assert len(blocked) == 6
     assert all(row["reason"] and row["required_fixture"] for row in blocked)
+    assert all(row["compose_status"] == "verified" and row["compose_evidence_ref"] for row in blocked)
     assert sum(bool(row.get("offline_fixture_ref")) for row in blocked) == 6
 
 

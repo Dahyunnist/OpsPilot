@@ -4,15 +4,14 @@
   "status": "blocked",
   "execution_authorized": false,
   "scope": "offline_preflight_only_no_model_calls_no_telemetry_upload",
-  "source_catalog_sha256": "4807be29b564e3e2362416a3acfdf47c9ae827b7dd0ce19f74a9dc98791d4b89",
+  "source_catalog_sha256": "c67a5cfd87e9942ceb6101ab1a3a81826a0f076b62036069328f7d56b15ff174",
   "case_count": 26,
   "class_counts": {
     "determinable": 20,
     "insufficient": 6
   },
   "catalog_compose_status_counts": {
-    "verified": 20,
-    "pending": 6
+    "verified": 26
   },
   "matrix_snapshot_coverage": {
     "eligible_case_bound_snapshots": 0,
@@ -421,7 +420,7 @@
     {
       "case_id": "op1-insufficient-01",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,
@@ -437,7 +436,7 @@
     {
       "case_id": "op1-insufficient-02",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,
@@ -453,7 +452,7 @@
     {
       "case_id": "op1-insufficient-03",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,
@@ -469,7 +468,7 @@
     {
       "case_id": "op1-insufficient-04",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,
@@ -485,7 +484,7 @@
     {
       "case_id": "op1-insufficient-05",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,
@@ -501,7 +500,7 @@
     {
       "case_id": "op1-insufficient-06",
       "case_class": "insufficient",
-      "catalog_compose_status": "pending",
+      "catalog_compose_status": "verified",
       "matrix_snapshot_status": "missing",
       "matrix_snapshot_sha256": null,
       "model_matrix_eligible": false,

@@ -180,6 +180,10 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
                     errors.append(f"{prefix} pending case without executor requires {field}")
         if kind == "insufficient" and not case.get("insufficiency_reason"):
             errors.append(f"{prefix} insufficient case requires insufficiency_reason")
+        if kind == "insufficient" and case["compose_status"] == "verified":
+            evidence_ref = case.get("compose_evidence_ref")
+            if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+                errors.append(f"{prefix} verified insufficient case requires compose_evidence_ref")
         if kind == "insufficient" and not isinstance(case.get("offline_fixture_ref"), str):
             errors.append(f"{prefix} insufficient case requires offline_fixture_ref")
         if kind == "determinable" and not case.get("root_causes"):

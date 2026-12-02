@@ -72,11 +72,10 @@ def test_pending_cases_without_executor_name_blocker_and_required_fixture():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    path = root / "lab/scenarios/op1-case-catalog.json"
-    catalog = json.loads(path.read_text(encoding="utf-8"))
+    catalog = generate_catalog()
     pending = [case for case in catalog["cases"] if case["compose_status"] == "pending"]
     unmapped = [case for case in pending if not case.get("executor")]
-    assert len(pending) == 6
+    assert len(pending) == 26
     assert len(unmapped) == 6
     assert all(case.get("execution_blocker") and case.get("required_fixture") for case in unmapped)
     insufficient = [case for case in unmapped if case["class"] == "insufficient"]
@@ -87,6 +86,37 @@ def test_pending_cases_without_executor_name_blocker_and_required_fixture():
     target = next(case for case in broken["cases"] if case["case_id"] == "op1-insufficient-01")
     target.pop("required_fixture")
     assert any("pending case without executor requires required_fixture" in error for error in validate_catalog(broken))
+
+
+def test_verified_insufficient_cases_have_bound_compose_report_and_abstain():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    catalog = json.loads((root / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
+    verified = [case for case in catalog["cases"] if case["class"] == "insufficient"]
+    assert len(verified) == 6
+    assert all(case["compose_status"] == "verified" for case in verified)
+    for case in verified:
+        report_path = root / case["compose_evidence_ref"]
+        serialized = report_path.read_text(encoding="utf-8")
+        report = json.loads(serialized)
+        row = next(item for item in report["cases"] if item["case_id"] == case["case_id"])
+        assert report["status"] == "passed"
+        assert row["status"] == "passed"
+        assert row["window_seconds"] == case["window_seconds"] == 30
+        assert row["decision"] == "abstain" and row["root_cause_count"] == 0
+        assert report["cleanup"]["volumes_preserved"] is True
+        assert report["cleanup"]["preexisting_containers_unchanged"] is True
+        assert not any(key in serialized for key in ('"record_id"', '"traceID"', '"order_id"', '"message"', '"root_causes"'))
+
+
+def test_verified_insufficient_case_without_compose_report_is_rejected():
+    catalog = generate_catalog()
+    case = next(row for row in catalog["cases"] if row["class"] == "insufficient")
+    case["compose_status"] = "verified"
+    errors = validate_catalog(catalog)
+    assert any("verified insufficient case requires compose_evidence_ref" in error for error in errors)
 
 
 def test_four_variants_have_bounded_runtime_contracts_and_adapter():

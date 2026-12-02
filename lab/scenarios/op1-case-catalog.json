@@ -681,13 +681,13 @@
         "logs.records=0"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_01",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_logs_unavailable",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "orders logs endpoint returns no records",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Inject a bounded logs-source error and assert source status survives snapshot serialization.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     },
     {
       "case_id": "op1-insufficient-02",
@@ -709,13 +709,13 @@
         "trace.window=bounded"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_02",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_trace_export_delay",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "trace source absent within bounded window",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Delay only local trace export; prove the bounded query is empty before later export and recovery.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     },
     {
       "case_id": "op1-insufficient-03",
@@ -737,13 +737,13 @@
         "metrics.records=0"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_03",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_metrics_unavailable",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "metric source returns error",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Inject a local Prometheus query failure and preserve error status with zero records.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     },
     {
       "case_id": "op1-insufficient-04",
@@ -765,13 +765,13 @@
         "deployment.window=bounded"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_04",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_deployment_gap",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "deployment evidence missing in window",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Omit only the case-scoped deployment record; reject stale/out-of-window records and verify recovery.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     },
     {
       "case_id": "op1-insufficient-05",
@@ -793,13 +793,13 @@
         "logs.limit=1"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_05",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_logs_truncated",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "bounded log result is truncated before decisive records",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Exceed the bounded log limit with a decisive record beyond it; report truncation, not absence.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     },
     {
       "case_id": "op1-insufficient-06",
@@ -821,13 +821,13 @@
         "trace.order_id=missing"
       ],
       "window_seconds": 30,
-      "regression_id": "pending_op1_insufficient_06",
-      "compose_status": "pending",
+      "regression_id": "op1_insufficient_compose_orphan_trace",
+      "compose_status": "verified",
       "service_version": "v1",
       "insufficiency_reason": "trace lacks matching checkout span",
-      "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
       "required_fixture": "Emit a trace without matching parent/order correlation and assert the evaluator abstains.",
-      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
     }
   ]
 }

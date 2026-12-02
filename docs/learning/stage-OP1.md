@@ -233,6 +233,18 @@ Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`�
 
 新增 `scripts/op1_source_fault_harness.py`。六个证据不足用例通过真实 loopback HTTP 请求 `LabTelemetry`：logs 503、trace 先空后恢复、Prometheus 错误、deployment 空窗、日志结果截断、无订单关联的孤立 trace 并弃答。结果见 `reports/op1-source-fault-harness.json`。测试断言源状态、实际请求数、恢复/截断/弃答事实；`model_calls=0` 且 `compose_status=pending`。这些是本机 HTTP 来源故障证据，不标成 Compose 复验。首次受限测试因 Windows loopback 权限报 `WinError 10013`；在授权的本机运行上下文重跑后通过。
 
+## 2026-12-02 六个证据不足案 Compose 宿主复验
+
+新增 `lab/source_fault_service.py`、`lab/source-fault-compose.yaml` 与 `scripts/run_op1_insufficient_compose.py`。runner 从目录读取六个合成来源故障，只用本地 `python:3.12-slim` 镜像、显式随机 Compose project 和随机 loopback 端口；镜像预检通过，未 pull。Compose 注入覆盖 logs 503、trace 首轮空/后续恢复、Prometheus error、deployment 空窗、logs limit 截断和缺少 parent/order 关联的 orphan trace。每案用 `[start,end)` 30 秒窗口调用真实只读 `investigate_live`，断言来源状态、0 个根因和 `abstain`。
+
+宿主报告 `reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json` 显示 6/6 通过。六案 model calls 均为 0；logs/metrics 错误、trace 延迟、deployment 空窗、截断与孤立 trace 的证据状态逐案保留。报告只保存 case/fault、状态、计数与清理结果，不保存原始遥测 ID 或日志正文。Catalog 六案现在标记 `compose_status=verified` 并绑定该报告；验收器拒绝无报告引用的 verified insufficient case。
+
+runner 仅执行本随机 project 的 `compose down --remove-orphans`，不传 `--volumes`。报告确认本轮容器和网络清理、Docker volumes 前后相同，已有 9 个容器 ID/名称不变。
+
+两份早期失败报告继续保留为本地诊断：第一次在 `docker ps` 预检命令处失败且未启动 Compose；第二次在 loopback harness 属性调用失败，且首次自动 down 因缺少 Compose 插值变量失败。随后按该次唯一 project 手工 down，只移除其容器/网络，并复核现有 9 个容器和 volumes 未变。中间有一轮六案源信号通过，但 harness 使用了 60 秒而目录要求 30 秒；该报告也保留，不计入最终通过数。最终通过数只来自上述 30 秒窗口报告。
+
+这些 Compose 来源故障报告不是供 rules/single/multi/auto 重放的完整冻结遥测快照。OP-2 26 案矩阵仍为 0/26 case-bound snapshot；不得把六案 Compose 拒答结果计作 Agent 评测。
+
 4 个参数变体均有实际运行参数合同和 Compose 宿主证据。pool、v3 bad release、Redis unresolved host、payment 429 均通过；目录现为 20/26 Compose verified。支付报告只发布脱敏合同结果：payment HTTP 429 已核对、orders 错误类别记为 `http_error`、checkout 502、恢复 200、清理通过；原始错误对象与订单标识不进入摘要。pool 首次失败报告保留：Compose 项目名含下划线，违反 PowerShell 项目名白名单；修正 slug 规则后重跑通过。Redis 首次失败报告保留：应用日志没有输出目标依赖主机；现在写入合成 `dependency_host` 并要求请求关联 DNS 故障日志，重跑通过。每轮 finally 清理只匹配随机项目的容器和网络，保留卷；九个既有容器前后相同。证据引用位于 catalog `compose_evidence_ref`。六案仍 Compose pending，但 loopback harness 有独立来源故障证据。模型调用未发生。
 
 `execution_blocker`、`required_fixture` 和离线夹具引用已写入目录及就绪审计；10 案维持 pending。没有可安全区分基础案的参数化效果，因此本轮不把目录变体包装成新宿主成绩。

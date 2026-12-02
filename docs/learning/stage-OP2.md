@@ -104,3 +104,11 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 只读检查确认当前本地配置值匹配文档支持的 legacy `deepseek-v4-flash` 别名；脚本仅用精确、封闭映射把它归一到 `deepseek-flash`，未知模型继续拒绝。DeepSeek 官方文档说明该 legacy ID 仍接受并路由至 V4.1 Flash。此处没有重查 provider `/models`，所以供应商清单/余额预检仍未通过，模型矩阵保持 blocked。该别名修复不授权模型请求，也不改变三案付费范围。
 
 计划与回归：`python scripts/prepare_op2_full_matrix_budget.py`、`python -m pytest tests/test_op2_full_matrix_budget_plan.py -q`。计划只记录请求上限、条件费率估算、快照缺口和阻塞，不包含规则合同分数、真值或账户数据；规则合同指标仍仅代表自生成夹具，不是 Agent 成绩。
+
+## 2026-12-02 六案 Compose 证据与矩阵快照边界
+
+六个证据不足案例现在有实际隔离 Compose 来源注入和只读调查报告：`reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json`。逐案窗口 30 秒，6/6 状态通过；根因数均为 0，调查均弃答。已有 9 个容器、Docker volumes 未变；只清理随机 project 自建容器和网络。失败尝试报告仍保留在本地，未计入通过数。
+
+更新后的 catalog、readiness 与 rules 合同报告 SHA-256 为 `c67a5cfd87e9942ceb6101ab1a3a81826a0f076b62036069328f7d56b15ff174`，Compose 覆盖 26/26。Readiness 的 `blocked_or_insufficient` 是案例证据属性分类，不表示这六次 Compose 失败。规则合同报告分数仍来自自生成夹具。
+
+六个 Compose 报告只有来源故障摘要和拒答结果，不是完整、可重放、case-bound 四源遥测快照。预算计划已由 catalog 重算，但矩阵快照仍为 0/26，286 请求条件峰值仍超过 `$0.60` cap；未读 ledger、未调用模型。Single/multi/auto 结果、成本、token 和 P95 均未测。

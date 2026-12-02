@@ -3,7 +3,7 @@
   "artifact_type": "op2_catalog_rules_contract_evaluation",
   "status": "completed",
   "evaluation_scope": "self_generated_contract_fixture_only",
-  "dataset_sha256": "e0b459b36b4a9a54ba48564da720fa4a7d598fa2a85b4de7d9a2d750d7b282ac",
+  "dataset_sha256": "c67a5cfd87e9942ceb6101ab1a3a81826a0f076b62036069328f7d56b15ff174",
   "case_count": 26,
   "class_counts": {
     "determinable": 20,
@@ -16,7 +16,7 @@
     "insufficient_abstention_rate": 1.0,
     "single_multi_auto": "pending_budget_and_approval"
   },
-  "compose_replay_count": 16,
+  "compose_replay_count": 26,
   "case_results": [
     {
       "case_id": "op1-base-01",
@@ -171,7 +171,8 @@
         "database_pool_exhaustion"
       ],
       "observed_evidence": [
-        "db_pool_pressure_high"
+        "orders_db_errors",
+        "db_session_pressure"
       ],
       "decision": "predict"
     },
@@ -230,7 +231,8 @@
         "invalid_release_configuration"
       ],
       "observed_evidence": [
-        "orders_release_version"
+        "orders_v3",
+        "inventory_connection_errors"
       ],
       "decision": "predict"
     },
@@ -241,7 +243,8 @@
         "cache_dependency_unavailable"
       ],
       "observed_evidence": [
-        "redis_connection_refused"
+        "cache_connection_failed",
+        "orders_cache_error"
       ],
       "decision": "predict"
     },
@@ -252,7 +255,8 @@
         "payment_service_rejection"
       ],
       "observed_evidence": [
-        "payment_rejection_status"
+        "payment_429",
+        "orders_payment_attempt_failure"
       ],
       "decision": "predict"
     },
@@ -359,5 +363,5 @@
       }
     }
   ],
-  "generated_at": "2026-12-02T05:20:10.550787+00:00"
+  "generated_at": "2026-12-02T07:23:41.555808+00:00"
 }
