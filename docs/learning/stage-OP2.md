@@ -158,3 +158,5 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 以同一固定 run ID 对冻结 26 案 catalog 独立生成两次，均为 `opspilot-synthetic-snapshot-v2`，源配置 bundle SHA-256 均为 `fe569d21158b1ce47e082a072d532f3f1ff26bdaf297d52a07585334d1b0ab1d`，快照 bundle SHA-256 均为 `46f4d81d75b2d0371ed6ef8d0b41832ead40381f58c8d45b5c3d14589b272406`。生成器只读取 case ID、injection 与时间窗；输出标记 `host_compose_run=false`，gold 字段为空。此结果证明目录配置可重现，不增加 Compose 证据数。
 
 现有 26 案 rules-only 合同报告记录 20 可判定、6 证据不足、6/6 正确弃答；根因集合 precision `1.0`、recall `0.190476`，证据 precision `0.948718`、recall `1.0`。报告声明不是 Agent accuracy，不能泛化到宿主或生产。它没有 token/cost 字段；single/multi/auto 仍未运行。完整 26×4 预算计划仍 blocked：峰值预留 `$1.04109720`，比 `$0.60` cap 高 `$0.44109720`，且未计历史消费；本轮没有模型请求。复现见 `docs/learning/op2-synthetic-catalog-repro.md`。
+
+新增目录边界回归：即使生成器稳定产生 26 个 scenario-generated 合同快照，预算计划仍要求 26 个 case-bound 冻结遥测快照，保持 `eligible=0/26`。合成合同输出不会解锁模型矩阵，也不会改写模型预算状态。

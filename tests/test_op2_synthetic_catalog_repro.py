@@ -6,6 +6,7 @@ from pathlib import Path
 
 from opspilot.synthetic_snapshot import SYNTHETIC_GENERATOR_VERSION
 from scripts.run_op2_synthetic_contract import generate
+from scripts.prepare_op2_full_matrix_budget import build_matrix_plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,11 @@ def test_frozen_catalog_generates_repeatable_gold_blind_26_case_snapshots(tmp_pa
     assert first["gold_separation"] == "snapshot_generation_reads_case_id_injection_window_only"
     assert first["host_compose_run"] is second["host_compose_run"] is False
     assert _bundle_sha(first_dir, first) == _bundle_sha(second_dir, second)
+    catalog_bytes = catalog.read_bytes()
+    paid_plan = build_matrix_plan(json.loads(catalog_bytes), catalog_bytes)
+    assert paid_plan["matrix_snapshot_coverage"]["eligible_case_bound_snapshots"] == 0
+    assert paid_plan["matrix_snapshot_coverage"]["missing_case_bound_snapshots"] == 26
+    assert all(case["model_matrix_eligible"] is False for case in paid_plan["cases"])
     for entry in first["cases"]:
         snapshot = json.loads((first_dir / entry["snapshot"]).read_text(encoding="utf-8"))
         assert snapshot["case_id"] == entry["case_id"]
