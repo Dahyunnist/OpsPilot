@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import anyio
 import asyncio
+import faulthandler
 from pathlib import Path
 import sys
 
@@ -58,4 +59,10 @@ async def main() -> None:
 
 if __name__ == "__main__":
     status_file.write_text("before-asyncio", encoding="ascii")
-    asyncio.run(main())
+    faulthandler.dump_traceback_later(3, file=sys.stderr)
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    status_file.write_text("loop-created", encoding="ascii")
+    loop.run_until_complete(main())

@@ -42,18 +42,21 @@ class MCPStdioBoundedInteropTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="opspilot-mcp-stdio-") as temp:
             pid_file = Path(temp) / "server.pid"
             status_file = Path(temp) / "worker.status"
+            trace_file = Path(temp) / "worker.trace"
+            trace = trace_file.open("wb")
             child = subprocess.Popen(
                 [sys.executable, str(ROOT / "tests/mcp_stdio_worker.py"),
                  str(pid_file), str(status_file), str(ROOT)],
                 cwd=ROOT,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=trace,
+                stderr=subprocess.STDOUT,
             )
             try:
                 child.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait(timeout=2)
+                trace.close()
                 if pid_file.exists() and pid_file.read_text(encoding="ascii").isdigit():
                     _terminate_pid(int(pid_file.read_text(encoding="ascii")))
                 self.assertIsNotNone(child.returncode, "MCP Client worker survived hard-timeout cleanup")
@@ -65,9 +68,11 @@ class MCPStdioBoundedInteropTests(unittest.TestCase):
                     self.assertFalse(_pid_exists(server_pid), "MCP server survived hard-timeout cleanup")
                 stage = status_file.read_text(encoding="ascii") if status_file.exists() else "not-started"
                 if not pid_file.exists():
-                    self.assertIn(stage, {"worker-start", "imports-done", "before-asyncio"},
+                    self.assertIn(stage, {"worker-start", "imports-done", "before-asyncio", "loop-created"},
                                   "worker passed async startup without a tracked MCP server PID")
-                self.skipTest(f"host asyncio/stdio startup exceeded hard timeout; worker stage={stage}")
+                detail = trace_file.read_text(encoding="utf-8", errors="replace")[-1200:]
+                self.skipTest(f"host asyncio/stdio startup exceeded hard timeout; worker stage={stage}; trace={detail!r}")
+            trace.close()
 
             self.assertEqual(0, child.returncode, "MCP Client worker failed or hit its 5s protocol timeout")
             self.assertTrue(pid_file.exists(), "MCP stdio server process was not observed")
