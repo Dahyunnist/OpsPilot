@@ -73,3 +73,11 @@ These nine tests bind local loopback sockets or create asyncio socketpairs. Thei
 ## Codex 静态验收记录（2026-11-15）
 
 新 PowerShell 脚本通过 Windows PowerShell 与 PowerShell 7 parser。脚本静态测试、协议源码契约、UTC 时间窗、OP-3 与 OP-4 离线测试共 `122 passed`、`13 subtests passed`。全套排除 9 个受 socket 环境阻塞的用例后为 `292 passed`、`76 subtests passed`、`9 deselected`。Codex 没有运行此宿主脚本；Docker Desktop pipe 权限仍需用户宿主联调。上述测试不证明现场 Docker、A2A 或 MCP runtime 互通。
+
+## 2026-12-02 发布证据与 MCP 离线回归
+
+当前安全分支 HEAD 已跟踪慢 SQL recheck 报告及两份 `op4-bad-release-host` 报告。三份报告记录 synthetic-only 通过结果；慢 SQL 报告有故障、恢复、trace 相关和容器清空字段，bad-release 报告有 HTTP 502、orders/v2 deployment 与匹配日志。报告本身均不含源码 revision/SHA；它们只能证明报告中记录的宿主结果，不能绑定到当前源码。另一个来自主工作区的 OP-2 MCP 报告不在此分支，也未复制或作为已发布证据引用。
+
+新增 `tests/test_op4_mcp_bad_release_window.py`：通过当前注册的 MCP handler 读取 logs、traces、deployments，并将相同 UTC 半开时间窗传给调查器。合成 DNS 错误、v2 deployment 与同 trace/order spans 可生成带 deployment/log/trace link 的调查结论；缺 deployment 时调查器弃答。窗口前及 `end` 边界的记录被排除。实际 `LabTelemetry` 时间窗边界另由 `tests/test_live_telemetry.py` 覆盖。
+
+Windows 下本轮 MCP Client 测试停在首个用例；有界中断后改为直接调用已注册 handler。新用例验证 handler 行为，不证明 stdio/Client 传输互通。复现：`python -m pytest tests/test_op4_mcp_bad_release_window.py tests/test_live_telemetry.py tests/test_lab_time_window.py tests/test_action_cli.py -q -p no:cacheprovider`；本轮结果 `49 passed, 5 subtests passed`。未启动 Docker、模型或真实 IdP。
