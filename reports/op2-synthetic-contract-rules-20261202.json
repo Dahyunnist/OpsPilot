@@ -7,6 +7,8 @@
   "not_agent_accuracy": true,
   "status": "completed",
   "generator_version": "opspilot-synthetic-snapshot-v1",
+  "current_generator_version": "opspilot-synthetic-snapshot-v2",
+  "generator_maintenance_status": "retry trace contract fixed; prior v1 metrics not rescored",
   "source_config_bundle_sha256": "fe569d21158b1ce47e082a072d532f3f1ff26bdaf297d52a07585334d1b0ab1d",
   "snapshot_bundle_sha256": "0622d2e850e6cc2d3c24ac74385e8eb5eb0b19ca7721ff43dd6135366fcc9d94",
   "agent_output_sha256": "8f83d1b4d84ccc6c061e58845dfe77190d68971952c2c661a129343bd5622692",

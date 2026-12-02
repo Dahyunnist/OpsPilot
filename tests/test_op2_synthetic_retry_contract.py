@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -68,3 +69,12 @@ def test_investigator_rejects_tampered_frozen_synthetic_snapshot(tmp_path):
 
     with pytest.raises(ValueError, match="snapshot hash mismatch"):
         investigate(tmp_path, tmp_path / "agent-output.json")
+
+
+def test_public_summary_keeps_old_metrics_bound_to_v1_after_v2_fix():
+    report_path = Path(__file__).resolve().parents[1] / "reports/op2-synthetic-contract-rules-20261202.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["generator_version"] == "opspilot-synthetic-snapshot-v1"
+    assert report["current_generator_version"] == SYNTHETIC_GENERATOR_VERSION
+    assert report["generator_maintenance_status"] == "retry trace contract fixed; prior v1 metrics not rescored"
+    assert report["not_agent_accuracy"] is True
