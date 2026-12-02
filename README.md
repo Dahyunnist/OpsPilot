@@ -4,11 +4,11 @@
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
 |---|---:|---:|---|---|
-| 可判定 | 20 | 20/20 | 12 个基础故障、8 个参数变体均有 Compose 宿主证据；规则合同夹具根因集合 20/20、证据 P/R 1.0 | 合同分数不是 Agent 准确率 |
-| 证据不足 | 6 | 6/6 Compose | logs 503、trace 延迟/恢复、metrics error、deployment 空窗、logs 截断、孤立 trace；实时调查均弃答 | 来源故障通过 Compose 复验，但不是四策略矩阵冻结快照 |
-| 总计 | 26 | 26/26 Compose | 冻结目录 SHA-256 见 `reports/op2-case-catalog-rules-contract.json`；参数案与六个证据不足案均有宿主报告 | 四策略模型矩阵仍缺 26 个绑定快照；模型模式未运行 |
+| 可判定 | 20 | 0/20 case-bound snapshots | v2 rules-only 合成合同 exact root set 4/20，弃答 16/20，错误根因 0/20 | 不是 Agent 准确率、Compose 复验或生产证据 |
+| 证据不足 | 6 | 0/6 case-bound snapshots | 不足证据合同正确弃答 6/6；另有来源故障宿主证据，但未组成绑定快照矩阵 | 模型策略未运行 |
+| 总计 | 26 | 0/26 case-bound snapshots | 冻结目录 SHA-256 见 `reports/op2-case-catalog-rules-contract.json`；v1/v2 合同摘要见 `reports/op2-synthetic-contract-rules-20261202.json` | 模型模式未运行 |
 
-执行就绪分组：12 个基础案例对应现有 `run-scenario.ps1` 注入器；8 个参数变体和 6 个证据不足案均完成 Compose 宿主复验。证据不足案的 Compose 源返回 error/empty/truncated/orphan；真实只读调查均无根因并弃答。详见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)、[六案 Compose 汇总](reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json) 和 [OP-1 阶段记录](docs/learning/stage-OP1.md)。
+部分故障来源已有独立 Compose 证据，但没有形成 26 案逐案绑定快照，因此不计入矩阵覆盖。合成 v2 评分由注入配置生成快照后运行真实 rules-only investigator；scorer 才读取 gold。详见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)、[六案 Compose 汇总](reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json) 和 [OP-1 阶段记录](docs/learning/stage-OP1.md)。
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 

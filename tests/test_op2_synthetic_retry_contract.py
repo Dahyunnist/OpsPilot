@@ -74,7 +74,7 @@ def test_investigator_rejects_tampered_frozen_synthetic_snapshot(tmp_path):
 def test_public_summary_keeps_old_metrics_bound_to_v1_after_v2_fix():
     report_path = Path(__file__).resolve().parents[1] / "reports/op2-synthetic-contract-rules-20261202.json"
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    assert report["generator_version"] == "opspilot-synthetic-snapshot-v1"
-    assert report["current_generator_version"] == SYNTHETIC_GENERATOR_VERSION
-    assert report["generator_maintenance_status"] == "retry trace contract fixed; prior v1 metrics not rescored"
+    assert report["generator_version"] == SYNTHETIC_GENERATOR_VERSION
+    assert report["version_comparison"]["baseline_generator_version"] == "opspilot-synthetic-snapshot-v1"
+    assert report["version_comparison"]["current_generator_version"] == SYNTHETIC_GENERATOR_VERSION
     assert report["not_agent_accuracy"] is True

@@ -183,7 +183,9 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
         if case["class"] == "insufficient":
             prediction = evaluation["strategies"]["rules"]["prediction"]
             scored.append({"case_id": case["case_id"], "status": "completed",
+                "case_class": "insufficient",
                 "abstained": prediction.get("status") == "insufficient_evidence",
+                "false_claim": bool(prediction.get("root_causes")),
                 "prediction": prediction,
                 "reproduction_commands": next(item["reproduction_commands"] for item in index["cases"]
                     if item["case_id"] == case["case_id"])})
@@ -194,6 +196,9 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
         predicted_roots, gold_roots = set(prediction), set(case["root_causes"])
         root_tp = len(predicted_roots & gold_roots)
         scored.append({"case_id": case["case_id"], "status": "completed",
+            "case_class": "determinable",
+            "abstained": evaluation["strategies"]["rules"]["prediction"].get("status") == "insufficient_evidence",
+            "wrong_root_case": bool(predicted_roots - gold_roots),
             "metrics": {**result["strategies"]["rules"]["metrics"],
                 "root_true_positive": root_tp, "root_predicted": len(predicted_roots),
                 "root_gold": len(gold_roots),
@@ -203,8 +208,33 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
             "reproduction_commands": next(item["reproduction_commands"] for item in index["cases"]
                 if item["case_id"] == case["case_id"])})
     failure_cases = [row["case_id"] for row in scored if
-        ("metrics" in row and not row["metrics"].get("exact_root_set")) or
-        ("abstained" in row and not row.get("abstained"))]
+        (row.get("case_class") == "determinable" and not row.get("metrics", {}).get("exact_root_set")) or
+        (row.get("case_class") == "insufficient" and not row.get("abstained"))]
+    determinable_rows = [row for row in scored if row.get("case_class") == "determinable"]
+    insufficient_rows = [row for row in scored if row.get("case_class") == "insufficient"]
+    per_class = {
+        "determinable": {
+            "case_count": len(determinable_rows),
+            "exact_root_set_count": sum(bool(row["metrics"]["exact_root_set"]) for row in determinable_rows),
+            "exact_root_set_rate": (sum(bool(row["metrics"]["exact_root_set"]) for row in determinable_rows) / len(determinable_rows)
+                if determinable_rows else None),
+            "abstention_count": sum(bool(row["abstained"]) for row in determinable_rows),
+            "abstention_rate": (sum(bool(row["abstained"]) for row in determinable_rows) / len(determinable_rows)
+                if determinable_rows else None),
+            "wrong_root_case_count": sum(bool(row["wrong_root_case"]) for row in determinable_rows),
+            "wrong_root_case_rate": (sum(bool(row["wrong_root_case"]) for row in determinable_rows) / len(determinable_rows)
+                if determinable_rows else None),
+        },
+        "insufficient": {
+            "case_count": len(insufficient_rows),
+            "correct_abstention_count": sum(bool(row["abstained"]) for row in insufficient_rows),
+            "correct_abstention_rate": (sum(bool(row["abstained"]) for row in insufficient_rows) / len(insufficient_rows)
+                if insufficient_rows else None),
+            "false_claim_count": sum(bool(row["false_claim"]) for row in insufficient_rows),
+            "false_claim_rate": (sum(bool(row["false_claim"]) for row in insufficient_rows) / len(insufficient_rows)
+                if insufficient_rows else None),
+        },
+    }
     expected_count = index["case_count"]
     report = {"artifact_type": "scenario_generated_synthetic_contract_score",
         "status": "completed" if len(scored) == expected_count and len(seen) == expected_count else "partial",
@@ -216,10 +246,11 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
         "cases": scored, "model_calls": 0,
         "summary": {
             "case_count": len(scored), "failure_case_count": len(failure_cases),
+            "per_class": per_class,
             "determinable_count": sum(1 for row in scored if "metrics" in row),
             "exact_root_set_count": sum(1 for row in scored if row.get("metrics", {}).get("exact_root_set")),
-            "insufficient_count": sum(1 for row in scored if "abstained" in row),
-            "insufficient_abstention_count": sum(1 for row in scored if row.get("abstained") is True),
+            "insufficient_count": len(insufficient_rows),
+            "insufficient_abstention_count": sum(1 for row in insufficient_rows if row.get("abstained") is True),
             "evidence_precision": (
                 sum(row["metrics"]["evidence_true_positive"] for row in scored if "metrics" in row)
                 / sum(row["metrics"]["evidence_predicted"] for row in scored if "metrics" in row)
@@ -244,7 +275,8 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
     return report
 
 
-def publish(score_path: Path, snapshot_dir: Path, agent_output_path: Path, output: Path) -> dict:
+def publish(score_path: Path, snapshot_dir: Path, agent_output_path: Path, output: Path,
+            baseline_report_path: Path | None = None) -> dict:
     scored = json.loads(score_path.read_text(encoding="utf-8"))
     index_path = snapshot_dir / "snapshot-index.json"
     index = json.loads(index_path.read_text(encoding="utf-8"))
@@ -263,6 +295,20 @@ def publish(score_path: Path, snapshot_dir: Path, agent_output_path: Path, outpu
         "failure_case_count": scored["summary"]["failure_case_count"],
         "host_compose_cases": 0, "production_generalization_claim": False,
         "model_calls": 0, "summary": scored["summary"]}
+    if baseline_report_path and baseline_report_path.is_file():
+        baseline = json.loads(baseline_report_path.read_text(encoding="utf-8"))
+        prior_summary = baseline.get("summary", {})
+        result["version_comparison"] = {
+            "baseline_generator_version": baseline.get("generator_version"),
+            "baseline_metrics": {key: prior_summary.get(key) for key in (
+                "exact_root_set_count", "root_precision", "root_recall",
+                "evidence_precision", "evidence_recall", "insufficient_abstention_count")},
+            "baseline_per_class": prior_summary.get("per_class", "not_recorded_in_v1"),
+            "current_generator_version": index["generator_version"],
+            "current_metrics": {key: scored["summary"].get(key) for key in (
+                "exact_root_set_count", "root_precision", "root_recall",
+                "evidence_precision", "evidence_recall", "insufficient_abstention_count", "per_class")},
+        }
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
 
@@ -288,6 +334,7 @@ def main() -> int:
     pub.add_argument("--snapshot-dir", type=Path, required=True)
     pub.add_argument("--agent-output", type=Path, required=True)
     pub.add_argument("--output", type=Path, required=True)
+    pub.add_argument("--baseline-report", type=Path)
     args = parser.parse_args()
     try:
         if args.stage == "generate":
@@ -298,7 +345,9 @@ def main() -> int:
         elif args.stage == "score":
             result = score(_inside(args.agent_output), _inside(args.snapshot_dir), _inside(args.catalog), _inside(args.output))
         else:
-            result = publish(_inside(args.score), _inside(args.snapshot_dir), _inside(args.agent_output), _inside(args.output))
+            baseline_path = _inside(args.baseline_report) if args.baseline_report else None
+            result = publish(_inside(args.score), _inside(args.snapshot_dir), _inside(args.agent_output),
+                _inside(args.output), baseline_report_path=baseline_path)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         parser.error(f"stage failed: {type(exc).__name__}")
     print(json.dumps({"status": result.get("status", "frozen"), "cases": result.get("case_count", result.get("snapshot_count", len(result.get("cases", [])))),

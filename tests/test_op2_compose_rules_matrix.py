@@ -133,14 +133,18 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert report["host_compose_cases"] == 0
     assert report["production_generalization_claim"] is False
     assert len(report["cases"]) == 26
-    assert report["summary"]["exact_root_set_count"] == 2
-    assert report["summary"]["failure_case_count"] == 18
-    assert len(report["failure_cases"]) == 18
+    assert report["summary"]["exact_root_set_count"] == 4
+    assert report["summary"]["failure_case_count"] == 16
+    assert len(report["failure_cases"]) == 16
     assert report["summary"]["insufficient_abstention_count"] == 6
+    assert report["summary"]["insufficient_count"] == 6
     assert report["summary"]["root_precision"] == 1.0
-    assert report["summary"]["root_recall"] == pytest.approx(2 / 21)
-    assert report["summary"]["evidence_precision"] == pytest.approx(16 / 17)
+    assert report["summary"]["root_recall"] == pytest.approx(4 / 21)
+    assert report["summary"]["evidence_precision"] == pytest.approx(37 / 39)
     assert report["summary"]["evidence_recall"] == 1.0
+    assert report["summary"]["per_class"]["determinable"]["abstention_count"] == 16
+    assert report["summary"]["per_class"]["determinable"]["wrong_root_case_count"] == 0
+    assert report["summary"]["per_class"]["insufficient"]["correct_abstention_count"] == 6
     assert "rules_p95_ms" in report["summary"]
     public_path = tmp_path / "public-score.json"
     public = publish(score_path, snapshot_dir, agent_path, public_path)
@@ -152,7 +156,8 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert "op1-base-01" not in public_text
     assert "root_causes" not in public_text and "expected_evidence" not in public_text
     assert public["host_compose_cases"] == 0 and public["model_calls"] == 0
-    assert public["failure_case_count"] == 18
+    assert public["summary"]["insufficient_count"] == 6
+    assert public["failure_case_count"] == 16
 
 
 def test_single_case_replay_is_bound_to_case_config_and_generator(tmp_path):
@@ -164,7 +169,7 @@ def test_single_case_replay_is_bound_to_case_config_and_generator(tmp_path):
     row = index["cases"][0]
     replay_row = replay["cases"][0]
     assert row["case_id"] == "op1-base-03"
-    assert row["generator_version"] == "opspilot-synthetic-snapshot-v1"
+    assert row["generator_version"] == "opspilot-synthetic-snapshot-v2"
     assert row["source_config_sha256"] == replay_row["source_config_sha256"]
     assert row["snapshot_sha256"] == replay_row["snapshot_sha256"]
     assert "--case-id op1-base-03" in row["reproduction_commands"][0]
