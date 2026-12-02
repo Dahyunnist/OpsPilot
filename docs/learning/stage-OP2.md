@@ -152,3 +152,9 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 新增一个不读取 catalog gold 的内存合成多根因测试。`investigate_live` 对独立指标/日志信号和两个规范化 Jaeger spans 返回两个高置信假设；父子 span 关联到 PostgreSQL 查询，持续约 1.5 秒。测试锁定合成输入 SHA，并验证两项假设各有多个来源。它不是 OTLP Collector 或 Jaeger 宿主采集结果。`test_jaeger_span_mapping_preserves_parent_and_deduplicates_trace_queries` 另验证适配层保留父子关系。
 
 审批轨迹引用现有 `test_confirmed_cli_ticket_reaches_simulated_review_only`：CLI 签发本地测试票据后，执行 `dry_run_completed`，结果为模拟通过，`external_system_calls=0`、`external_writes=0`，`real_environment_verified=false`。票据签发不是审计事件。没有真实身份、人工审批或修复执行。
+
+## 2026-12-02 固定 run ID 合成快照复现
+
+以同一固定 run ID 对冻结 26 案 catalog 独立生成两次，均为 `opspilot-synthetic-snapshot-v2`，源配置 bundle SHA-256 均为 `fe569d21158b1ce47e082a072d532f3f1ff26bdaf297d52a07585334d1b0ab1d`，快照 bundle SHA-256 均为 `46f4d81d75b2d0371ed6ef8d0b41832ead40381f58c8d45b5c3d14589b272406`。生成器只读取 case ID、injection 与时间窗；输出标记 `host_compose_run=false`，gold 字段为空。此结果证明目录配置可重现，不增加 Compose 证据数。
+
+现有 26 案 rules-only 合同报告记录 20 可判定、6 证据不足、6/6 正确弃答；根因集合 precision `1.0`、recall `0.190476`，证据 precision `0.948718`、recall `1.0`。报告声明不是 Agent accuracy，不能泛化到宿主或生产。它没有 token/cost 字段；single/multi/auto 仍未运行。完整 26×4 预算计划仍 blocked：峰值预留 `$1.04109720`，比 `$0.60` cap 高 `$0.44109720`，且未计历史消费；本轮没有模型请求。复现见 `docs/learning/op2-synthetic-catalog-repro.md`。
