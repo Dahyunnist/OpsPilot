@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import json
+from collections import Counter
+from collections.abc import Mapping
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
-from collections.abc import Mapping
 
 from scripts.run_op2_compose_rules_matrix import load_resume_results, select_cases
 import scripts.evaluate_op2_compose_rules as rules_matrix
@@ -149,6 +150,17 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert report["summary"]["rules_p95_ms"] > 0
     assert all(row["evaluation"]["strategies"]["rules"]["duration_ms"] > 0
                for row in agent_output["cases"])
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    case_by_id = {case["case_id"]: case for case in catalog["cases"]}
+    failed_determinable = [row for row in report["cases"]
+        if row["case_class"] == "determinable" and not row["metrics"]["exact_root_set"]]
+    assert len(failed_determinable) == 16
+    assert all(row["abstained"] and not row["wrong_root_case"] for row in failed_determinable)
+    assert Counter(case_by_id[row["case_id"]]["injection"]["fault"] for row in failed_determinable) == {
+        "bad_release": 1, "db_pool_exhaustion": 2, "dependency_timeout": 2,
+        "double_root": 1, "inventory_depleted": 1, "inventory_latency": 2,
+        "payment_reject": 2, "redis_unavailable": 2, "slow_sql": 2, "stale_inventory": 1,
+    }
     public_path = tmp_path / "public-score.json"
     public = publish(score_path, snapshot_dir, agent_path, public_path)
     public_text = public_path.read_text(encoding="utf-8")

@@ -166,3 +166,9 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 完整 generate → investigate → score → publish 本地复跑完成，run ID 为 `44444444-4444-4444-8444-444444444444`，输出保留在本机 `.tmp/op2-rules-replay-20261202-44444444`。26 案全部完成，16 案保留失败，模型调用为 0。根因 precision/recall 为 `1.0/0.190476`，证据 precision/recall 为 `0.948718/1.0`，证据不足集 6/6 正确弃答。snapshot bundle SHA-256 为 `870180b1e4221f960eee865fd092a71fd62d24033735ab363f7ab2dd2feece0b`。
 
 回归先发现旧计时把毫秒舍入到两位，26 案的规则推理 P95 都变成 `0.0 ms`。已改用 `perf_counter_ns`，以 6 位毫秒精度记录；本次 `rules_p95_ms=0.0037`，单案规则预测区间为 `0.002–0.0037 ms`。计时范围只含规则预测阶段，不含快照读取、验证和 gold 评分，不能当端到端或 Compose P95。此 rules-only 报告没有 token/cost 字段；model calls 为 0，所以没有模型 token 或供应商费用。single/multi/auto 仍未运行，完整预算计划仍超 cap。
+
+## 2026-12-02 16 个规则失败分类
+
+失败画像复跑与 scorer 结果一致：20 个可判定案中 16 个失败全部是 `insufficient_evidence` 弃答；错误根因数为 0。按注入机制计数：bad release 1、DB pool exhaustion 2、dependency timeout 2、double root 1、inventory depleted 1、inventory latency 2、payment reject 2、Redis unavailable 2、slow SQL 2、stale inventory 1。六个证据不足案仍 6/6 正确弃答。
+
+本地 gold-blind agent 输出结束后，再由 scorer 对齐 17 个预期根因假设：16 个置信度为 medium、1 个为 low；14/17 的独立来源数少于 2，12/17 的支持信号数少于 2，未发现反证。现行规则要求至少两个独立来源和两个支持信号才给高置信结论。失败集中反映合成快照支持信号不足，不是错误根因误报；没有证据支持放宽规则门槛，因此保留弃答。该复跑只覆盖目录生成的 synthetic contract，不能证明宿主 Compose 表现。
