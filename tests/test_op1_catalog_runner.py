@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 import scripts.run_op1_catalog_case as runner_module
-from scripts.run_op1_catalog_case import execute_existing_case, plan_case, preflight_local_images, resolve_output, write_atomic
+from scripts.run_op1_catalog_case import classify_runner_failure, compose_project_name, execute_existing_case, plan_case, preflight_local_images, resolve_output, write_atomic
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +34,15 @@ def test_known_case_with_explicit_mapping_stays_pending_until_compose_replay():
     result = plan_case(catalog, "synthetic-case")
     assert result["status"] == "blocked"
     assert result["failure_reason"] == "case_requires_compose_replay"
+
+
+def test_pending_case_can_execute_only_through_explicit_adapter():
+    catalog = catalog_with_case()
+    catalog["cases"][0]["executor"] = {"injector": "slow_sql", "adapter": "run-op1-case.ps1"}
+    result = plan_case(catalog, "synthetic-case", execute=True)
+    assert result["status"] == "blocked"
+    assert result["injector"] == "slow_sql"
+    assert result["failure_reason"] == "execution_adapter_not_implemented"
 
 
 def test_execution_cannot_claim_pass_before_adapter_exists_and_rejects_unknown_case():
@@ -71,6 +80,18 @@ def test_local_image_preflight_only_inspects_and_never_pulls():
     assert all("pull" not in command for command in calls)
 
 
+def test_runner_failure_is_classified_without_publishing_raw_diagnostics():
+    assert classify_runner_failure("permission denied while opening npipe dockerDesktopLinuxEngine") == "docker_access_denied"
+    assert classify_runner_failure("Required lab port 18081 is already in use") == "lab_port_conflict"
+    assert classify_runner_failure("Redis host variant lacks a correlated resolver failure") == "fault_evidence_missing"
+
+
+def test_compose_project_name_sanitizes_fault_and_uses_random_run_id():
+    project = compose_project_name("db_pool_exhaustion", "d45f7174-ceec-470d-978f-b0812eb721b1")
+    assert project == "opspilot-op1-db-pool-exhaustion-d45f7174ceec"
+    assert "_" not in project
+
+
 def test_unapproved_injector_is_blocked_without_launching_runner(tmp_path):
     case = {"injection": {"fault": "slow_sql"}}
     result = {"status": "planned", "run_id": "a-b", "request": None, "response": None}
@@ -106,6 +127,7 @@ def test_parameterized_case_passes_selected_scenario_to_reviewed_runner(tmp_path
     case_file = Path(args[args.index("-CaseFile") + 1])
     assert json.loads(case_file.read_text(encoding="utf-8"))["injection"] == case["injection"]
     assert kwargs["timeout"] == 240
+    assert kwargs["encoding"] == "utf-8" and kwargs["errors"] == "replace"
 
 
 def test_bad_release_case_uses_reviewed_isolated_adapter(tmp_path, monkeypatch):

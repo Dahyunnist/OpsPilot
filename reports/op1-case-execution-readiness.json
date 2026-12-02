@@ -5,10 +5,10 @@
   "scope": "static_mapping_only_no_compose_execution",
   "counts": {
     "existing_injector": 12,
-    "safe_parameterized": 4,
-    "blocked_or_insufficient": 10
+    "safe_parameterized": 8,
+    "blocked_or_insufficient": 6
   },
-  "compose_verified_count": 16,
+  "compose_verified_count": 19,
   "groups": {
     "existing_injector": [
       {
@@ -86,6 +86,26 @@
     ],
     "safe_parameterized": [
       {
+        "case_id": "op1-variant-01",
+        "fault": "db_pool_exhaustion",
+        "compose_status": "verified",
+        "parameters": {
+          "pool_hold_seconds": 6.0
+        },
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-01-live.json",
+        "attempt_history": [
+          {
+            "status": "failed",
+            "reason": "compose_project_name_rejected_by_allowlist"
+          },
+          {
+            "status": "passed",
+            "evidence_ref": "reports/op1-catalog-case-op1-variant-01-live.json"
+          }
+        ]
+      },
+      {
         "case_id": "op1-variant-02",
         "fault": "dependency_timeout",
         "compose_status": "verified",
@@ -93,7 +113,9 @@
           "payment_delay_seconds": 2.4,
           "payment_timeout_seconds": 0.6
         },
-        "adapter": "run-op1-case.ps1"
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": null,
+        "attempt_history": []
       },
       {
         "case_id": "op1-variant-03",
@@ -102,7 +124,9 @@
         "parameters": {
           "sql_delay_seconds": 2.0
         },
-        "adapter": "run-op1-case.ps1"
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": null,
+        "attempt_history": []
       },
       {
         "case_id": "op1-variant-04",
@@ -111,7 +135,9 @@
         "parameters": {
           "inventory_delay_seconds": 1.2
         },
-        "adapter": "run-op1-case.ps1"
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": null,
+        "attempt_history": []
       },
       {
         "case_id": "op1-variant-05",
@@ -120,85 +146,107 @@
         "parameters": {
           "retry_failures": 4
         },
-        "adapter": "run-op1-case.ps1"
-      }
-    ],
-    "blocked_or_insufficient": [
-      {
-        "case_id": "op1-variant-01",
-        "fault": "db_pool_exhaustion",
-        "compose_status": "pending",
-        "reason": "Current pool-pressure injector has no distinct threshold parameter for this variant.",
-        "required_fixture": "Add a bounded session/concurrency parameter and an oracle that proves it differs from op1-base-01."
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": null,
+        "attempt_history": []
       },
       {
         "case_id": "op1-variant-06",
         "fault": "bad_release",
-        "compose_status": "pending",
-        "reason": "This variant has no allowlisted inventory-host parameter and would duplicate verified op1-base-03.",
-        "required_fixture": "Define a distinct host/version pair with order-correlated DNS logs and deployment evidence."
+        "compose_status": "verified",
+        "parameters": {
+          "orders_version": "v3",
+          "inventory_host": "inventory-v3"
+        },
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-06-live.json",
+        "attempt_history": [
+          {
+            "status": "passed",
+            "evidence_ref": "reports/op1-catalog-case-op1-variant-06-live.json"
+          }
+        ]
       },
       {
         "case_id": "op1-variant-07",
         "fault": "redis_unavailable",
-        "compose_status": "pending",
-        "reason": "The current fault raises a fixed synthetic connection error; the planned parameter has no runtime contract.",
-        "required_fixture": "Add an isolated Redis endpoint/failure-mode parameter and verify connection-refusal logs plus recovery."
+        "compose_status": "verified",
+        "parameters": {
+          "redis_failure_mode": "unresolved_host"
+        },
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-07-recheck.json",
+        "attempt_history": [
+          {
+            "status": "failed",
+            "reason": "required_dependency_host_missing_from_error_log"
+          },
+          {
+            "status": "passed",
+            "evidence_ref": "reports/op1-catalog-case-op1-variant-07-recheck.json"
+          }
+        ]
       },
       {
         "case_id": "op1-variant-08",
         "fault": "payment_reject",
         "compose_status": "pending",
-        "reason": "Payment rejection status is hard-coded; the planned status parameter is not consumed by the service.",
-        "required_fixture": "Add an allowlisted rejection status and match payment logs, propagated checkout result, and recovery."
-      },
+        "parameters": {
+          "payment_status": 429
+        },
+        "adapter": "run-op1-case.ps1",
+        "compose_evidence_ref": null,
+        "attempt_history": []
+      }
+    ],
+    "blocked_or_insufficient": [
       {
         "case_id": "op1-insufficient-01",
         "fault": "logs_unavailable",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Inject a bounded logs-source error and assert source status survives snapshot serialization.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       },
       {
         "case_id": "op1-insufficient-02",
         "fault": "trace_export_delay",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Delay only local trace export; prove the bounded query is empty before later export and recovery.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       },
       {
         "case_id": "op1-insufficient-03",
         "fault": "metrics_unavailable",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Inject a local Prometheus query failure and preserve error status with zero records.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       },
       {
         "case_id": "op1-insufficient-04",
         "fault": "deployment_gap",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Omit only the case-scoped deployment record; reject stale/out-of-window records and verify recovery.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       },
       {
         "case_id": "op1-insufficient-05",
         "fault": "logs_truncated",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Exceed the bounded log limit with a decisive record beyond it; report truncation, not absence.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       },
       {
         "case_id": "op1-insufficient-06",
         "fault": "orphan_trace",
         "compose_status": "pending",
-        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "reason": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
         "required_fixture": "Emit a trace without matching parent/order correlation and assert the evaluator abstains.",
-        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
+        "offline_fixture_ref": "tests/test_op1_source_fault_harness.py"
       }
     ]
   },

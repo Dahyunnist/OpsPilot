@@ -48,6 +48,8 @@ services:
       LAB_SQL_DELAY_SECONDS: ${LAB_SQL_DELAY_SECONDS:-1.5}
       LAB_PAYMENT_TIMEOUT_SECONDS: ${LAB_PAYMENT_TIMEOUT_SECONDS:-0.4}
       LAB_RETRY_FAILURES: ${LAB_RETRY_FAILURES:-3}
+      LAB_POOL_HOLD_SECONDS: ${LAB_POOL_HOLD_SECONDS:-8}
+      LAB_REDIS_FAILURE_MODE: ${LAB_REDIS_FAILURE_MODE:-synthetic_error}
     depends_on:
       postgres:
         condition: service_healthy
@@ -91,6 +93,7 @@ services:
       LAB_FAULT: ${LAB_FAULT:-none}
       LAB_PAYMENT_DELAY_SECONDS: ${LAB_PAYMENT_DELAY_SECONDS:-2.0}
       LAB_RETRY_FAILURES: ${LAB_RETRY_FAILURES:-3}
+      LAB_PAYMENT_REJECT_STATUS: ${LAB_PAYMENT_REJECT_STATUS:-503}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     networks: [backend]
     ports:

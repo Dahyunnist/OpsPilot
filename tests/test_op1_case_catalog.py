@@ -13,7 +13,7 @@ def test_catalog_accepts_20_determinable_and_6_insufficient_unique_cases():
     assert summary["unique_mechanism_count"] == 26
     assert summary["unique_injection_count"] == 26
     assert summary["high_repeat_risk_count"] == 8
-    assert summary["explicit_injector_mapping_count"] == 16
+    assert summary["explicit_injector_mapping_count"] == 20
 
 
 def test_base_catalog_cases_map_one_to_one_to_truth_and_scenario_injectors():
@@ -43,7 +43,7 @@ def test_base_catalog_cases_map_one_to_one_to_truth_and_scenario_injectors():
     mapped_variants = {case["case_id"] for case in catalog["cases"]
         if case["case_id"].startswith("op1-variant-")
         and case.get("executor", {}).get("adapter") == "run-op1-case.ps1"}
-    assert mapped_variants == {"op1-variant-02", "op1-variant-03", "op1-variant-04", "op1-variant-05"}
+    assert mapped_variants == {f"op1-variant-{index:02d}" for index in range(1, 9)}
 
 
 def test_catalog_rejects_duplicate_mechanism_injection_and_missing_insufficiency_reason():
@@ -76,13 +76,59 @@ def test_pending_cases_without_executor_name_blocker_and_required_fixture():
     catalog = json.loads(path.read_text(encoding="utf-8"))
     pending = [case for case in catalog["cases"] if case["compose_status"] == "pending"]
     unmapped = [case for case in pending if not case.get("executor")]
-    assert len(pending) == len(unmapped) == 10
+    assert len(pending) == 7
+    assert len(unmapped) == 6
     assert all(case.get("execution_blocker") and case.get("required_fixture") for case in unmapped)
     insufficient = [case for case in unmapped if case["class"] == "insufficient"]
     assert len(insufficient) == 6
-    assert all(case["offline_fixture_ref"] == "tests/test_op2_route_only_and_contract_coverage.py" for case in insufficient)
+    assert all(case["offline_fixture_ref"] == "tests/test_op1_source_fault_harness.py" for case in insufficient)
 
     broken = deepcopy(catalog)
-    target = next(case for case in broken["cases"] if case["case_id"] == "op1-variant-01")
+    target = next(case for case in broken["cases"] if case["case_id"] == "op1-insufficient-01")
     target.pop("required_fixture")
     assert any("pending case without executor requires required_fixture" in error for error in validate_catalog(broken))
+
+
+def test_four_variants_have_bounded_runtime_contracts_and_adapter():
+    catalog = generate_catalog()
+    variants = {case["case_id"]: case for case in catalog["cases"] if case["case_id"].startswith("op1-variant-")}
+    expected = {
+        "op1-variant-01": {"pool_hold_seconds": 6.0},
+        "op1-variant-06": {"orders_version": "v3", "inventory_host": "inventory-v3"},
+        "op1-variant-07": {"redis_failure_mode": "unresolved_host"},
+        "op1-variant-08": {"payment_status": 429},
+    }
+    for case_id, parameters in expected.items():
+        case = variants[case_id]
+        assert case["injection"]["parameters"] == parameters
+        assert case["executor"] == {"injector": case["injection"]["fault"], "adapter": "run-op1-case.ps1"}
+        assert case["compose_status"] == "pending"
+
+    root = __import__("pathlib").Path(__file__).resolve().parents[1]
+    powershell = (root / "lab/run-op1-case.ps1").read_text(encoding="utf-8-sig")
+    service = (root / "lab/service/app.py").read_text(encoding="utf-8")
+    compose = (root / "lab/compose.yaml").read_text(encoding="utf-8")
+    for contract in ("LAB_POOL_HOLD_SECONDS", "LAB_REDIS_FAILURE_MODE", "LAB_PAYMENT_REJECT_STATUS"):
+        assert contract in powershell and contract in compose and contract in service
+    assert '"inventory-v3"' in powershell and '"unresolved_host"' in powershell
+    assert "payment_status" in powershell and "pool_hold_seconds" in powershell
+    assert 'dependency_host="redis-unavailable"' in service
+    assert 'dependency_host -eq "redis-unavailable"' in powershell
+
+
+def test_newly_verified_variants_have_passed_public_evidence_and_unrun_stays_pending():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    catalog = json.loads((root / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
+    by_id = {case["case_id"]: case for case in catalog["cases"]}
+    for case_id in ("op1-variant-01", "op1-variant-06", "op1-variant-07"):
+        case = by_id[case_id]
+        assert case["compose_status"] == "verified"
+        evidence = json.loads((root / case["compose_evidence_ref"]).read_text(encoding="utf-8"))
+        assert evidence["status"] == "passed" and evidence["case_id"] == case_id
+        assert evidence["request"] == {"baseline_status": 200, "fault_status": 502, "recovery_status": 200}
+    assert by_id["op1-variant-08"]["compose_status"] == "pending"
+    assert by_id["op1-variant-01"]["attempt_history"][0]["status"] == "failed"
+    assert by_id["op1-variant-07"]["attempt_history"][0]["status"] == "failed"

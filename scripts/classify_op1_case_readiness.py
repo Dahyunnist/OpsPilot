@@ -43,6 +43,8 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
                 "parameters": case.get("injection", {}).get("parameters", {}),
                 "adapter": "run-op1-case.ps1",
+                "compose_evidence_ref": case.get("compose_evidence_ref"),
+                "attempt_history": case.get("attempt_history", []),
             })
         else:
             groups["blocked_or_insufficient"].append({

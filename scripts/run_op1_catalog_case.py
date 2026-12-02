@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,7 @@ def plan_case(catalog: dict[str, Any], case_id: str, execute: bool = False) -> d
     if not isinstance(mapping, dict) or mapping.get("injector") not in ALLOWED_INJECTORS or mapping.get("injector") != fault:
         entry.update(status="blocked", failure_reason="no_explicit_supported_injector_mapping")
         return entry
-    if case.get("compose_status") != "verified":
+    if case.get("compose_status") != "verified" and not execute:
         entry.update(status="blocked", failure_reason="case_requires_compose_replay")
         return entry
     entry["injector"] = mapping["injector"]
@@ -84,10 +85,30 @@ def preflight_local_images(inspect=subprocess.run) -> list[str]:
     return missing
 
 
+def classify_runner_failure(output: str) -> str:
+    lowered = output.lower()
+    if "npipe" in lowered or "permission denied" in lowered or "access is denied" in lowered:
+        return "docker_access_denied"
+    if "already in use" in lowered or "port" in lowered and "use" in lowered:
+        return "lab_port_conflict"
+    if "evidence requires" in lowered or "evidence lacks" in lowered or "variant lacks" in lowered or "fault did not create" in lowered:
+        return "fault_evidence_missing"
+    return "compose_runner_failed"
+
+
+def compose_project_name(fault: str, run_id: str) -> str:
+    slug = re.sub(r"[^a-z0-9-]+", "-", fault.lower()).strip("-")[:24]
+    suffix = re.sub(r"[^a-f0-9]", "", run_id.lower())[:12]
+    project = f"opspilot-op1-{slug}-{suffix}"
+    if not re.fullmatch(r"opspilot-op1-[a-z0-9-]{8,48}", project):
+        raise ValueError("could not construct isolated Compose project name")
+    return project
+
+
 def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: Path) -> dict[str, Any]:
     fault = case["injection"]["fault"]
     adapter = case.get("executor", {}).get("adapter")
-    if adapter == "run-op1-case.ps1" and fault in {"dependency_timeout", "slow_sql", "inventory_latency", "retry_storm", "bad_release"}:
+    if adapter == "run-op1-case.ps1" and fault in {"dependency_timeout", "slow_sql", "inventory_latency", "retry_storm", "bad_release", "db_pool_exhaustion", "redis_unavailable", "payment_reject"}:
         scenario = output.with_name(output.stem + ".case.json")
         injection = dict(case["injection"])
         if injection.get("parameters") == {"variant": "baseline"}:
@@ -112,7 +133,7 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
         result["missing_local_image_count"] = len(missing)
         return result
     run_id = result["run_id"].replace("-", "")
-    project = f"opspilot-op1-{fault[:10]}-{run_id[:12]}"
+    project = compose_project_name(fault, result["run_id"])
     snapshot = output.with_name(output.stem + ".snapshot.json")
     raw_result = output.with_name(output.stem + ".internal.json")
     env = os.environ.copy()
@@ -124,8 +145,9 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
         completed = subprocess.run([
             "pwsh", "-NoProfile", "-File", str(runner), *run_args,
             "-OutputFile", str(raw_result), "-SnapshotFile", str(snapshot),
-        ], cwd=ROOT, env=env, capture_output=True, text=True, timeout=240, check=False)
+        ], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240, check=False)
         result["cleanup"] = {"status": "requested_by_finally_wrapper", "exit_code": completed.returncode, "volumes_preserved": True}
+        result["runner_exit_code"] = completed.returncode
         if raw_result.is_file():
             raw = json.loads(raw_result.read_text(encoding="utf-8-sig"))
             timeline = raw.get("timeline", {})
@@ -142,7 +164,14 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
             result["evidence_window"] = timeline.get("assessment_window")
         if snapshot.is_file():
             result["snapshot_sha256"] = hashlib.sha256(snapshot.read_bytes()).hexdigest()
-        result.update(status="passed" if completed.returncode == 0 else "failed", failure_reason=None if completed.returncode == 0 else "compose_runner_failed")
+        diagnostic = f"{completed.stdout}\n{completed.stderr}"
+        failure_reason = None if completed.returncode == 0 else classify_runner_failure(diagnostic)
+        if completed.returncode != 0:
+            diagnostic_path = ROOT / ".tmp" / f"op1-runner-{run_id}.log"
+            diagnostic_path.parent.mkdir(parents=True, exist_ok=True)
+            diagnostic_path.write_text(diagnostic, encoding="utf-8")
+            result["local_diagnostic_saved"] = True
+        result.update(status="passed" if completed.returncode == 0 else "failed", failure_reason=failure_reason)
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
         result.update(status="failed", failure_reason="compose_runner_error")
         result["cleanup"] = {"status": "unknown", "volumes_preserved": True}
@@ -154,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("case_id")
     parser.add_argument("--catalog", type=Path, default=CATALOG)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--execute", action="store_true", help="execute only a verified case with an explicit reviewed adapter")
+    parser.add_argument("--execute", action="store_true", help="execute only a case with an explicit reviewed adapter")
     args = parser.parse_args(argv)
     try:
         catalog_path = args.catalog.resolve()
@@ -166,7 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         if len(matches) != 1:
             raise ValueError("unknown or duplicate case_id")
         result = plan_case(catalog, args.case_id, args.execute)
-        if args.execute and result["status"] == "blocked" and result["failure_reason"] == "execution_adapter_not_implemented":
+        if args.execute and result["status"] in {"planned", "blocked"} and (
+            result["failure_reason"] == "execution_adapter_not_implemented" or
+            (result["failure_reason"] is None and result["injector"] is not None)
+        ):
             result = execute_existing_case(matches[0], result, output)
         result["recorded_at"] = datetime.now(timezone.utc).isoformat()
         write_atomic(output, result)

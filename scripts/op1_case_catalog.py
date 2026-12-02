@@ -47,14 +47,14 @@ def generate_catalog() -> dict[str, Any]:
         item["executor"] = {"injector": fault, "adapter": "run-op1-case.ps1" if fault == "bad_release" else "run-scenario.ps1"}
         cases.append(item)
     variants = [
-        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "pool threshold awaits safe runtime contract", {}, ["orders_db_errors", "db_session_pressure"], None),
+        ("db_pool_exhaustion", "orders", "postgres.connect", "database_pool_exhaustion", "bounded pool hold duration variant", {"pool_hold_seconds": 6.0}, ["orders_db_errors", "db_session_pressure"], "run-op1-case.ps1"),
         ("dependency_timeout", "orders", "payment.charge", "payment_dependency_timeout", "payment delay and timeout boundary", {"payment_delay_seconds": 2.4, "payment_timeout_seconds": 0.6}, ["payment_latency", "orders_timeout"], "run-op1-case.ps1"),
         ("slow_sql", "orders", "postgres.query", "slow_database_query", "query delay boundary", {"sql_delay_seconds": 2.0}, ["postgres_slow_query", "orders_latency"], "run-op1-case.ps1"),
         ("inventory_latency", "inventory", "inventory.reserve", "inventory_dependency_latency", "inventory delay boundary", {"inventory_delay_seconds": 1.2}, ["inventory_duration", "orders_latency"], "run-op1-case.ps1"),
         ("retry_storm", "orders", "payment.retry", "retry_amplification", "retry count boundary", {"retry_failures": 4}, ["payment_attempts", "orders_retry_logs"], "run-op1-case.ps1"),
-        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", "deployment version variant awaits runtime contract", {"planned_parameter": "inventory_host"}, ["orders_v2", "inventory_connection_errors"], None),
-        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", "connection refusal variant awaits runtime contract", {"planned_parameter": "redis_fault_mode"}, ["cache_connection_failed", "orders_cache_error"], None),
-        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", "rejection status variant awaits runtime contract", {"planned_parameter": "payment_status"}, ["payment_503", "orders_payment_attempt_failure"], None),
+        ("bad_release", "orders", "inventory.resolve", "invalid_release_configuration", "allowlisted incompatible release version variant", {"orders_version": "v3", "inventory_host": "inventory-v3"}, ["orders_v3", "inventory_connection_errors"], "run-op1-case.ps1"),
+        ("redis_unavailable", "orders", "redis.connect", "cache_dependency_unavailable", "real unresolved dependency host variant", {"redis_failure_mode": "unresolved_host"}, ["cache_connection_failed", "orders_cache_error"], "run-op1-case.ps1"),
+        ("payment_reject", "payment", "payment.charge", "payment_service_rejection", "allowlisted alternate rejection status variant", {"payment_status": 429}, ["payment_429", "orders_payment_attempt_failure"], "run-op1-case.ps1"),
     ]
     for index, (fault, service, operation, cause, rationale, parameters, evidence, adapter) in enumerate(variants):
         item = {
@@ -65,28 +65,16 @@ def generate_catalog() -> dict[str, Any]:
             "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
             "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"pending_op1_variant_{index + 1:02d}", "compose_status": "pending",
-            "service_version": "v1", "root_causes": [cause],
+            "service_version": parameters.get("orders_version", "v1"), "root_causes": [cause],
         }
         if adapter:
             item["executor"] = {"injector": fault, "adapter": adapter}
         else:
             blockers = {
-                "db_pool_exhaustion": (
-                    "Current pool-pressure injector has no distinct threshold parameter for this variant.",
-                    "Add a bounded session/concurrency parameter and an oracle that proves it differs from op1-base-01.",
-                ),
-                "bad_release": (
-                    "This variant has no allowlisted inventory-host parameter and would duplicate verified op1-base-03.",
-                    "Define a distinct host/version pair with order-correlated DNS logs and deployment evidence.",
-                ),
-                "redis_unavailable": (
-                    "The current fault raises a fixed synthetic connection error; the planned parameter has no runtime contract.",
-                    "Add an isolated Redis endpoint/failure-mode parameter and verify connection-refusal logs plus recovery.",
-                ),
-                "payment_reject": (
-                    "Payment rejection status is hard-coded; the planned status parameter is not consumed by the service.",
-                    "Add an allowlisted rejection status and match payment logs, propagated checkout result, and recovery.",
-                ),
+                "db_pool_exhaustion": ("No reviewed runtime adapter.", "Add a bounded pool hold parameter and evidence oracle."),
+                "bad_release": ("No reviewed runtime adapter.", "Add an allowlisted release host/version pair."),
+                "redis_unavailable": ("No reviewed runtime adapter.", "Add an allowlisted unresolved dependency mode."),
+                "payment_reject": ("No reviewed runtime adapter.", "Add an allowlisted rejection status."),
             }
             item["execution_blocker"], item["required_fixture"] = blockers[fault]
         cases.append(item)
@@ -116,9 +104,9 @@ def generate_catalog() -> dict[str, Any]:
             "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"pending_op1_insufficient_{index + 1:02d}", "compose_status": "pending",
             "service_version": "v1", "insufficiency_reason": reason,
-            "execution_blocker": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+            "execution_blocker": "Loopback source fault is reproducible; Compose-backed source failure has not been run.",
             "required_fixture": insufficient_fixtures[fault],
-            "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py",
+            "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
         })
     return {"schema_version": 1, "cases": cases}
 

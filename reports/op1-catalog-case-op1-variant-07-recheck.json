@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_catalog_case_run",
+  "run_id": "3e271bbb-c87d-4820-9b01-ab8fd67337d0",
+  "case_id": "op1-variant-07",
+  "mode": "execute",
+  "status": "passed",
+  "injector": "redis_unavailable",
+  "request": {
+    "baseline_status": 200,
+    "fault_status": 502,
+    "recovery_status": 200
+  },
+  "response": {
+    "baseline_ms": 125.0,
+    "fault_ms": 2648.8,
+    "recovery_ms": 45.0
+  },
+  "evidence_window": {
+    "start": "2026-12-02T06:14:39.3307737Z",
+    "end": "2026-12-02T06:14:56.1733641Z"
+  },
+  "cleanup": {
+    "status": "requested_by_finally_wrapper",
+    "exit_code": 0,
+    "volumes_preserved": true
+  },
+  "failure_reason": null,
+  "compose_project": "opspilot-op1-redis-unavailable-3e271bbbc87d",
+  "runner_exit_code": 0,
+  "snapshot_sha256": "b941ffc731372c1261829fe3441cca82c660182ece6cd8f073b77ac33b6d200f",
+  "recorded_at": "2026-12-02T06:15:08.386811+00:00"
+}

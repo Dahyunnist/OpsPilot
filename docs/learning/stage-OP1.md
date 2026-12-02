@@ -227,4 +227,12 @@ Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`�
 
 6 个证据不足案的 Python 合同夹具覆盖 `logs error`、空 trace、`metrics error`、部署窗口空缺、日志截断和孤立 trace。它们没有 Compose 来源故障注入器。宿主验收需要独立的本地来源 shim；每个 shim 必须保留错误/空/截断状态、验证有界时间窗与弃答，并证明隔离清理。当前规则合同夹具只验证分类结果，不算宿主遥测。
 
+## 2026-12-02 参数变体运行合同与真实来源故障
+
+`op1-variant-01/06/07/08` 已接通 `run-op1-case.ps1`：pool hold 时长限定 1–20 秒；bad release 只接受受控的 v2/v3 与对应无效 inventory host，并要求部署记录、订单关联 DNS 错误和 502/504；Redis 变体实际查询未解析的 `redis-unavailable` 主机；payment reject 只接受 429/503，并核对支付日志状态及 checkout 失败。服务、Compose 环境和注入脚本均读取这些参数。4 案仍是 pending，直到隔离 Compose 实跑通过；参数合同和离线测试不能代替宿主证据。
+
+新增 `scripts/op1_source_fault_harness.py`。六个证据不足用例通过真实 loopback HTTP 请求 `LabTelemetry`：logs 503、trace 先空后恢复、Prometheus 错误、deployment 空窗、日志结果截断、无订单关联的孤立 trace 并弃答。结果见 `reports/op1-source-fault-harness.json`。测试断言源状态、实际请求数、恢复/截断/弃答事实；`model_calls=0` 且 `compose_status=pending`。这些是本机 HTTP 来源故障证据，不标成 Compose 复验。首次受限测试因 Windows loopback 权限报 `WinError 10013`；在授权的本机运行上下文重跑后通过。
+
+4 个参数变体均有实际运行参数合同。正式隔离 runner 复验 pool、v3 bad release、Redis unresolved host 均通过，目录总计 19/26 Compose verified；payment 429 变体未启动。pool 首次失败报告保留：Compose 项目名含下划线，违反 PowerShell 项目名白名单；修正 slug 规则后重跑通过。Redis 首次失败报告保留：应用日志没有输出目标依赖主机；现在写入合成 `dependency_host` 并要求请求关联 DNS 故障日志，重跑通过。三份成功摘要各记录基线 200、故障 502、恢复 200；bad release 另核部署版本与 DNS 错误。每轮 finally 清理只匹配随机项目的容器和网络，保留卷；九个既有容器前后相同。证据引用位于 catalog `compose_evidence_ref`。最终定向测试 23 项通过，其中 loopback harness 覆盖六种真实 HTTP 来源故障；模型调用未发生。
+
 `execution_blocker`、`required_fixture` 和离线夹具引用已写入目录及就绪审计；10 案维持 pending。没有可安全区分基础案的参数化效果，因此本轮不把目录变体包装成新宿主成绩。

@@ -47,6 +47,9 @@ POOL_FAULT_STARTED = False
 POOL_PRESSURE_READY = threading.Event()
 PAYMENT_ATTEMPTS = 0
 PAYMENT_FAILURES_REMAINING = 3
+REDIS_FAILURE_MODE = os.environ.get("LAB_REDIS_FAILURE_MODE", "synthetic_error")
+if REDIS_FAILURE_MODE not in {"synthetic_error", "unresolved_host"}:
+    raise RuntimeError("LAB_REDIS_FAILURE_MODE is unsupported")
 
 
 def bounded_float_env(name: str, default: float, minimum: float, maximum: float) -> float:
@@ -81,6 +84,10 @@ PAYMENT_DELAY_SECONDS = bounded_float_env("LAB_PAYMENT_DELAY_SECONDS", 2.0, 0.1,
 PAYMENT_TIMEOUT_SECONDS = bounded_float_env("LAB_PAYMENT_TIMEOUT_SECONDS", 0.4, 0.05, 5.0)
 RETRY_FAILURE_COUNT = bounded_int_env("LAB_RETRY_FAILURES", 3, 1, 8)
 PAYMENT_FAILURES_REMAINING = RETRY_FAILURE_COUNT
+POOL_HOLD_SECONDS = bounded_float_env("LAB_POOL_HOLD_SECONDS", 8.0, 1.0, 20.0)
+PAYMENT_REJECT_STATUS = bounded_int_env("LAB_PAYMENT_REJECT_STATUS", 503, 400, 599)
+if PAYMENT_REJECT_STATUS not in {429, 503}:
+    raise RuntimeError("LAB_PAYMENT_REJECT_STATUS is unsupported")
 
 if OTLP:
     provider = TracerProvider(resource=Resource.create({"service.name": SERVICE, "service.version": VERSION}))
@@ -145,7 +152,7 @@ def start_pool_pressure(order_id: str) -> None:
                 connections.append(db_connect())
             POOL_PRESSURE_READY.set()
             emit("warning", "database sessions remain occupied", occupied_sessions=len(connections), order_id=order_id)
-            time.sleep(8)
+            time.sleep(POOL_HOLD_SECONDS)
         except Exception as exc:
             POOL_PRESSURE_READY.set()
             emit("error", "database session pressure could not be established", error_type=type(exc).__name__)
@@ -333,8 +340,16 @@ class Handler(BaseHTTPRequestHandler):
             connection.execute("INSERT INTO orders (order_id, sku, quantity) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", (order_id, "demo-1", 1))
         if REDIS_HOST:
             if FAULT == "redis_unavailable":
-                emit("error", "cache connection failed", error_type="ConnectionError", order_id=order_id)
-                raise redis.ConnectionError("synthetic redis unavailable")
+                if REDIS_FAILURE_MODE == "unresolved_host":
+                    try:
+                        redis.Redis(host="redis-unavailable", socket_connect_timeout=0.5).ping()
+                    except Exception as exc:
+                        emit("error", "cache connection failed", error_type=type(exc).__name__,
+                            dependency_host="redis-unavailable", order_id=order_id)
+                        raise redis.ConnectionError("synthetic Redis dependency host unavailable") from exc
+                else:
+                    emit("error", "cache connection failed", error_type="ConnectionError", order_id=order_id)
+                    raise redis.ConnectionError("synthetic redis unavailable")
             redis.Redis(host=REDIS_HOST, socket_connect_timeout=1).set(f"order:{order_id}", "accepted", ex=3600)
         try:
             inventory_timeout = max(1.5, INVENTORY_DELAY_SECONDS + 0.2) if FAULT == "inventory_latency" else 0.5
@@ -380,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
     def charge(self, payload: dict[str, Any]) -> dict[str, Any]:
         global PAYMENT_FAILURES_REMAINING
         if FAULT == "payment_reject":
-            raise ResponseError(503, "synthetic payment rejection")
+            raise ResponseError(PAYMENT_REJECT_STATUS, "synthetic payment rejection")
         if FAULT in {"dependency_timeout", "double_root"}:
             time.sleep(PAYMENT_DELAY_SECONDS)
         if FAULT == "retry_storm":

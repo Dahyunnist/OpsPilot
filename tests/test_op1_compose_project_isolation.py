@@ -17,7 +17,10 @@ def test_start_exec_and_stop_use_explicit_validated_compose_project():
 
 
 def test_catalog_runner_sets_explicit_project_name_not_only_compose_environment():
+    from scripts.run_op1_catalog_case import compose_project_name
+
     runner = (ROOT / "scripts/run_op1_catalog_case.py").read_text(encoding="utf-8")
     assert 'env["OP1_COMPOSE_PROJECT"] = project' in runner
     assert 'env["COMPOSE_PROJECT_NAME"] = project' in runner
-    assert 'project = f"opspilot-op1-{fault[:10]}-{run_id[:12]}"' in runner
+    assert "project = compose_project_name(fault, result[\"run_id\"])" in runner
+    assert compose_project_name("db_pool_exhaustion", "d45f7174-ceec-470d-978f-b0812eb721b1").startswith("opspilot-op1-db-pool-exhaustion-")

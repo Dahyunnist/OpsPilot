@@ -16,16 +16,22 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
 
     assert report["counts"] == {
         "existing_injector": 12,
-        "safe_parameterized": 4,
-        "blocked_or_insufficient": 10,
+        "safe_parameterized": 8,
+        "blocked_or_insufficient": 6,
     }
-    assert report["compose_verified_count"] == 16
+    assert report["compose_verified_count"] == 19
     assert report["scope"] == "static_mapping_only_no_compose_execution"
     assert report["model_matrix"] == "blocked_pending_private_budget_and_fresh_provider_preflight"
     assert {row["fault"] for row in report["groups"]["safe_parameterized"]} == {
-        "dependency_timeout", "slow_sql", "inventory_latency", "retry_storm"}
+        "dependency_timeout", "slow_sql", "inventory_latency", "retry_storm", "db_pool_exhaustion",
+        "bad_release", "redis_unavailable", "payment_reject"}
+    safe = {row["case_id"]: row for row in report["groups"]["safe_parameterized"]}
+    assert safe["op1-variant-01"]["attempt_history"][0]["status"] == "failed"
+    assert safe["op1-variant-01"]["compose_status"] == "verified"
+    assert safe["op1-variant-07"]["attempt_history"][0]["status"] == "failed"
+    assert safe["op1-variant-07"]["attempt_history"][1]["status"] == "passed"
     blocked = report["groups"]["blocked_or_insufficient"]
-    assert len(blocked) == 10
+    assert len(blocked) == 6
     assert all(row["reason"] and row["required_fixture"] for row in blocked)
     assert sum(bool(row.get("offline_fixture_ref")) for row in blocked) == 6
 

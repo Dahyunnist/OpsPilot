@@ -23,17 +23,27 @@ $parameterRules = @{
     }
     inventory_latency = @{ inventory_delay_seconds = @{ minimum = 0.1; maximum = 5.0; environment = "LAB_INVENTORY_DELAY_SECONDS" } }
     retry_storm = @{ retry_failures = @{ minimum = 1; maximum = 8; environment = "LAB_RETRY_FAILURES" } }
+    db_pool_exhaustion = @{ pool_hold_seconds = @{ minimum = 1; maximum = 20; environment = "LAB_POOL_HOLD_SECONDS" } }
+    bad_release = @{ orders_version = @{ values = @("v2", "v3"); environment = "LAB_ORDERS_VERSION" }; inventory_host = @{ values = @("inventory-v2", "inventory-v3"); environment = "LAB_INVENTORY_HOST" } }
+    redis_unavailable = @{ redis_failure_mode = @{ values = @("unresolved_host"); environment = "LAB_REDIS_FAILURE_MODE" } }
+    payment_reject = @{ payment_status = @{ values = @(429, 503); environment = "LAB_PAYMENT_REJECT_STATUS" } }
 }
-$allowedFaults = @("dependency_timeout", "db_pool_exhaustion", "retry_storm", "slow_sql", "inventory_latency", "bad_release")
+$allowedFaults = @("dependency_timeout", "db_pool_exhaustion", "retry_storm", "slow_sql", "inventory_latency", "bad_release", "redis_unavailable", "payment_reject")
+$expectedService = if ($fault -eq "inventory_latency") { "inventory" } elseif ($fault -eq "payment_reject") { "payment" } else { "orders" }
 if ($fault -notin $allowedFaults -or
-    ($fault -eq "inventory_latency" -and $case.injection.service -ne "inventory") -or
-    ($fault -ne "inventory_latency" -and $case.injection.service -ne "orders")) {
+    $case.injection.service -ne $expectedService) {
     throw "Only reviewed dependency_timeout, db_pool_exhaustion, retry_storm, slow_sql, inventory_latency, and bad_release cases are allowed."
 }
 $supportedParameters = if ($parameterRules.ContainsKey($fault)) { $parameterRules[$fault] } else { @{} }
 foreach ($property in $parameters.PSObject.Properties) {
     if (-not $supportedParameters.ContainsKey($property.Name)) { throw "Unsupported parameter for selected fault." }
     $rule = $supportedParameters[$property.Name]
+    if ($rule.ContainsKey("values")) {
+        if ($property.Value -notin $rule.values) { throw "Fault parameter is outside its supported values." }
+        if ($property.Name -eq "inventory_host") { Set-Item -Path "Env:$($rule.environment)" -Value "http://$($property.Value):8080" }
+        else { Set-Item -Path "Env:$($rule.environment)" -Value ([string]$property.Value) }
+        continue
+    }
     $value = 0.0
     if (-not [double]::TryParse([string]$property.Value, [Globalization.NumberStyles]::Float,
         [Globalization.CultureInfo]::InvariantCulture, [ref]$value) -or
@@ -65,6 +75,7 @@ foreach ($image in $images) {
 $env:LAB_FAULT = "none"
 $env:LAB_ORDERS_VERSION = "v1"
 $env:LAB_INVENTORY_URL = "http://inventory:8080"
+$env:LAB_INVENTORY_HOST = "inventory-v2"
 $scenarioServices = @("orders", "payment")
 if ($fault -eq "inventory_latency") { $scenarioServices += "inventory" }
 docker compose @composeArgs config --quiet
@@ -112,15 +123,18 @@ if ($baselineStatus -ne 200) { throw "Healthy baseline failed; injection skipped
 Start-Sleep -Seconds 4
 
 $env:LAB_FAULT = $fault
-if ($fault -eq "bad_release") {
+if ($fault -eq "bad_release" -and -not $parameters.orders_version) {
     $env:LAB_ORDERS_VERSION = "v2"
     $env:LAB_INVENTORY_URL = "http://inventory-v2:8080"
+} elseif ($fault -eq "bad_release") {
+    $env:LAB_ORDERS_VERSION = [string]$parameters.orders_version
+    $env:LAB_INVENTORY_URL = "http://$($parameters.inventory_host):8080"
 }
 docker compose @composeArgs up --no-build --force-recreate -d @scenarioServices
 if ($LASTEXITCODE -ne 0) { throw "Could not enable reviewed fault." }
 Wait-Ready
 $faultStart = [DateTime]::UtcNow.ToString("o")
-$deploymentVersion = if ($fault -eq "bad_release") { "v2" } else { "v1" }
+$deploymentVersion = if ($fault -eq "bad_release") { $env:LAB_ORDERS_VERSION } else { "v1" }
 $deployment = @{record_id=[guid]::NewGuid().ToString();timestamp=$faultStart;service="orders";version=$deploymentVersion}|ConvertTo-Json -Compress
 [IO.File]::AppendAllText((Join-Path $PSScriptRoot "telemetry/deployments.jsonl"),$deployment+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
 $faultWatch = [Diagnostics.Stopwatch]::StartNew()
@@ -156,13 +170,34 @@ if ($fault -eq "retry_storm") {
 }
 if ($fault -eq "bad_release") {
     $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $expectedHost = if ($parameters.inventory_host) { [string]$parameters.inventory_host } else { "inventory-v2" }
+    $expectedVersion = if ($parameters.orders_version) { [string]$parameters.orders_version } else { "v2" }
     $dnsFailures = @($snapshotData.logs.records | Where-Object {
         $_.raw.service -eq "orders" -and $_.raw.order_id -eq $faultId -and
-        ($_.raw.dependency_host -eq "inventory-v2" -or $_.raw.error_reason -match "No address associated|Name or service not known")
+        ($_.raw.dependency_host -eq $expectedHost -or $_.raw.error_reason -match "No address associated|Name or service not known")
     })
-    if ($faultStatus -notin @(502, 504) -or $dnsFailures.Count -eq 0) {
-        throw "Bad-release evidence requires an upstream failure and matching synthetic DNS log."
+    $deploymentEvidence = @($snapshotData.deployments.records | Where-Object {
+        $_.raw.service -eq "orders" -and $_.raw.version -eq $expectedVersion
+    })
+    if ($faultStatus -notin @(502, 504) -or $dnsFailures.Count -eq 0 -or $deploymentEvidence.Count -eq 0) {
+        throw "Bad-release evidence requires an upstream failure, matching DNS log, and deployment record."
     }
+}
+if ($fault -eq "db_pool_exhaustion") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $poolEvidence = @($snapshotData.logs.records | Where-Object { $_.raw.order_id -eq $faultId -and $_.raw.message -eq "database sessions remain occupied" })
+    if ($faultStatus -notin @(500, 502) -or $poolEvidence.Count -eq 0) { throw "Pool variant lacks correlated pressure and checkout failure evidence." }
+}
+if ($fault -eq "redis_unavailable") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $redisEvidence = @($snapshotData.logs.records | Where-Object { $_.raw.order_id -eq $faultId -and $_.raw.message -eq "cache connection failed" -and $_.raw.dependency_host -eq "redis-unavailable" -and $_.raw.error_type -eq "ConnectionError" })
+    if ($faultStatus -ne 502 -or $redisEvidence.Count -eq 0) { throw "Redis host variant lacks a correlated resolver failure." }
+}
+if ($fault -eq "payment_reject") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $status = if ($parameters.payment_status) { [int]$parameters.payment_status } else { 503 }
+    $paymentEvidence = @($snapshotData.logs.records | Where-Object { $_.raw.order_id -eq $faultId -and $_.raw.status -eq $status })
+    if ($faultStatus -ne 502 -or $paymentEvidence.Count -eq 0) { throw "Payment rejection variant lacks matching status and checkout failure." }
 }
 
 $env:LAB_FAULT = "none"
@@ -195,7 +230,7 @@ New-Item -ItemType Directory -Path $parent -Force | Out-Null
 $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $OutputFile -Encoding utf8
 Write-Host "scenario=$fault baseline=$baselineStatus/$([math]::Round($baselineWatch.Elapsed.TotalMilliseconds,1))ms fault=$faultStatus/$([math]::Round($faultWatch.Elapsed.TotalMilliseconds,1))ms recovery=$recoveryStatus/$([math]::Round($recoveryWatch.Elapsed.TotalMilliseconds,1))ms"
 if ($null -eq $faultStatus -or $recoveryStatus -ne 200 -or
-    ($fault -notin @("bad_release", "retry_storm") -and
+    ($fault -notin @("bad_release", "retry_storm", "db_pool_exhaustion", "redis_unavailable", "payment_reject") -and
         ($faultWatch.Elapsed.TotalMilliseconds -le $baselineWatch.Elapsed.TotalMilliseconds -or
          $faultWatch.Elapsed.TotalMilliseconds -le $recoveryWatch.Elapsed.TotalMilliseconds))) {
     throw "Fault did not create a measurable degradation followed by recovery."
