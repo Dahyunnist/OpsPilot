@@ -80,4 +80,4 @@ These nine tests bind local loopback sockets or create asyncio socketpairs. Thei
 
 新增 `tests/test_op4_mcp_bad_release_window.py`：通过当前注册的 MCP handler 读取 logs、traces、deployments，并将相同 UTC 半开时间窗传给调查器。合成 DNS 错误、v2 deployment 与同 trace/order spans 可生成带 deployment/log/trace link 的调查结论；缺 deployment 时调查器弃答。窗口前及 `end` 边界的记录被排除。实际 `LabTelemetry` 时间窗边界另由 `tests/test_live_telemetry.py` 覆盖。
 
-Windows 下本轮 MCP Client 测试停在首个用例；有界中断后改为直接调用已注册 handler。新用例验证 handler 行为，不证明 stdio/Client 传输互通。复现：`python -m pytest tests/test_op4_mcp_bad_release_window.py tests/test_live_telemetry.py tests/test_lab_time_window.py tests/test_action_cli.py -q -p no:cacheprovider`；本轮结果 `49 passed, 5 subtests passed`。未启动 Docker、模型或真实 IdP。
+Windows 下 MCP stdio/Client 互通仍受宿主异步运行时阻塞。新增独立 worker 回归：标准 MCP `Client` 通过 stdio 子进程调用只读 logs 工具；Client 内限时 5 秒，worker 外限时 8 秒，超时后终止并等待 worker，若已记录 server PID 则终止并核验退出。当前宿主 worker 停在 async 入口前，未创建 MCP server 子进程；测试明确 skip，不算互通通过。命令：`python -m pytest tests/test_mcp_stdio_bounded.py -q -p no:cacheprovider`。此前已注册 handler 的离线测试仍是 `49 passed, 5 subtests passed`，只证明工具逻辑，不证明 stdio 互通。未启动 Docker、模型或真实 IdP。
