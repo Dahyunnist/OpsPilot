@@ -69,6 +69,26 @@ def generate_catalog() -> dict[str, Any]:
         }
         if adapter:
             item["executor"] = {"injector": fault, "adapter": adapter}
+        else:
+            blockers = {
+                "db_pool_exhaustion": (
+                    "Current pool-pressure injector has no distinct threshold parameter for this variant.",
+                    "Add a bounded session/concurrency parameter and an oracle that proves it differs from op1-base-01.",
+                ),
+                "bad_release": (
+                    "This variant has no allowlisted inventory-host parameter and would duplicate verified op1-base-03.",
+                    "Define a distinct host/version pair with order-correlated DNS logs and deployment evidence.",
+                ),
+                "redis_unavailable": (
+                    "The current fault raises a fixed synthetic connection error; the planned parameter has no runtime contract.",
+                    "Add an isolated Redis endpoint/failure-mode parameter and verify connection-refusal logs plus recovery.",
+                ),
+                "payment_reject": (
+                    "Payment rejection status is hard-coded; the planned status parameter is not consumed by the service.",
+                    "Add an allowlisted rejection status and match payment logs, propagated checkout result, and recovery.",
+                ),
+            }
+            item["execution_blocker"], item["required_fixture"] = blockers[fault]
         cases.append(item)
     insufficient = [
         ("logs", "orders.logs.query", "logs_unavailable", "orders logs endpoint returns no records", ["logs.status=error", "logs.records=0"]),
@@ -78,6 +98,14 @@ def generate_catalog() -> dict[str, Any]:
         ("logs", "orders.logs.query", "logs_truncated", "bounded log result is truncated before decisive records", ["logs.truncated=true", "logs.limit=1"]),
         ("traces", "jaeger.trace.query", "orphan_trace", "trace lacks matching checkout span", ["trace.parent_id=missing", "trace.order_id=missing"]),
     ]
+    insufficient_fixtures = {
+        "logs_unavailable": "Inject a bounded logs-source error and assert source status survives snapshot serialization.",
+        "trace_export_delay": "Delay only local trace export; prove the bounded query is empty before later export and recovery.",
+        "metrics_unavailable": "Inject a local Prometheus query failure and preserve error status with zero records.",
+        "deployment_gap": "Omit only the case-scoped deployment record; reject stale/out-of-window records and verify recovery.",
+        "logs_truncated": "Exceed the bounded log limit with a decisive record beyond it; report truncation, not absence.",
+        "orphan_trace": "Emit a trace without matching parent/order correlation and assert the evaluator abstains.",
+    }
     for index, (service, operation, fault, reason, evidence) in enumerate(insufficient):
         cases.append({
             "case_id": f"op1-insufficient-{index + 1:02d}", "class": "insufficient",
@@ -88,6 +116,9 @@ def generate_catalog() -> dict[str, Any]:
             "expected_evidence": evidence, "window_seconds": 30,
             "regression_id": f"pending_op1_insufficient_{index + 1:02d}", "compose_status": "pending",
             "service_version": "v1", "insufficiency_reason": reason,
+            "execution_blocker": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+            "required_fixture": insufficient_fixtures[fault],
+            "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py",
         })
     return {"schema_version": 1, "cases": cases}
 
@@ -155,8 +186,14 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
             errors.append(f"{prefix} regression_id is required")
         if case["compose_status"] not in {"verified", "pending"}:
             errors.append(f"{prefix} compose_status must be verified or pending")
+        if case["compose_status"] == "pending" and not case.get("executor"):
+            for field in ("execution_blocker", "required_fixture"):
+                if not isinstance(case.get(field), str) or not case[field].strip():
+                    errors.append(f"{prefix} pending case without executor requires {field}")
         if kind == "insufficient" and not case.get("insufficiency_reason"):
             errors.append(f"{prefix} insufficient case requires insufficiency_reason")
+        if kind == "insufficient" and not isinstance(case.get("offline_fixture_ref"), str):
+            errors.append(f"{prefix} insufficient case requires offline_fixture_ref")
         if kind == "determinable" and not case.get("root_causes"):
             errors.append(f"{prefix} determinable case requires root_causes")
     if counts != TARGET_COUNTS:

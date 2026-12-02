@@ -29,7 +29,9 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
         if case.get("class") == "insufficient":
             groups["blocked_or_insufficient"].append({
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
-                "reason": "source_failure_contract_only_no_service_injector",
+                "reason": case.get("execution_blocker"),
+                "required_fixture": case.get("required_fixture"),
+                "offline_fixture_ref": case.get("offline_fixture_ref"),
             })
         elif case_id.startswith("op1-base-") and fault in truth_faults and fault in allowed:
             groups["existing_injector"].append({
@@ -45,7 +47,8 @@ def classify(catalog: dict[str, Any], truth: dict[str, Any], scenario_script: st
         else:
             groups["blocked_or_insufficient"].append({
                 "case_id": case_id, "fault": fault, "compose_status": case.get("compose_status"),
-                "reason": "no_runtime_parameter_contract",
+                "reason": case.get("execution_blocker"),
+                "required_fixture": case.get("required_fixture"),
             })
     total = sum(map(len, groups.values()))
     if total != len(catalog.get("cases", [])) or total != 26:

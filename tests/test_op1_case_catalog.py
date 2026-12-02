@@ -65,3 +65,24 @@ def test_catalog_rejects_wrong_counts_and_unbounded_evidence_window():
     assert "catalog must contain exactly 26 cases" in errors
     assert "catalog class counts must be 20 determinable and 6 insufficient" in errors
     assert any("window_seconds must be between 1 and 300" in error for error in errors)
+
+
+def test_pending_cases_without_executor_name_blocker_and_required_fixture():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    path = root / "lab/scenarios/op1-case-catalog.json"
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+    pending = [case for case in catalog["cases"] if case["compose_status"] == "pending"]
+    unmapped = [case for case in pending if not case.get("executor")]
+    assert len(pending) == len(unmapped) == 10
+    assert all(case.get("execution_blocker") and case.get("required_fixture") for case in unmapped)
+    insufficient = [case for case in unmapped if case["class"] == "insufficient"]
+    assert len(insufficient) == 6
+    assert all(case["offline_fixture_ref"] == "tests/test_op2_route_only_and_contract_coverage.py" for case in insufficient)
+
+    broken = deepcopy(catalog)
+    target = next(case for case in broken["cases"] if case["case_id"] == "op1-variant-01")
+    target.pop("required_fixture")
+    assert any("pending case without executor requires required_fixture" in error for error in validate_catalog(broken))

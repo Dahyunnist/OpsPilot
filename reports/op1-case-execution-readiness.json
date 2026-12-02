@@ -128,61 +128,77 @@
         "case_id": "op1-variant-01",
         "fault": "db_pool_exhaustion",
         "compose_status": "pending",
-        "reason": "no_runtime_parameter_contract"
+        "reason": "Current pool-pressure injector has no distinct threshold parameter for this variant.",
+        "required_fixture": "Add a bounded session/concurrency parameter and an oracle that proves it differs from op1-base-01."
       },
       {
         "case_id": "op1-variant-06",
         "fault": "bad_release",
         "compose_status": "pending",
-        "reason": "no_runtime_parameter_contract"
+        "reason": "This variant has no allowlisted inventory-host parameter and would duplicate verified op1-base-03.",
+        "required_fixture": "Define a distinct host/version pair with order-correlated DNS logs and deployment evidence."
       },
       {
         "case_id": "op1-variant-07",
         "fault": "redis_unavailable",
         "compose_status": "pending",
-        "reason": "no_runtime_parameter_contract"
+        "reason": "The current fault raises a fixed synthetic connection error; the planned parameter has no runtime contract.",
+        "required_fixture": "Add an isolated Redis endpoint/failure-mode parameter and verify connection-refusal logs plus recovery."
       },
       {
         "case_id": "op1-variant-08",
         "fault": "payment_reject",
         "compose_status": "pending",
-        "reason": "no_runtime_parameter_contract"
+        "reason": "Payment rejection status is hard-coded; the planned status parameter is not consumed by the service.",
+        "required_fixture": "Add an allowlisted rejection status and match payment logs, propagated checkout result, and recovery."
       },
       {
         "case_id": "op1-insufficient-01",
         "fault": "logs_unavailable",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Inject a bounded logs-source error and assert source status survives snapshot serialization.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       },
       {
         "case_id": "op1-insufficient-02",
         "fault": "trace_export_delay",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Delay only local trace export; prove the bounded query is empty before later export and recovery.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       },
       {
         "case_id": "op1-insufficient-03",
         "fault": "metrics_unavailable",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Inject a local Prometheus query failure and preserve error status with zero records.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       },
       {
         "case_id": "op1-insufficient-04",
         "fault": "deployment_gap",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Omit only the case-scoped deployment record; reject stale/out-of-window records and verify recovery.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       },
       {
         "case_id": "op1-insufficient-05",
         "fault": "logs_truncated",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Exceed the bounded log limit with a decisive record beyond it; report truncation, not absence.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       },
       {
         "case_id": "op1-insufficient-06",
         "fault": "orphan_trace",
         "compose_status": "pending",
-        "reason": "source_failure_contract_only_no_service_injector"
+        "reason": "Current coverage is a Python contract fixture; no Compose-backed source-failure adapter exists.",
+        "required_fixture": "Emit a trace without matching parent/order correlation and assert the evaluator abstains.",
+        "offline_fixture_ref": "tests/test_op2_route_only_and_contract_coverage.py"
       }
     ]
   },

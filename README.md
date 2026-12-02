@@ -8,7 +8,7 @@
 | 证据不足 | 6 | 0/6 | Python fixture 覆盖 logs/metrics/deployments error、trace empty、logs truncated、orphan trace | 六案仅离线合同；Compose 回放全 pending |
 | 总计 | 26 | 16/26 | 冻结输入 SHA-256：由 `reports/op2-case-catalog-rules-contract.json` 绑定；宿主摘要见 `reports/op1-parameterized-host-matrix-summary.json` 与 `reports/op1-pending-host-matrix-summary.json` | 10 案 pending；仅合成宿主环境；Docker 使用随机 `-p` 项目与本地镜像，不删除卷；模型四模式未运行 |
 
-执行就绪分组：12 个案例对应现有 `run-scenario.ps1` 注入器；4 个参数变体由 `run-op1-case.ps1` 实际注入并完成宿主复验；另有 7 个基础场景由筛选矩阵完成宿主复验。剩余 4 个确定性变体和 6 个证据不足案例仍无可验收的宿主注入合同。静态分组见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)。
+执行就绪分组：12 个案例对应现有 `run-scenario.ps1` 注入器；4 个参数变体由 `run-op1-case.ps1` 实际注入并完成宿主复验；另有 7 个基础场景由筛选矩阵完成宿主复验。剩余 4 个确定性变体缺参数化运行合同；6 个证据不足案例仅有离线来源故障夹具。具体阻塞与所需夹具见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)。
 
 Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 

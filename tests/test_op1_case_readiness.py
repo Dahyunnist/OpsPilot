@@ -24,6 +24,10 @@ def test_readiness_groups_cover_existing_parameter_candidates_and_insufficient_c
     assert report["model_matrix"] == "blocked_pending_private_budget_and_fresh_provider_preflight"
     assert {row["fault"] for row in report["groups"]["safe_parameterized"]} == {
         "dependency_timeout", "slow_sql", "inventory_latency", "retry_storm"}
+    blocked = report["groups"]["blocked_or_insufficient"]
+    assert len(blocked) == 10
+    assert all(row["reason"] and row["required_fixture"] for row in blocked)
+    assert sum(bool(row.get("offline_fixture_ref")) for row in blocked) == 6
 
 
 def test_readiness_fails_closed_when_scenario_allowlist_is_missing():
