@@ -12,7 +12,7 @@ import scripts.evaluate_op2_compose_rules as rules_matrix
 from scripts.evaluate_lab import _gold_evidence
 from scripts.capture_lab_snapshot import _snapshot_manifest
 from opspilot.synthetic_snapshot import build_synthetic_snapshot, project_case_input
-from scripts.run_op2_synthetic_contract import generate, investigate, publish, score
+from scripts.run_op2_synthetic_contract import _config_sha, generate, investigate, publish, score
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +51,8 @@ def test_projection_never_reads_gold_fields_and_snapshot_contains_no_gold():
             return len(self.data)
 
     projected = project_case_input(GoldGuard())
-    snapshot = build_synthetic_snapshot(projected, start="2026-10-23T10:00:00Z", run_id="run-a")
+    snapshot = build_synthetic_snapshot(projected, start="2026-10-23T10:00:00Z", run_id="run-a",
+        source_config_sha256=_config_sha(projected))
     assert snapshot["artifact_type"] == "scenario_generated_synthetic_contract"
     assert snapshot["host_compose_run"] is False
     assert snapshot["truth_sha256"] is None and snapshot["gold"] is None
@@ -64,7 +65,8 @@ def test_all_26_catalog_cases_have_independent_gold_blind_synthetic_projection()
     for index, case in enumerate(catalog["cases"]):
         projected = project_case_input(case)
         run_id = f"synthetic-{index:02d}-{hashlib.sha256(case['case_id'].encode()).hexdigest()[:12]}"
-        snapshot = build_synthetic_snapshot(projected, start="2026-10-23T10:00:00Z", run_id=run_id)
+        snapshot = build_synthetic_snapshot(projected, start="2026-10-23T10:00:00Z", run_id=run_id,
+            source_config_sha256=_config_sha(projected))
         snapshots.append(snapshot)
     assert len(snapshots) == 26
     assert len({item["run_id"] for item in snapshots}) == 26
@@ -82,8 +84,9 @@ def test_synthetic_snapshot_refuses_case_without_injection_parameters():
 def test_synthetic_variant_applies_injection_parameters_without_gold():
     catalog = json.loads((ROOT / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
     variant = next(case for case in catalog["cases"] if case["case_id"] == "op1-variant-06")
-    snapshot = build_synthetic_snapshot(project_case_input(variant),
-        start="2026-12-02T00:00:00Z", run_id="variant-run")
+    projected = project_case_input(variant)
+    snapshot = build_synthetic_snapshot(projected,
+        start="2026-12-02T00:00:00Z", run_id="variant-run", source_config_sha256=_config_sha(projected))
     deployment = snapshot["deployments"]["records"][0]
     error = snapshot["logs"]["records"][0]
     assert deployment["attributes"]["version"] == "v3"
@@ -97,7 +100,9 @@ def test_synthetic_contract_rejects_unreviewed_injection_parameter():
         "operation": "postgres.query", "fault": "slow_sql", "parameters": {"invented_signal": True}},
         "window_seconds": 30}
     with pytest.raises(ValueError, match="no reviewed synthetic contract"):
-        build_synthetic_snapshot(project_case_input(case), start="2026-12-02T00:00:00Z", run_id="unknown")
+        projected = project_case_input(case)
+        build_synthetic_snapshot(projected, start="2026-12-02T00:00:00Z", run_id="unknown",
+            source_config_sha256=_config_sha(projected))
 
 
 def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp_path):
@@ -105,12 +110,18 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     snapshot_dir = tmp_path / "snapshots"
     agent_path = tmp_path / "agent-output.json"
     score_path = tmp_path / "score.json"
-    index = generate(catalog_path, snapshot_dir)
+    fixed_run_id = "00000000-0000-4000-8000-000000000026"
+    index = generate(catalog_path, snapshot_dir, run_id=fixed_run_id)
     assert index["case_count"] == 26
     assert index["host_compose_run"] is False
     assert len({row["snapshot_sha256"] for row in index["cases"]}) == 26
     assert len({row["seed"] for row in index["cases"]}) == 26
     assert len({row["window"]["start"] for row in index["cases"]}) == 26
+    assert all(row["source_config_sha256"] and row["generator_version"] for row in index["cases"])
+    assert all(len(row["reproduction_commands"]) == 3 for row in index["cases"])
+    replay_index = generate(catalog_path, tmp_path / "replay", run_id=fixed_run_id)
+    assert [row["snapshot_sha256"] for row in replay_index["cases"]] == [
+        row["snapshot_sha256"] for row in index["cases"]]
 
     agent_output = investigate(snapshot_dir, agent_path)
     assert len(agent_output["cases"]) == 26
@@ -123,6 +134,8 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert report["production_generalization_claim"] is False
     assert len(report["cases"]) == 26
     assert report["summary"]["exact_root_set_count"] == 2
+    assert report["summary"]["failure_case_count"] == 18
+    assert len(report["failure_cases"]) == 18
     assert report["summary"]["insufficient_abstention_count"] == 6
     assert report["summary"]["root_precision"] == 1.0
     assert report["summary"]["root_recall"] == pytest.approx(2 / 21)
@@ -139,6 +152,27 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert "op1-base-01" not in public_text
     assert "root_causes" not in public_text and "expected_evidence" not in public_text
     assert public["host_compose_cases"] == 0 and public["model_calls"] == 0
+    assert public["failure_case_count"] == 18
+
+
+def test_single_case_replay_is_bound_to_case_config_and_generator(tmp_path):
+    catalog_path = ROOT / "lab/scenarios/op1-case-catalog.json"
+    fixed = "00000000-0000-4000-8000-000000000003"
+    index = generate(catalog_path, tmp_path / "single", case_id="op1-base-03", run_id=fixed)
+    replay = generate(catalog_path, tmp_path / "single-replay", case_id="op1-base-03", run_id=fixed)
+    assert index["case_count"] == 1
+    row = index["cases"][0]
+    replay_row = replay["cases"][0]
+    assert row["case_id"] == "op1-base-03"
+    assert row["generator_version"] == "opspilot-synthetic-snapshot-v1"
+    assert row["source_config_sha256"] == replay_row["source_config_sha256"]
+    assert row["snapshot_sha256"] == replay_row["snapshot_sha256"]
+    assert "--case-id op1-base-03" in row["reproduction_commands"][0]
+    assert "--run-id 00000000-0000-4000-8000-000000000003" in row["reproduction_commands"][0]
+    result = investigate(tmp_path / "single", tmp_path / "agent.json")
+    assert result["case_count"] == 1 and result["model_calls"] == 0
+    scored = score(tmp_path / "agent.json", tmp_path / "single", catalog_path, tmp_path / "score.json")
+    assert scored["status"] == "completed" and len(scored["cases"]) == 1
 
 
 def test_full_matrix_resumes_only_successful_matching_synthetic_stage(tmp_path, monkeypatch):

@@ -8,6 +8,7 @@ from typing import Any, Mapping
 
 
 ALLOWED_CASE_KEYS = frozenset({"case_id", "injection", "window_seconds"})
+SYNTHETIC_GENERATOR_VERSION = "opspilot-synthetic-snapshot-v1"
 INSUFFICIENT_FAULTS = frozenset({
     "logs_unavailable", "trace_export_delay", "metrics_unavailable",
     "deployment_gap", "logs_truncated", "orphan_trace",
@@ -28,9 +29,10 @@ FAULT_PARAMETERS = {
 
 def project_case_input(case: Mapping[str, Any]) -> dict[str, Any]:
     """Read only identifiers and injection/window config; never inspect gold fields."""
-    projected = {key: case[key] for key in ALLOWED_CASE_KEYS if key in case}
-    if set(projected) != ALLOWED_CASE_KEYS:
-        raise ValueError("case lacks independent synthetic injection configuration")
+    try:
+        projected = {key: case[key] for key in ALLOWED_CASE_KEYS}
+    except KeyError as exc:
+        raise ValueError("case lacks independent synthetic injection configuration") from exc
     injection = projected["injection"]
     if (not isinstance(projected["case_id"], str) or not isinstance(injection, dict)
             or not all(isinstance(injection.get(key), str) for key in ("service", "operation", "fault"))
@@ -41,7 +43,8 @@ def project_case_input(case: Mapping[str, Any]) -> dict[str, Any]:
     return projected
 
 
-def build_synthetic_snapshot(projected: Mapping[str, Any], *, start: str, run_id: str) -> dict[str, Any]:
+def build_synthetic_snapshot(projected: Mapping[str, Any], *, start: str, run_id: str,
+                             source_config_sha256: str) -> dict[str, Any]:
     """Build telemetry only from projected input. Output is a contract, never host evidence."""
     if set(projected) != ALLOWED_CASE_KEYS:
         raise ValueError("snapshot input must be the gold-blind case projection")
@@ -130,7 +133,8 @@ def build_synthetic_snapshot(projected: Mapping[str, Any], *, start: str, run_id
             raise ValueError("fault has no synthetic source contract")
         snapshot = {name: {"query": {"start": stamp, "end": end, "limit": 100},
             "records": rows} for name, rows in records.items()}
-    return {"artifact_type": "scenario_generated_synthetic_contract", "case_id": case_id,
+    return {"artifact_type": "scenario_generated_synthetic_contract", "generator_version": SYNTHETIC_GENERATOR_VERSION,
+        "source_config_sha256": source_config_sha256, "case_id": case_id,
         "run_id": run_id, "seed": seed, "window": {"start": stamp, "end": end}, "model_calls": 0,
         "applied_injection_parameters": parameters,
         "host_compose_run": False, "truth_sha256": None, "gold": None, **snapshot}

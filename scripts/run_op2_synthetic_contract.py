@@ -14,7 +14,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from opspilot.synthetic_snapshot import build_synthetic_snapshot, project_case_input
+from opspilot.synthetic_snapshot import SYNTHETIC_GENERATOR_VERSION, build_synthetic_snapshot, project_case_input
 from opspilot.strategy_eval import evaluate_snapshot, score_case
 from scripts.evaluate_lab import _gold_evidence
 
@@ -28,29 +28,55 @@ def _inside(path: Path) -> Path:
     return resolved
 
 
-def generate(catalog_path: Path, output: Path) -> dict:
-    catalog_bytes = catalog_path.read_bytes()
-    catalog = json.loads(catalog_bytes)
+def _config_sha(projected: dict) -> str:
+    canonical = json.dumps(projected, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def generate(catalog_path: Path, output: Path, *, case_id: str | None = None,
+             run_id: str | None = None) -> dict:
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     cases = catalog.get("cases", [])
     if len(cases) != 26:
         raise ValueError("expected 26 configured synthetic cases")
-    run_id = str(uuid.uuid4())
+    matrix_run_id = run_id or str(uuid.uuid4())
+    try:
+        matrix_run_id = str(uuid.UUID(matrix_run_id))
+    except (ValueError, AttributeError) as exc:
+        raise ValueError("run ID must be a UUID") from exc
+    projected_cases = [(index, project_case_input(case)) for index, case in enumerate(cases)]
+    if case_id:
+        projected_cases = [(index, item) for index, item in projected_cases if item["case_id"] == case_id]
+        if len(projected_cases) != 1:
+            raise ValueError("case ID must select exactly one configured case")
+    config_bundle_sha = hashlib.sha256(json.dumps(
+        [item for _, item in projected_cases], ensure_ascii=False, sort_keys=True,
+        separators=(",", ":")).encode("utf-8")).hexdigest()
     output.mkdir(parents=True, exist_ok=False)
     rows = []
     base_time = datetime(2026, 12, 2, tzinfo=timezone.utc)
-    for index, case in enumerate(cases):
-        projected = project_case_input(case)
-        case_run_id = f"{run_id}:{projected['case_id']}"
+    for index, projected in projected_cases:
+        case_run_id = f"{matrix_run_id}:{projected['case_id']}"
         start = (base_time + timedelta(minutes=index)).isoformat().replace("+00:00", "Z")
-        snapshot = build_synthetic_snapshot(projected, start=start, run_id=case_run_id)
+        source_config_sha = _config_sha(projected)
+        snapshot = build_synthetic_snapshot(projected, start=start, run_id=case_run_id,
+            source_config_sha256=source_config_sha)
         name = f"{projected['case_id']}.snapshot.json"
         data = (json.dumps(snapshot, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
         (output / name).write_bytes(data)
+        case_output = f"reports/op2-repro-{projected['case_id']}"
         rows.append({"case_id": projected["case_id"], "run_id": case_run_id,
             "seed": snapshot["seed"], "window": snapshot["window"],
-            "snapshot": name, "snapshot_sha256": hashlib.sha256(data).hexdigest()})
+            "source_config_sha256": source_config_sha, "generator_version": SYNTHETIC_GENERATOR_VERSION,
+            "snapshot": name, "snapshot_sha256": hashlib.sha256(data).hexdigest(),
+            "reproduction_commands": [
+                f"python scripts/run_op2_synthetic_contract.py generate --case-id {projected['case_id']} --run-id {matrix_run_id} --output-dir {case_output}/snapshots",
+                f"python scripts/run_op2_synthetic_contract.py investigate --snapshot-dir {case_output}/snapshots --output {case_output}/agent-output.json",
+                f"python scripts/run_op2_synthetic_contract.py score --agent-output {case_output}/agent-output.json --snapshot-dir {case_output}/snapshots --output {case_output}/score.json",
+            ]})
     index = {"artifact_type": "scenario_generated_synthetic_contract", "status": "frozen",
-        "matrix_run_id": run_id, "source_catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+        "generator_version": SYNTHETIC_GENERATOR_VERSION, "matrix_run_id": matrix_run_id,
+        "source_config_bundle_sha256": config_bundle_sha,
         "case_count": len(rows), "host_compose_run": False, "model_calls": 0,
         "gold_separation": "snapshot_generation_reads_case_id_injection_window_only",
         "cases": rows}
@@ -60,7 +86,9 @@ def generate(catalog_path: Path, output: Path) -> dict:
 
 def investigate(snapshot_dir: Path, output: Path) -> dict:
     index = json.loads((snapshot_dir / "snapshot-index.json").read_text(encoding="utf-8"))
-    if index.get("artifact_type") != "scenario_generated_synthetic_contract" or index.get("case_count") != 26:
+    if (index.get("artifact_type") != "scenario_generated_synthetic_contract"
+            or index.get("generator_version") != SYNTHETIC_GENERATOR_VERSION
+            or index.get("case_count") not in {1, 26}):
         raise ValueError("invalid synthetic contract index")
     rows = []
     for item in index["cases"]:
@@ -71,7 +99,14 @@ def investigate(snapshot_dir: Path, output: Path) -> dict:
         if hashlib.sha256(raw).hexdigest() != item["snapshot_sha256"]:
             raise ValueError("snapshot hash mismatch")
         snapshot = json.loads(raw)
-        if snapshot.get("artifact_type") != "scenario_generated_synthetic_contract" or snapshot.get("gold") is not None:
+        if (snapshot.get("artifact_type") != "scenario_generated_synthetic_contract"
+                or snapshot.get("generator_version") != SYNTHETIC_GENERATOR_VERSION
+                or snapshot.get("case_id") != item.get("case_id")
+                or snapshot.get("run_id") != item.get("run_id")
+                or snapshot.get("seed") != item.get("seed")
+                or snapshot.get("source_config_sha256") != item.get("source_config_sha256")
+                or snapshot.get("window") != item.get("window")
+                or snapshot.get("gold") is not None):
             raise ValueError("snapshot is not a gold-blind synthetic contract")
         start, end = snapshot["window"]["start"], snapshot["window"]["end"]
         source_results = {name: snapshot[name] for name in ("metrics", "logs", "traces", "deployments")}
@@ -81,6 +116,8 @@ def investigate(snapshot_dir: Path, output: Path) -> dict:
             "snapshot": item["snapshot"], "snapshot_sha256": item["snapshot_sha256"], "evaluation": evaluation})
     result = {"artifact_type": "scenario_generated_synthetic_contract_agent_output",
         "status": "completed", "matrix_run_id": index["matrix_run_id"], "model_calls": 0,
+        "generator_version": index["generator_version"], "source_config_bundle_sha256": index["source_config_bundle_sha256"],
+        "case_count": index["case_count"],
         "cases": rows}
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
@@ -92,7 +129,19 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
     if (agent.get("artifact_type") != "scenario_generated_synthetic_contract_agent_output"
             or agent.get("status") != "completed" or agent.get("model_calls") != 0):
         raise ValueError("independent scorer requires completed zero-call raw agent output")
+    index = json.loads((snapshot_dir / "snapshot-index.json").read_text(encoding="utf-8"))
+    if (agent.get("matrix_run_id") != index.get("matrix_run_id")
+            or agent.get("case_count") != index.get("case_count")
+            or len(agent.get("cases", [])) != index.get("case_count")):
+        raise ValueError("agent output does not match frozen snapshot bundle")
     by_id = {case["case_id"]: case for case in catalog["cases"]}
+    try:
+        projected_bundle = [project_case_input(by_id[item["case_id"]]) for item in index["cases"]]
+    except (KeyError, ValueError) as exc:
+        raise ValueError("frozen bundle case configuration cannot be revalidated") from exc
+    canonical_bundle = json.dumps(projected_bundle, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    if hashlib.sha256(canonical_bundle).hexdigest() != index.get("source_config_bundle_sha256"):
+        raise ValueError("frozen configuration bundle hash differs")
     scored = []
     seen: set[str] = set()
     for row in agent.get("cases", []):
@@ -108,12 +157,18 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
         if hashlib.sha256(snapshot_raw).hexdigest() != row.get("snapshot_sha256"):
             raise ValueError("scorer snapshot hash differs from agent result")
         snapshot = json.loads(snapshot_raw)
+        projected = project_case_input(case)
+        if (snapshot.get("source_config_sha256") != _config_sha(projected)
+                or snapshot.get("generator_version") != index.get("generator_version")):
+            raise ValueError("snapshot source config differs from independent catalog projection")
         source_results = {name: snapshot[name] for name in ("metrics", "logs", "traces", "deployments")}
         if case["class"] == "insufficient":
             prediction = evaluation["strategies"]["rules"]["prediction"]
             scored.append({"case_id": case["case_id"], "status": "completed",
                 "abstained": prediction.get("status") == "insufficient_evidence",
-                "prediction": prediction})
+                "prediction": prediction,
+                "reproduction_commands": next(item["reproduction_commands"] for item in index["cases"]
+                    if item["case_id"] == case["case_id"])})
             continue
         gold = _gold_evidence(case["root_causes"], source_results)
         result = score_case(evaluation, case["root_causes"], gold)
@@ -126,14 +181,23 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
                 "root_gold": len(gold_roots),
                 "root_precision": root_tp / len(predicted_roots) if predicted_roots else 0.0,
                 "root_recall": root_tp / len(gold_roots) if gold_roots else None,
-                "latency_ms": evaluation["strategies"]["rules"]["duration_ms"]}})
+                "latency_ms": evaluation["strategies"]["rules"]["duration_ms"]},
+            "reproduction_commands": next(item["reproduction_commands"] for item in index["cases"]
+                if item["case_id"] == case["case_id"])})
+    failure_cases = [row["case_id"] for row in scored if
+        ("metrics" in row and not row["metrics"].get("exact_root_set")) or
+        ("abstained" in row and not row.get("abstained"))]
+    expected_count = index["case_count"]
     report = {"artifact_type": "scenario_generated_synthetic_contract_score",
-        "status": "completed" if len(scored) == 26 and len(seen) == 26 else "partial",
+        "status": "completed" if len(scored) == expected_count and len(seen) == expected_count else "partial",
         "evaluation_scope": "scenario-generated synthetic contract",
+        "generator_version": index["generator_version"],
+        "source_config_bundle_sha256": index["source_config_bundle_sha256"],
+        "failure_cases": failure_cases,
         "host_compose_cases": 0, "production_generalization_claim": False,
         "cases": scored, "model_calls": 0,
         "summary": {
-            "case_count": len(scored),
+            "case_count": len(scored), "failure_case_count": len(failure_cases),
             "determinable_count": sum(1 for row in scored if "metrics" in row),
             "exact_root_set_count": sum(1 for row in scored if row.get("metrics", {}).get("exact_root_set")),
             "insufficient_count": sum(1 for row in scored if "abstained" in row),
@@ -173,10 +237,12 @@ def publish(score_path: Path, snapshot_dir: Path, agent_output_path: Path, outpu
         "data_classification": "synthetic scenario",
         "metric_interpretation": "rules-only contract result; not agent accuracy or Compose/production evidence",
         "not_agent_accuracy": True, "status": scored["status"],
-        "source_catalog_sha256": index["source_catalog_sha256"],
+        "generator_version": index["generator_version"],
+        "source_config_bundle_sha256": index["source_config_bundle_sha256"],
         "snapshot_bundle_sha256": hashlib.sha256(index_path.read_bytes()).hexdigest(),
         "agent_output_sha256": hashlib.sha256(agent_output_path.read_bytes()).hexdigest(),
         "snapshot_count": index["case_count"], "snapshot_generation": "injection_config_only",
+        "failure_case_count": scored["summary"]["failure_case_count"],
         "host_compose_cases": 0, "production_generalization_claim": False,
         "model_calls": 0, "summary": scored["summary"]}
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -189,6 +255,8 @@ def main() -> int:
     gen = sub.add_parser("generate")
     gen.add_argument("--catalog", type=Path, default=CATALOG)
     gen.add_argument("--output-dir", type=Path, required=True)
+    gen.add_argument("--case-id", help="generate only one determinable or insufficient synthetic case")
+    gen.add_argument("--run-id", help="fixed UUID for deterministic per-case reproduction")
     run = sub.add_parser("investigate")
     run.add_argument("--snapshot-dir", type=Path, required=True)
     run.add_argument("--output", type=Path, required=True)
@@ -205,7 +273,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.stage == "generate":
-            result = generate(_inside(args.catalog), _inside(args.output_dir))
+            result = generate(_inside(args.catalog), _inside(args.output_dir),
+                case_id=args.case_id, run_id=args.run_id)
         elif args.stage == "investigate":
             result = investigate(_inside(args.snapshot_dir), _inside(args.output))
         elif args.stage == "score":
