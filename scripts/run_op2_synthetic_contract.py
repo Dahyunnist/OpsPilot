@@ -169,7 +169,10 @@ def publish(score_path: Path, snapshot_dir: Path, agent_output_path: Path, outpu
     if scored.get("artifact_type") != "scenario_generated_synthetic_contract_score" or scored.get("status") != "completed":
         raise ValueError("public summary requires a completed synthetic contract score")
     result = {"schema_version": 1, "artifact_type": scored["artifact_type"],
-        "evaluation_scope": "scenario-generated synthetic contract", "status": scored["status"],
+        "evaluation_scope": "scenario-generated synthetic contract",
+        "data_classification": "synthetic scenario",
+        "metric_interpretation": "rules-only contract result; not agent accuracy or Compose/production evidence",
+        "not_agent_accuracy": True, "status": scored["status"],
         "source_catalog_sha256": index["source_catalog_sha256"],
         "snapshot_bundle_sha256": hashlib.sha256(index_path.read_bytes()).hexdigest(),
         "agent_output_sha256": hashlib.sha256(agent_output_path.read_bytes()).hexdigest(),

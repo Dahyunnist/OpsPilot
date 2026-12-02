@@ -125,7 +125,7 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 ## 2026-12-02 gold 隔离的场景合成合同管线
 
-新增 `opspilot/synthetic_snapshot.py` 与 `scripts/run_op2_synthetic_contract.py`。管线分四步：`generate` 从每案仅投影 `case_id`、`injection`、`window_seconds`，生成带明确 `scenario_generated_synthetic_contract` 标记的合成来源快照并冻结 SHA-256；每案有独立 run ID、seed、非重叠时间窗；`investigate` 校验快照哈希后调用 rules-only `evaluate_snapshot`，将完整原始调查输出另存；`score` 最后才读目录 gold，并独立计算根因/证据指标或不足证据弃答数；`publish` 只输出聚合结果和输入哈希，不带逐案标签。缺少注入配置的案例会拒绝生成，不从根因或证据标签反推信号。
+新增 `opspilot/synthetic_snapshot.py` 与 `scripts/run_op2_synthetic_contract.py`。管线分四步：`generate` 从每案仅投影 `case_id`、`injection`、`window_seconds`，生成带明确 `scenario_generated_synthetic_contract` 标记的合成来源快照并冻结 SHA-256；每案有独立 run ID、seed、非重叠时间窗；`investigate` 校验快照哈希后调用 rules-only `evaluate_snapshot`，将完整原始调查输出另存；`score` 最后才读目录 gold，并独立计算根因/证据指标或不足证据弃答数；`publish` 只输出聚合结果和输入哈希，不带逐案标签。公开报告标记 `synthetic scenario` 和 `not_agent_accuracy=true`。缺少注入配置的案例会拒绝生成，不从根因或证据标签反推信号。
 
 离线测试验证 gold 字段不可读取、26 案均有独立配置、快照哈希唯一、原始调查输出与评分分离、0 模型调用，以及评分报告显式写 `scenario-generated synthetic contract`、`host_compose_cases=0`、不声称生产泛化。参数化 variant 将运行参数写入对应合成信号；bad_release variant 保留其 v3/inventory-v3 配置，不折回 v2 基线。实际 rules 合同结果：20 案 exact root set 为 2/20；root precision/recall 为 1.0/0.0952；证据 precision/recall 为 0.9412/1.0；6/6 不足证据案例弃答。定向回归为 **94 passed、21 subtests passed**。该结果只是一组由 injection 配置生成的合同输入，不是 Compose 宿主运行、独立盲测或生产能力证据。根因/证据成绩不可外推。
 

@@ -133,6 +133,9 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     public = publish(score_path, snapshot_dir, agent_path, public_path)
     public_text = public_path.read_text(encoding="utf-8")
     assert public["snapshot_count"] == 26
+    assert public["data_classification"] == "synthetic scenario"
+    assert public["not_agent_accuracy"] is True
+    assert "not agent accuracy" in public["metric_interpretation"]
     assert "op1-base-01" not in public_text
     assert "root_causes" not in public_text and "expected_evidence" not in public_text
     assert public["host_compose_cases"] == 0 and public["model_calls"] == 0
