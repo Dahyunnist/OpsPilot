@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 
 ALLOWED_CASE_KEYS = frozenset({"case_id", "injection", "window_seconds"})
-SYNTHETIC_GENERATOR_VERSION = "opspilot-synthetic-snapshot-v1"
+SYNTHETIC_GENERATOR_VERSION = "opspilot-synthetic-snapshot-v2"
 INSUFFICIENT_FAULTS = frozenset({
     "logs_unavailable", "trace_export_delay", "metrics_unavailable",
     "deployment_gap", "logs_truncated", "orphan_trace",
@@ -67,10 +67,10 @@ def build_synthetic_snapshot(projected: Mapping[str, Any], *, start: str, run_id
             "service": source_service, "trace_id": trace, "raw": {"severity": "error", "message": message,
             "service_version": "v1", "attributes": {"opspilot.order_id": order, **(attrs or {})}}})
 
-    def span(source_service: str, operation: str, duration: int) -> None:
-        records["traces"].append({"source": "traces", "record_id": f"{case_id}-span-1", "timestamp": stamp,
+    def span(source_service: str, operation: str, duration: int, suffix: int = 1) -> None:
+        records["traces"].append({"source": "traces", "record_id": f"{case_id}-span-{suffix}", "timestamp": stamp,
             "service": source_service, "trace_id": trace, "attributes": {"operation": operation,
-            "duration_us": duration, "span_id": f"span-{run_id}", "parent_span_id": f"parent-{run_id}",
+            "duration_us": duration, "span_id": f"span-{run_id}-{suffix}", "parent_span_id": f"parent-{run_id}",
             "opspilot.order_id": order}})
 
     if fault in INSUFFICIENT_FAULTS:
@@ -108,8 +108,10 @@ def build_synthetic_snapshot(projected: Mapping[str, Any], *, start: str, run_id
             span("payment", "payment/charge", int(delay * 1_000_000))
             log("orders", "payment attempt failed", {"error_type": "TimeoutError"})
             if fault == "retry_storm":
-                for index in range(2, int(parameters.get("retry_failures", 3)) + 1):
+                attempts = int(parameters.get("retry_failures", 3))
+                for index in range(2, attempts + 1):
                     records["logs"].append({**records["logs"][0], "record_id": f"{case_id}-log-{index}", "timestamp": stamp})
+                    span("payment", "payment/charge", int(delay * 1_000_000), suffix=index)
         elif fault == "db_pool_exhaustion":
             log("orders", "database sessions remain occupied", {"error_type": "OperationalError",
                 "hold_seconds": parameters.get("pool_hold_seconds", 0)})
