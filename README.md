@@ -10,6 +10,8 @@
 
 执行就绪分组：12 个基础案例对应现有 `run-scenario.ps1` 注入器；8 个参数变体和 6 个证据不足案均完成 Compose 宿主复验。证据不足案的 Compose 源返回 error/empty/truncated/orphan；真实只读调查均无根因并弃答。详见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)、[六案 Compose 汇总](reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json) 和 [OP-1 阶段记录](docs/learning/stage-OP1.md)。
 
+指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
+
 Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。目前 26 案均无绑定到案例的冻结遥测快照；已有宿主故障证据不能替代矩阵输入。条件性峰值估算为 286 个模型请求、约 `$1.04109720`，高于 `$0.60` 项目 cap；在未计历史支出前最多容纳 14 案，但没有快照可供选择，因此未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，故该金额只是条件估算，不是硬上限。rules 合同夹具分数不属于 Agent 成绩。

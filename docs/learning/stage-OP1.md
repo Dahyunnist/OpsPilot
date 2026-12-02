@@ -245,6 +245,12 @@ runner 仅执行本随机 project 的 `compose down --remove-orphans`，不传 `
 
 这些 Compose 来源故障报告不是供 rules/single/multi/auto 重放的完整冻结遥测快照。OP-2 26 案矩阵仍为 0/26 case-bound snapshot；不得把六案 Compose 拒答结果计作 Agent 评测。
 
+## 2026-12-02 slow SQL 宿主复核报告
+
+将指定 `reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json` 原样纳入安全分支。报告白名单复核确认：基线、故障和恢复请求均 HTTP 200；故障耗时 1586.8 ms、恢复耗时 43.7 ms；trace/log correlation 与 telemetry evidence complete 均通过；容器清理完成且 `volumes_deleted=false`。内容仅用于该 slow SQL 运行的复核，不增加目录案例或宿主覆盖计数。
+
+报告含合成 Jaeger/日志证据；扫描未发现账户/账本元数据、密钥、用户路径、个人标识或其他现存容器名。新增 `tests/test_op_host_evidence_reports.py` 锁定两份宿主报告的结果、清理和公开字段边界；未纳入 internal、snapshot、账本或其他报告。
+
 4 个参数变体均有实际运行参数合同和 Compose 宿主证据。pool、v3 bad release、Redis unresolved host、payment 429 均通过；目录现为 20/26 Compose verified。支付报告只发布脱敏合同结果：payment HTTP 429 已核对、orders 错误类别记为 `http_error`、checkout 502、恢复 200、清理通过；原始错误对象与订单标识不进入摘要。pool 首次失败报告保留：Compose 项目名含下划线，违反 PowerShell 项目名白名单；修正 slug 规则后重跑通过。Redis 首次失败报告保留：应用日志没有输出目标依赖主机；现在写入合成 `dependency_host` 并要求请求关联 DNS 故障日志，重跑通过。每轮 finally 清理只匹配随机项目的容器和网络，保留卷；九个既有容器前后相同。证据引用位于 catalog `compose_evidence_ref`。六案仍 Compose pending，但 loopback harness 有独立来源故障证据。模型调用未发生。
 
 `execution_blocker`、`required_fixture` 和离线夹具引用已写入目录及就绪审计；10 案维持 pending。没有可安全区分基础案的参数化效果，因此本轮不把目录变体包装成新宿主成绩。
