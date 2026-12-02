@@ -175,6 +175,37 @@ def test_single_case_replay_is_bound_to_case_config_and_generator(tmp_path):
     assert scored["status"] == "completed" and len(scored["cases"]) == 1
 
 
+@pytest.mark.parametrize("tamper,reason", [
+    ("run_id", "agent result does not match frozen case artifact"),
+    ("case_id", "agent result does not match frozen case artifact"),
+    ("snapshot_hash", "agent evaluation fingerprint or window differs from frozen input"),
+    ("strategy_set", "agent result does not match frozen case artifact"),
+    ("model_calls", "agent result does not match frozen case artifact"),
+])
+def test_independent_scorer_rejects_agent_output_detached_from_frozen_case(tmp_path, tamper, reason):
+    catalog_path = ROOT / "lab/scenarios/op1-case-catalog.json"
+    snapshot_dir = tmp_path / "snapshots"
+    agent_path = tmp_path / "agent.json"
+    generate(catalog_path, snapshot_dir, case_id="op1-base-03",
+        run_id="00000000-0000-4000-8000-000000000003")
+    investigate(snapshot_dir, agent_path)
+    agent = json.loads(agent_path.read_text(encoding="utf-8"))
+    row = agent["cases"][0]
+    if tamper == "run_id":
+        row["run_id"] = "another-run"
+    elif tamper == "case_id":
+        row["evaluation"]["case_id"] = "op1-base-04"
+    elif tamper == "snapshot_hash":
+        row["evaluation"]["snapshot_sha256"] = "0" * 64
+    elif tamper == "strategy_set":
+        row["evaluation"]["strategies"]["single"] = row["evaluation"]["strategies"]["rules"]
+    elif tamper == "model_calls":
+        row["evaluation"]["strategies"]["rules"]["model_calls"] = 1
+    agent_path.write_text(json.dumps(agent), encoding="utf-8")
+    with pytest.raises(ValueError, match=reason):
+        score(agent_path, snapshot_dir, catalog_path, tmp_path / "score.json")
+
+
 def test_full_matrix_resumes_only_successful_matching_synthetic_stage(tmp_path, monkeypatch):
     import scripts.run_op2_compose_rules_matrix as matrix_runner
 

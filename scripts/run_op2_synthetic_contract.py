@@ -134,6 +134,9 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
             or agent.get("case_count") != index.get("case_count")
             or len(agent.get("cases", [])) != index.get("case_count")):
         raise ValueError("agent output does not match frozen snapshot bundle")
+    frozen_by_id = {item.get("case_id"): item for item in index.get("cases", [])}
+    if len(frozen_by_id) != index.get("case_count"):
+        raise ValueError("frozen bundle has duplicate or missing case bindings")
     by_id = {case["case_id"]: case for case in catalog["cases"]}
     try:
         projected_bundle = [project_case_input(by_id[item["case_id"]]) for item in index["cases"]]
@@ -150,6 +153,16 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
             raise ValueError("agent output contains unknown or duplicate case")
         seen.add(case["case_id"])
         evaluation = row["evaluation"]
+        frozen = frozen_by_id.get(case["case_id"])
+        strategies = evaluation.get("strategies") if isinstance(evaluation, dict) else None
+        if (not isinstance(strategies, dict) or not frozen or row.get("run_id") != frozen.get("run_id")
+                or row.get("snapshot") != frozen.get("snapshot")
+                or row.get("snapshot_sha256") != frozen.get("snapshot_sha256")
+                or evaluation.get("case_id") != case["case_id"]
+                or set(strategies) != {"rules"}
+                or not isinstance(strategies.get("rules"), dict)
+                or strategies["rules"].get("model_calls") != 0):
+            raise ValueError("agent result does not match frozen case artifact")
         snapshot_path = (snapshot_dir / row["snapshot"]).resolve()
         if not snapshot_path.is_relative_to(snapshot_dir.resolve()) or not snapshot_path.is_file():
             raise ValueError("frozen snapshot required by independent scorer is missing")
@@ -162,6 +175,11 @@ def score(agent_output_path: Path, snapshot_dir: Path, catalog_path: Path, outpu
                 or snapshot.get("generator_version") != index.get("generator_version")):
             raise ValueError("snapshot source config differs from independent catalog projection")
         source_results = {name: snapshot[name] for name in ("metrics", "logs", "traces", "deployments")}
+        source_fingerprint = hashlib.sha256(json.dumps(source_results, ensure_ascii=False,
+            sort_keys=True, default=str).encode("utf-8")).hexdigest()
+        if (evaluation.get("snapshot_sha256") != source_fingerprint
+                or evaluation.get("window") != frozen.get("window")):
+            raise ValueError("agent evaluation fingerprint or window differs from frozen input")
         if case["class"] == "insufficient":
             prediction = evaluation["strategies"]["rules"]["prediction"]
             scored.append({"case_id": case["case_id"], "status": "completed",

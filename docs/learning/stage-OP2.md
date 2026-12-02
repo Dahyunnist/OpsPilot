@@ -134,3 +134,7 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 可复现单案：`python scripts/run_op2_synthetic_contract.py generate --case-id op1-base-03 --run-id 00000000-0000-4000-8000-000000000003 --output-dir .tmp/op2-repro-op1-base-03/snapshots`，随后对同目录执行 `investigate` 和 `score`。全 26 案索引为每案保存三步命令；固定 run ID 可重建相同配置 SHA、生成器版本和快照 SHA。当前独立评分失败清单有 18/20 可判定案，逐案 ID 与命令只在本地 `score-internal.json`；公开摘要只给失败数。完整本地复现产物保留于 `.tmp/op2-synthetic-replay-38bc395791704d21861bc78a47c9cec7/`，未提交。
 
 当前仍为 0/26 case-bound Compose 快照；本轮不启动 Docker，不改动任何容器、卷或镜像。共享项目的普通 `compose down` 和最多两卷边界已有脚本守门，但本轮没有宿主验证；复用矩阵不可执行验收。需要先单独审阅其实际 `-p` 调用链、每案数据库重置和私有 telemetry 窗口，再由用户宿主环境复跑。模型四模式仍 blocked，不调用模型。
+
+## 2026-12-02 独立评分输入绑定校验
+
+追加审计发现 scorer 只验证冻结快照文件 SHA，却未验证 Agent 输出中的 case/run/window 与冻结索引绑定，也未确认策略集合仅含 rules 和模型调用为 0。另一个字段差异已明确：`evaluate_snapshot.snapshot_sha256` 是四源数据规范化指纹，不等于包含 metadata 的快照文件 SHA。评分器现在分别验证文件 SHA 与规范化指纹，并交叉校验 case ID、run ID、快照路径/hash、窗口、rules-only 策略和零调用。新增 5 个合成篡改回归覆盖错 run、错 case、错指纹、额外策略及非零调用。定向套件 **100 passed、21 subtests passed**；未运行 Docker 或模型。
