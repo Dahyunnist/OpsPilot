@@ -105,23 +105,32 @@ def compose_project_name(fault: str, run_id: str) -> str:
     return project
 
 
+def create_private_telemetry_mount(output: Path) -> tuple[Path, Path, Path]:
+    """Create per-run deployment telemetry without writing shared lab telemetry."""
+    directory = output.with_name(output.stem + ".telemetry")
+    directory.mkdir(parents=True, exist_ok=False)
+    deployment_file = directory / "deployments.jsonl"
+    deployment_file.touch(exist_ok=False)
+    overlay = directory / "compose.override.yaml"
+    source = directory.resolve().as_posix().replace("'", "''")
+    overlay.write_text(
+        "services:\n  gateway:\n    volumes:\n"
+        f"      - type: bind\n        source: '{source}'\n"
+        "        target: /telemetry\n        read_only: true\n",
+        encoding="utf-8",
+    )
+    return directory, deployment_file, overlay
+
+
 def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: Path) -> dict[str, Any]:
     fault = case["injection"]["fault"]
     adapter = case.get("executor", {}).get("adapter")
-    if adapter == "run-op1-case.ps1" and fault in {"dependency_timeout", "slow_sql", "inventory_latency", "retry_storm", "bad_release", "db_pool_exhaustion", "redis_unavailable", "payment_reject"}:
+    if adapter in {"run-op1-case.ps1", "run-scenario.ps1"} and fault in ALLOWED_INJECTORS:
         scenario = output.with_name(output.stem + ".case.json")
         injection = dict(case["injection"])
         if injection.get("parameters") == {"variant": "baseline"}:
             injection["parameters"] = {}
         write_atomic(scenario, {"schema_version": 1, "case_id": case["case_id"], "injection": injection})
-        runner = ROOT / "lab/run-op1-case-clean.ps1"
-        run_args = ["-CaseFile", str(scenario)]
-    elif fault in {"db_pool_exhaustion", "dependency_timeout", "retry_storm"}:
-        scenario = ROOT / "lab/scenarios" / {
-            "db_pool_exhaustion": "vertical-db-pool-exhaustion.json",
-            "dependency_timeout": "vertical-dependency-timeout.json",
-            "retry_storm": "vertical-retry-storm.json",
-        }[fault]
         runner = ROOT / "lab/run-op1-case-clean.ps1"
         run_args = ["-CaseFile", str(scenario)]
     else:
@@ -133,20 +142,52 @@ def execute_existing_case(case: dict[str, Any], result: dict[str, Any], output: 
         result["missing_local_image_count"] = len(missing)
         return result
     run_id = result["run_id"].replace("-", "")
-    project = compose_project_name(fault, result["run_id"])
+    matrix_run_id = os.environ.get("OPSPILOT_MATRIX_RUN_ID")
+    configured_project = os.environ.get("OPSPILOT_COMPOSE_PROJECT")
+    if matrix_run_id:
+        project = compose_project_name("matrix", matrix_run_id)
+        if configured_project != project:
+            result.update(status="blocked", failure_reason="matrix_project_mismatch")
+            return result
+        result["matrix_run_id"] = matrix_run_id
+    else:
+        project = compose_project_name(fault, result["run_id"])
     snapshot = output.with_name(output.stem + ".snapshot.json")
     raw_result = output.with_name(output.stem + ".internal.json")
+    seed = int(hashlib.sha256(f"{result['run_id']}:{case['case_id']}".encode()).hexdigest()[:8], 16)
+    scenario_data = json.loads(scenario.read_text(encoding="utf-8"))
+    scenario_data.update(run_id=result["run_id"], seed=seed, matrix_run_id=matrix_run_id)
+    write_atomic(scenario, scenario_data)
+    _, deployment_file, compose_override = create_private_telemetry_mount(output)
+    result.update(seed=seed, synthetic_only=True, gold_separation="expected_labels_not_in_snapshot")
     env = os.environ.copy()
-    env.pop("OPSPILOT_COMPOSE_OVERRIDE", None)
+    env["OPSPILOT_COMPOSE_OVERRIDE"] = str(compose_override)
+    env["OPSPILOT_PRIVATE_DEPLOYMENT_FILE"] = str(deployment_file)
     env["OP1_COMPOSE_PROJECT"] = project
+    env["OPSPILOT_COMPOSE_PROJECT"] = project
     env["COMPOSE_PROJECT_NAME"] = project
+    if matrix_run_id:
+        env["OPSPILOT_MATRIX_RUN_ID"] = matrix_run_id
     result["compose_project"] = project
     try:
         completed = subprocess.run([
             "pwsh", "-NoProfile", "-File", str(runner), *run_args,
             "-OutputFile", str(raw_result), "-SnapshotFile", str(snapshot),
         ], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240, check=False)
-        result["cleanup"] = {"status": "requested_by_finally_wrapper", "exit_code": completed.returncode, "volumes_preserved": True}
+        cleanup_path = raw_result.with_name(raw_result.name + ".cleanup.json")
+        if cleanup_path.is_file():
+            cleanup_report = json.loads(cleanup_path.read_text(encoding="utf-8-sig"))
+            result["cleanup"] = {
+                "status": cleanup_report.get("status"), "exit_code": completed.returncode,
+                "project_containers_remaining": cleanup_report.get("project_containers_remaining"),
+                "project_networks_remaining": cleanup_report.get("project_networks_remaining"),
+                "project_volumes_before": cleanup_report.get("project_volumes_before"),
+                "project_volumes_after": cleanup_report.get("project_volumes_after"),
+                "project_volumes_retained": cleanup_report.get("project_volumes_retained"),
+                "global_volume_boundary_verified": cleanup_report.get("global_volume_boundary_verified"),
+            }
+        else:
+            result["cleanup"] = {"status": "evidence_missing", "exit_code": completed.returncode}
         result["runner_exit_code"] = completed.returncode
         if raw_result.is_file():
             raw = json.loads(raw_result.read_text(encoding="utf-8-sig"))

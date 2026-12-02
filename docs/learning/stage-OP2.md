@@ -109,6 +109,26 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 
 六个证据不足案例现在有实际隔离 Compose 来源注入和只读调查报告：`reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json`。逐案窗口 30 秒，6/6 状态通过；根因数均为 0，调查均弃答。已有 9 个容器、Docker volumes 未变；只清理随机 project 自建容器和网络。失败尝试报告仍保留在本地，未计入通过数。
 
-更新后的 catalog、readiness 与 rules 合同报告 SHA-256 为 `c67a5cfd87e9942ceb6101ab1a3a81826a0f076b62036069328f7d56b15ff174`，Compose 覆盖 26/26。Readiness 的 `blocked_or_insufficient` 是案例证据属性分类，不表示这六次 Compose 失败。规则合同报告分数仍来自自生成夹具。
+更新后的 catalog、readiness 与 rules 合同报告 SHA-256 为 `c67a5cfd87e9942ceb6101ab1a3a81826a0f076b62036069328f7d56b15ff174`。此前“Compose 覆盖 26/26”表述不准确：六份来源故障报告没有形成完整的 26 案 case-bound 快照；Compose 快照验收仍为 0/26。Readiness 的 `blocked_or_insufficient` 是案例证据属性分类，不表示这六次 Compose 失败。规则合同报告分数仍来自自生成夹具。
 
 六个 Compose 报告只有来源故障摘要和拒答结果，不是完整、可重放、case-bound 四源遥测快照。预算计划已由 catalog 重算，但矩阵快照仍为 0/26，286 请求条件峰值仍超过 `$0.60` cap；未读 ledger、未调用模型。Single/multi/auto 结果、成本、token 和 P95 均未测。
+
+## 2026-12-02 合成 Compose rules-only 矩阵准备状态
+
+已补离线 rules-only 评估器、快照哈希/manifest 检查、逐案私有 telemetry override，以及 12 类 catalog 注入到现有 Compose runner 的映射。离线测试 **49 passed、5 subtests passed**；PowerShell AST、Compose config 的私有 telemetry 挂载、`git diff --check` 均通过。普通 Codex 进程的 Docker named pipe 曾返回权限拒绝；本轮没有启动容器。
+
+单一 project 复用现已接入 matrix orchestrator：随机 matrix ID 派生一个 `-p` project，逐案传递同一 project，第一案要求 0 卷、后续案要求恰有 2 个项目卷；cleanup 只执行普通 `compose down` 并核对全局 volume 未减少。离线回归覆盖 resume 绑定与 PowerShell 语法。本轮没有启动 Docker，故该保护尚未经过宿主验证；case-bound Compose 快照仍为 0/26。
+
+安全执行设计：矩阵创建一个不可复用的随机 Compose project，启动前按 `com.docker.compose.project` 标签确认该 project 不存在；20 案串行运行，每案结束只对该 project 执行普通 `compose down`，不使用 `-v`，不删除 volume。所有案复用同一套两个 named volumes；DB 每案重置库存和订单表，Redis 使用唯一 order ID。每案保留独立 run ID、seed、私有 telemetry 目录、时间窗与快照 hash。每案前后验证已有容器 ID 相同、project 无残留容器/网络、全局 volume 没有删除、project volume 数量最多两个且标签匹配。3 案 smoke 与剩余 17 案必须复用同一 matrix ID/project。若任何边界校验失败，停止后续案例并保留日志。
+
+预期卷占用从“每案一组”降为“整矩阵共用一组：最多两个 project volumes”；结束后保留这两个卷。精确字节数尚未测，因为应用镜像还未构建。构建缓存和镜像会保留；不拉基础镜像、不清理 Docker 资源。该复用守门完成并通过离线测试前，不提供可执行 20 案命令或宣称宿主矩阵完成。
+
+## 2026-12-02 gold 隔离的场景合成合同管线
+
+新增 `opspilot/synthetic_snapshot.py` 与 `scripts/run_op2_synthetic_contract.py`。管线分四步：`generate` 从每案仅投影 `case_id`、`injection`、`window_seconds`，生成带明确 `scenario_generated_synthetic_contract` 标记的合成来源快照并冻结 SHA-256；每案有独立 run ID、seed、非重叠时间窗；`investigate` 校验快照哈希后调用 rules-only `evaluate_snapshot`，将完整原始调查输出另存；`score` 最后才读目录 gold，并独立计算根因/证据指标或不足证据弃答数；`publish` 只输出聚合结果和输入哈希，不带逐案标签。缺少注入配置的案例会拒绝生成，不从根因或证据标签反推信号。
+
+离线测试验证 gold 字段不可读取、26 案均有独立配置、快照哈希唯一、原始调查输出与评分分离、0 模型调用，以及评分报告显式写 `scenario-generated synthetic contract`、`host_compose_cases=0`、不声称生产泛化。参数化 variant 将运行参数写入对应合成信号；bad_release variant 保留其 v3/inventory-v3 配置，不折回 v2 基线。实际 rules 合同结果：20 案 exact root set 为 2/20；root precision/recall 为 1.0/0.0952；证据 precision/recall 为 0.9412/1.0；6/6 不足证据案例弃答。定向回归为 **94 passed、21 subtests passed**。该结果只是一组由 injection 配置生成的合同输入，不是 Compose 宿主运行、独立盲测或生产能力证据。根因/证据成绩不可外推。
+
+汇总成绩和 bundle SHA 见[场景生成合同 rules 报告](../../reports/op2-synthetic-contract-rules-20261202.json)。原始 26 份快照、逐案标签和 investigator 输出保留在本机 `.tmp`，不纳入提交；公开摘要不包含逐案标签或证据文本。实际汇总：root precision 1.0、root recall 0.0952、rules P95 0.0 ms（计时字段保留两位小数，低于显示精度）。
+
+当前仍为 0/26 case-bound Compose 快照；本轮不启动 Docker，不改动任何容器、卷或镜像。共享项目的普通 `compose down` 和最多两卷边界已有脚本守门，但本轮没有宿主验证；复用矩阵不可执行验收。需要先单独审阅其实际 `-p` 调用链、每案数据库重置和私有 telemetry 窗口，再由用户宿主环境复跑。模型四模式仍 blocked，不调用模型。

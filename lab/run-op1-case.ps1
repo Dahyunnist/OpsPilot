@@ -11,7 +11,26 @@ if (-not $projectName -or $projectName -notmatch '^opspilot-op1-[a-z0-9-]{8,48}$
     throw "OP1_COMPOSE_PROJECT must be a unique opspilot-op1-* project name."
 }
 $composeArgs = @("-p", $projectName, "-f", $composeFile)
+$composeOverride = $env:OPSPILOT_COMPOSE_OVERRIDE
+$deploymentFile = $env:OPSPILOT_PRIVATE_DEPLOYMENT_FILE
+if (-not $composeOverride -or -not (Test-Path -LiteralPath $composeOverride -PathType Leaf) -or
+    -not $deploymentFile -or -not (Test-Path -LiteralPath $deploymentFile -PathType Leaf)) {
+    throw "A per-run private telemetry mount is required."
+}
+$outputRoot = [IO.Path]::GetFullPath((Split-Path -Parent $OutputFile))
+$overridePath = [IO.Path]::GetFullPath($composeOverride)
+if (-not $overridePath.StartsWith($outputRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Compose override must stay under this run output directory."
+}
+$composeArgs += @("-f", $overridePath)
 $case = Get-Content -LiteralPath $CaseFile -Raw | ConvertFrom-Json
+$caseRunGuid = [guid]::Empty
+$caseSeed = 0L
+if (-not [guid]::TryParse([string]$case.run_id, [ref]$caseRunGuid) -or
+    -not [long]::TryParse([string]$case.seed, [ref]$caseSeed) -or
+    $caseSeed -lt 0 -or $caseSeed -gt 4294967295) {
+    throw "Case run_id and seed are required."
+}
 $fault = [string]$case.injection.fault
 $parameters = $case.injection.parameters
 if ($null -eq $parameters) { $parameters = [pscustomobject]@{} }
@@ -24,11 +43,16 @@ $parameterRules = @{
     inventory_latency = @{ inventory_delay_seconds = @{ minimum = 0.1; maximum = 5.0; environment = "LAB_INVENTORY_DELAY_SECONDS" } }
     retry_storm = @{ retry_failures = @{ minimum = 1; maximum = 8; environment = "LAB_RETRY_FAILURES" } }
     db_pool_exhaustion = @{ pool_hold_seconds = @{ minimum = 1; maximum = 20; environment = "LAB_POOL_HOLD_SECONDS" } }
+    double_root = @{
+        sql_delay_seconds = @{ minimum = 0.1; maximum = 8.0; environment = "LAB_SQL_DELAY_SECONDS" }
+        payment_delay_seconds = @{ minimum = 0.1; maximum = 8.0; environment = "LAB_PAYMENT_DELAY_SECONDS" }
+        payment_timeout_seconds = @{ minimum = 0.05; maximum = 5.0; environment = "LAB_PAYMENT_TIMEOUT_SECONDS" }
+    }
     bad_release = @{ orders_version = @{ values = @("v2", "v3"); environment = "LAB_ORDERS_VERSION" }; inventory_host = @{ values = @("inventory-v2", "inventory-v3"); environment = "LAB_INVENTORY_HOST" } }
     redis_unavailable = @{ redis_failure_mode = @{ values = @("unresolved_host"); environment = "LAB_REDIS_FAILURE_MODE" } }
     payment_reject = @{ payment_status = @{ values = @(429, 503); environment = "LAB_PAYMENT_REJECT_STATUS" } }
 }
-$allowedFaults = @("dependency_timeout", "db_pool_exhaustion", "retry_storm", "slow_sql", "inventory_latency", "bad_release", "redis_unavailable", "payment_reject")
+$allowedFaults = @("dependency_timeout", "db_pool_exhaustion", "retry_storm", "slow_sql", "inventory_latency", "bad_release", "redis_unavailable", "payment_reject", "double_root", "stale_inventory", "duplicate_delivery", "inventory_depleted")
 $expectedService = if ($fault -eq "inventory_latency") { "inventory" } elseif ($fault -eq "payment_reject") { "payment" } else { "orders" }
 if ($fault -notin $allowedFaults -or
     $case.injection.service -ne $expectedService) {
@@ -77,7 +101,7 @@ $env:LAB_ORDERS_VERSION = "v1"
 $env:LAB_INVENTORY_URL = "http://inventory:8080"
 $env:LAB_INVENTORY_HOST = "inventory-v2"
 $scenarioServices = @("orders", "payment")
-if ($fault -eq "inventory_latency") { $scenarioServices += "inventory" }
+if ($fault -in @("inventory_latency", "stale_inventory", "inventory_depleted")) { $scenarioServices += "inventory" }
 docker compose @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw "Invalid compose configuration." }
 $applicationImages = @("opspilot-lab-gateway:latest", "opspilot-lab-orders:latest", "opspilot-lab-inventory:latest", "opspilot-lab-payment:latest")
@@ -135,8 +159,8 @@ if ($LASTEXITCODE -ne 0) { throw "Could not enable reviewed fault." }
 Wait-Ready
 $faultStart = [DateTime]::UtcNow.ToString("o")
 $deploymentVersion = if ($fault -eq "bad_release") { $env:LAB_ORDERS_VERSION } else { "v1" }
-$deployment = @{record_id=[guid]::NewGuid().ToString();timestamp=$faultStart;service="orders";version=$deploymentVersion}|ConvertTo-Json -Compress
-[IO.File]::AppendAllText((Join-Path $PSScriptRoot "telemetry/deployments.jsonl"),$deployment+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+$deployment = @{record_id=[guid]::NewGuid().ToString();timestamp=$faultStart;service="orders";version=$deploymentVersion;run_id=$case.run_id;case_id=$case.case_id}|ConvertTo-Json -Compress
+[IO.File]::AppendAllText($deploymentFile,$deployment+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
 $faultWatch = [Diagnostics.Stopwatch]::StartNew()
 $faultStatus = $null
 $faultError = $null
@@ -158,7 +182,7 @@ if (-not $python) {
     if ($pythonCommand) { $python = $pythonCommand.Source }
 }
 if (-not $python -or -not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Set OP1_PYTHON or install system Python; snapshot capture requires Python." }
-& $python (Join-Path $repoRoot "scripts/capture_lab_snapshot.py") --start $assessmentStart --end $windowEnd --output $SnapshotFile
+& $python (Join-Path $repoRoot "scripts/capture_lab_snapshot.py") --start $assessmentStart --end $windowEnd --output $SnapshotFile --run-id $case.run_id --case-id $case.case_id --seed $case.seed
 if ($LASTEXITCODE -ne 0) { throw "Could not freeze truth-free telemetry before service recovery." }
 if ($fault -eq "retry_storm") {
     $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
@@ -199,6 +223,53 @@ if ($fault -eq "payment_reject") {
     $paymentEvidence = @($snapshotData.logs.records | Where-Object { $_.raw.order_id -eq $faultId -and $_.raw.status -eq $status })
     if ($faultStatus -ne 502 -or $paymentEvidence.Count -eq 0) { throw "Payment rejection variant lacks matching status and checkout failure." }
 }
+if ($fault -eq "double_root") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $slowQuery = @($snapshotData.traces.records | Where-Object {
+        $_.attributes.operation -eq "postgres.query" -and $_.attributes.duration_us -ge 1200000
+    })
+    $paymentTimeout = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "orders" -and $_.raw.order_id -eq $faultId -and
+        $_.raw.message -eq "payment attempt failed" -and $_.raw.error_type -eq "TimeoutError"
+    })
+    if ($slowQuery.Count -eq 0 -or $paymentTimeout.Count -eq 0) {
+        throw "Double-root evidence requires correlated slow SQL and payment timeout signals."
+    }
+}
+if ($fault -eq "stale_inventory") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $stale = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "inventory" -and $_.raw.order_id -eq $faultId -and
+        $_.raw.message -eq "inventory stale replica response"
+    })
+    if ($faultStatus -ne 200 -or $stale.Count -eq 0) { throw "Stale-inventory evidence is missing for the fault order." }
+}
+if ($fault -eq "duplicate_delivery") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $replayed = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "orders" -and $_.raw.order_id -eq $faultId -and
+        $_.raw.message -eq "duplicate delivery replayed payment"
+    })
+    $paymentSpans = @($snapshotData.traces.records | Where-Object {
+        $_.attributes.operation -eq "payment/charge" -and
+        ($_.attributes.order_id -eq $faultId -or $_.attributes.'opspilot.order_id' -eq $faultId)
+    })
+    if ($faultStatus -ne 200 -or $replayed.Count -eq 0 -or $paymentSpans.Count -lt 2) {
+        throw "Duplicate-delivery evidence requires a replay log and repeated payment spans."
+    }
+}
+if ($fault -eq "inventory_depleted") {
+    $snapshotData = Get-Content -LiteralPath $SnapshotFile -Raw | ConvertFrom-Json
+    $exhausted = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "inventory" -and $_.raw.order_id -eq $faultId -and $_.raw.message -eq "inventory exhausted"
+    })
+    $rejected = @($snapshotData.logs.records | Where-Object {
+        $_.raw.service -eq "orders" -and $_.raw.order_id -eq $faultId -and $_.raw.message -eq "inventory reservation rejected"
+    })
+    if ($faultStatus -ne 200 -or $exhausted.Count -eq 0 -or $rejected.Count -eq 0) {
+        throw "Inventory-depleted evidence requires exhaustion and reservation rejection logs."
+    }
+}
 
 $env:LAB_FAULT = "none"
 $env:LAB_ORDERS_VERSION = "v1"
@@ -215,7 +286,8 @@ try {
 $recoveryWatch.Stop()
 
 $result = @{
-    case_id=$case.case_id; scenario=$fault; trial_id=[guid]::NewGuid().ToString()
+    case_id=$case.case_id; run_id=$case.run_id; seed=$case.seed; synthetic_only=$true
+    gold_separation="expected_labels_not_in_snapshot"; scenario=$fault; trial_id=[guid]::NewGuid().ToString()
     parameters=$parameters
     timeline=@{
         assessment_start=$assessmentStart; assessment_window=@{start=$assessmentStart;end=$windowEnd}
@@ -230,7 +302,7 @@ New-Item -ItemType Directory -Path $parent -Force | Out-Null
 $result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $OutputFile -Encoding utf8
 Write-Host "scenario=$fault baseline=$baselineStatus/$([math]::Round($baselineWatch.Elapsed.TotalMilliseconds,1))ms fault=$faultStatus/$([math]::Round($faultWatch.Elapsed.TotalMilliseconds,1))ms recovery=$recoveryStatus/$([math]::Round($recoveryWatch.Elapsed.TotalMilliseconds,1))ms"
 if ($null -eq $faultStatus -or $recoveryStatus -ne 200 -or
-    ($fault -notin @("bad_release", "retry_storm", "db_pool_exhaustion", "redis_unavailable", "payment_reject") -and
+    ($fault -notin @("bad_release", "retry_storm", "db_pool_exhaustion", "redis_unavailable", "payment_reject", "stale_inventory", "duplicate_delivery", "inventory_depleted") -and
         ($faultWatch.Elapsed.TotalMilliseconds -le $baselineWatch.Elapsed.TotalMilliseconds -or
          $faultWatch.Elapsed.TotalMilliseconds -le $recoveryWatch.Elapsed.TotalMilliseconds))) {
     throw "Fault did not create a measurable degradation followed by recovery."

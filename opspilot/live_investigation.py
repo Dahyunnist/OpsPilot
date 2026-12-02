@@ -16,6 +16,12 @@ CAUSES = (
     ("invalid_release_configuration", "invalid orders release configuration"),
     ("slow_database_query", "slow PostgreSQL query"),
     ("retry_amplification", "payment retry amplification"),
+    ("cache_dependency_unavailable", "cache dependency unavailable"),
+    ("duplicate_delivery", "duplicate payment delivery"),
+    ("inventory_capacity_exhausted", "inventory capacity exhausted"),
+    ("inventory_dependency_latency", "inventory dependency latency"),
+    ("payment_service_rejection", "payment service rejection"),
+    ("stale_inventory_replica", "stale inventory replica response"),
 )
 
 
@@ -160,6 +166,18 @@ def investigate_live(start: str, end: str, limit: int = 100,
                 support("invalid_release_configuration", row, "orders inventory hostname is not a configured Compose service")
             if row.get("service") == "orders" and str(attrs.get("error_type", "")).lower() in {"operationalerror", "interfaceerror"}:
                 support("database_pool_exhaustion", row, "orders database request returned a connection error")
+            if row.get("service") == "orders" and "cache connection failed" in message:
+                support("cache_dependency_unavailable", row, "orders reports a failed cache connection")
+            if row.get("service") == "orders" and "duplicate delivery replayed payment" in message:
+                support("duplicate_delivery", row, "orders reports replaying a payment delivery")
+            if row.get("service") == "inventory" and "inventory exhausted" in message:
+                support("inventory_capacity_exhausted", row, "inventory reports zero remaining capacity")
+            if row.get("service") == "inventory" and "inventory stale replica response" in message:
+                support("stale_inventory_replica", row, "inventory reports a stale replica response")
+            if row.get("service") == "orders" and "inventory reservation rejected" in message and attrs.get("remaining") == 0:
+                support("inventory_capacity_exhausted", row, "orders reports reservation rejection at zero remaining capacity")
+            if row.get("service") == "payment" and "request returned an error response" in message and attrs.get("status") in {429, 503}:
+                support("payment_service_rejection", row, "payment service returned a synthetic rejection status")
         if row["source"] == "traces":
             attrs = row.get("attributes", {})
             operation = str(attrs.get("operation", ""))
@@ -170,6 +188,8 @@ def investigate_live(start: str, end: str, limit: int = 100,
                 support("payment_dependency_timeout", row, f"payment span lasted {duration_us / 1000:.0f} ms")
             if operation == "payment/charge" and duration_us < 350_000:
                 against("payment_dependency_timeout", row, "payment span completed below the timeout threshold")
+            if row.get("service") == "inventory" and operation == "inventory/reserve" and duration_us >= 650_000:
+                support("inventory_dependency_latency", row, f"inventory reservation span lasted {duration_us / 1000:.0f} ms")
         if row["source"] == "deployments" and row.get("service") == "orders" and row.get("attributes", {}).get("version") == "v2":
             support("invalid_release_configuration", row, "orders v2 release is present in the incident window")
 
@@ -192,14 +212,22 @@ def investigate_live(start: str, end: str, limit: int = 100,
             for row in attempts:
                 support("retry_amplification", row, f"{len(attempts)} failed payment attempts share trace {trace_id}")
     payment_calls: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    payment_calls_by_order: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in records:
         attrs = row.get("attributes", {})
         if row.get("source") == "traces" and attrs.get("operation") == "payment/charge" and row.get("trace_id"):
             payment_calls[row["trace_id"]].append(row)
+            order_id = _span_order_id(row)
+            if order_id:
+                payment_calls_by_order[order_id].append(row)
     for trace_id, spans in payment_calls.items():
         if len(spans) >= 3:
             for row in spans:
                 support("retry_amplification", row, f"{len(spans)} payment spans share trace {trace_id}")
+    for order_id, spans in payment_calls_by_order.items():
+        if len(spans) >= 2:
+            for row in spans:
+                support("duplicate_delivery", row, f"{len(spans)} payment spans share order {order_id}")
 
     order_errors = [row for row in records if row.get("source") == "logs" and row.get("service") == "orders"
         and row.get("raw", {}).get("severity") == "error"]

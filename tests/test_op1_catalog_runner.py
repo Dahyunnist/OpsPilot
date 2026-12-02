@@ -6,7 +6,9 @@ import subprocess
 import pytest
 
 import scripts.run_op1_catalog_case as runner_module
-from scripts.run_op1_catalog_case import classify_runner_failure, compose_project_name, execute_existing_case, plan_case, preflight_local_images, resolve_output, write_atomic
+from scripts.run_op1_catalog_case import (classify_runner_failure, compose_project_name,
+    create_private_telemetry_mount, execute_existing_case, plan_case, preflight_local_images,
+    resolve_output, write_atomic)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +94,46 @@ def test_compose_project_name_sanitizes_fault_and_uses_random_run_id():
     assert "_" not in project
 
 
+def test_private_telemetry_mount_never_points_at_shared_lab_file(tmp_path):
+    output = tmp_path / "case.internal.json"
+    directory, deployments, override = create_private_telemetry_mount(output)
+    assert deployments.parent == directory
+    assert deployments.read_text(encoding="utf-8") == ""
+    rendered = override.read_text(encoding="utf-8")
+    assert directory.resolve().as_posix() in rendered
+    assert "target: /telemetry" in rendered
+    assert "lab/telemetry" not in rendered.replace("\\", "/")
+    with pytest.raises(FileExistsError):
+        create_private_telemetry_mount(output)
+
+
+def test_all_determinable_catalog_cases_use_only_reviewed_local_injectors(tmp_path, monkeypatch):
+    catalog = json.loads((ROOT / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
+    cases = [item for item in catalog["cases"] if item.get("class") == "determinable"]
+    calls = []
+    monkeypatch.setattr(runner_module, "preflight_local_images", lambda: [])
+
+    class Completed:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    monkeypatch.setattr(subprocess, "run", lambda args, **kwargs: calls.append((args, kwargs)) or Completed())
+    for index, case in enumerate(cases):
+        output = tmp_path / f"case-{index:02}.json"
+        result = {"run_id": f"{index:08x}-0000-4000-8000-{index:012x}"}
+        observed = execute_existing_case(case, result, output)
+        assert observed["failure_reason"] is None
+        assert observed["synthetic_only"] is True
+        assert observed["gold_separation"] == "expected_labels_not_in_snapshot"
+
+    assert len(calls) == 20
+    assert all(args[3].endswith("run-op1-case-clean.ps1") for args, _ in calls)
+    assert all(kwargs["env"]["OPSPILOT_PRIVATE_DEPLOYMENT_FILE"].endswith("deployments.jsonl")
+        for _, kwargs in calls)
+    assert len({kwargs["env"]["OP1_COMPOSE_PROJECT"] for _, kwargs in calls}) == 20
+
+
 def test_unapproved_injector_is_blocked_without_launching_runner(tmp_path):
     case = {"injection": {"fault": "slow_sql"}}
     result = {"status": "planned", "run_id": "a-b", "request": None, "response": None}
@@ -128,6 +170,11 @@ def test_parameterized_case_passes_selected_scenario_to_reviewed_runner(tmp_path
     assert json.loads(case_file.read_text(encoding="utf-8"))["injection"] == case["injection"]
     assert kwargs["timeout"] == 240
     assert kwargs["encoding"] == "utf-8" and kwargs["errors"] == "replace"
+    assert kwargs["env"]["OPSPILOT_COMPOSE_OVERRIDE"].endswith("compose.override.yaml")
+    assert Path(kwargs["env"]["OPSPILOT_PRIVATE_DEPLOYMENT_FILE"]).read_text(encoding="utf-8") == ""
+    scenario = json.loads(case_file.read_text(encoding="utf-8"))
+    assert scenario["run_id"] == result["run_id"]
+    assert 0 <= scenario["seed"] <= 0xFFFFFFFF
 
 
 def test_bad_release_case_uses_reviewed_isolated_adapter(tmp_path, monkeypatch):

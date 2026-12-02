@@ -35,7 +35,7 @@ def _gold_evidence(roots: list[str], source_results: dict[str, dict[str, Any]]) 
             source = row.get("source")
             service = row.get("service")
             raw = row.get("raw", {})
-            attrs = row.get("attributes", {})
+            attrs = raw.get("attributes", row.get("attributes", {}))
             message = str(raw.get("message", "")).lower()
             if root == "database_pool_exhaustion":
                 if (source == "logs" and service == "orders" and "database sessions remain occupied" in message) or (
@@ -57,6 +57,28 @@ def _gold_evidence(roots: list[str], source_results: dict[str, dict[str, Any]]) 
             elif root == "retry_amplification":
                 if (source == "logs" and service == "orders" and "payment attempt failed" in message) or (
                     source == "traces" and service == "payment" and attrs.get("operation") == "payment/charge"):
+                    refs.add(row["record_id"])
+            elif root == "cache_dependency_unavailable":
+                if source == "logs" and service == "orders" and "cache connection failed" in message:
+                    refs.add(row["record_id"])
+            elif root == "duplicate_delivery":
+                if source == "logs" and service == "orders" and "duplicate delivery replayed payment" in message:
+                    refs.add(row["record_id"])
+                elif source == "traces" and attrs.get("operation") == "payment/charge":
+                    refs.add(row["record_id"])
+            elif root == "inventory_capacity_exhausted":
+                if (source == "logs" and service == "inventory" and "inventory exhausted" in message) or (
+                    source == "logs" and service == "orders" and "inventory reservation rejected" in message and raw.get("remaining") == 0):
+                    refs.add(row["record_id"])
+            elif root == "inventory_dependency_latency":
+                if (source == "traces" and service == "inventory" and attrs.get("operation") == "inventory/reserve" and int(attrs.get("duration_us") or 0) >= 650_000) or (
+                    source == "metrics" and service == "inventory" and "duration_ms_sum" in str(attrs.get("name", "")) and float(attrs.get("value", 0) or 0) >= 650):
+                    refs.add(row["record_id"])
+            elif root == "payment_service_rejection":
+                if source == "logs" and service == "payment" and "request returned an error response" in message and attrs.get("status") in {429, 503}:
+                    refs.add(row["record_id"])
+            elif root == "stale_inventory_replica":
+                if source == "logs" and service == "inventory" and "inventory stale replica response" in message:
                     refs.add(row["record_id"])
     return refs
 
