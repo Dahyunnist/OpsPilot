@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op2_full_matrix_offline_budget_plan",
+  "status": "blocked",
+  "execution_authorized": false,
+  "scope": "offline_preflight_only_no_model_calls_no_telemetry_upload",
+  "source_catalog_sha256": "4807be29b564e3e2362416a3acfdf47c9ae827b7dd0ce19f74a9dc98791d4b89",
+  "case_count": 26,
+  "class_counts": {
+    "determinable": 20,
+    "insufficient": 6
+  },
+  "catalog_compose_status_counts": {
+    "verified": 20,
+    "pending": 6
+  },
+  "matrix_snapshot_coverage": {
+    "eligible_case_bound_snapshots": 0,
+    "missing_case_bound_snapshots": 26,
+    "existing_three_case_paid_subset_reused": false,
+    "note": "The previously frozen three-case subset is not expanded or counted as matrix evidence.",
+    "case_selection_status": "none_selected_no_case_bound_snapshots"
+  },
+  "strategies": [
+    "rules",
+    "single",
+    "multi",
+    "auto"
+  ],
+  "request_policy": {
+    "basis": "conservative upper bound; four nonempty telemetry sources",
+    "rules": "zero provider calls",
+    "single": "at most one provider call per case",
+    "multi": "at most one call per source plus one synthesis call",
+    "auto": "upper bounded by the multi route until case evidence supports a narrower route",
+    "max_requests_by_strategy": {
+      "rules": 0,
+      "single": 26,
+      "multi": 130,
+      "auto": 130
+    },
+    "max_requests_total": 286,
+    "actual_requests": null,
+    "matrix_evaluations": 104
+  },
+  "token_and_price_caps": {
+    "max_prompt_utf8_bytes_per_request": 8192,
+    "estimated_input_tokens_upper": 10086,
+    "input_estimator": "int(prompt_utf8_bytes * 1.2) + 256, matching RunBudget reservation",
+    "max_completion_tokens_per_request": 512,
+    "route_token_budget": 2048,
+    "planned_max_requests_per_case_by_strategy": {
+      "rules": 0,
+      "single": 1,
+      "multi": 5,
+      "auto": 5
+    },
+    "input_byte_cap_enforced_by_current_paid_runner": false,
+    "price_assumptions_usd_per_million": {
+      "input": 0.3,
+      "completion": 1.2,
+      "basis": "official DeepSeek Flash peak cache-miss/input and output rates; checked 2026-12-02",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing/"
+    },
+    "model_alias_evidence": {
+      "legacy_id": "deepseek-v4-flash",
+      "canonical_id": "deepseek-flash",
+      "status": "officially_documented_legacy_alias",
+      "source": "https://api-docs.deepseek.com/guides/agent_integrations/openclaw",
+      "provider_model_list_rechecked": false
+    }
+  },
+  "peak_reserve_estimate": {
+    "type": "conditional_upper_bound_if_prompt_byte_cap_is_enforced",
+    "per_request_usd": "0.00364020",
+    "by_strategy_usd": {
+      "rules": "0.00000000",
+      "single": "0.09464520",
+      "multi": "0.47322600",
+      "auto": "0.47322600"
+    },
+    "matrix_total_usd": "1.04109720",
+    "project_cap_usd": "0.60000000",
+    "minimum_gap_over_cap_before_prior_usage_usd": "0.44109720",
+    "cap_feasible_case_count_before_prior_usage": 14,
+    "cap_feasible_subset_case_ids": [],
+    "cap_feasible_subset_status": "not_selected_no_case_bound_snapshots",
+    "per_case_non_rules_strategy_reserve_usd": "0.04004220",
+    "prior_ledger_read": false,
+    "current_remaining_cap": "not_checked_private_ledger_not_read",
+    "actual_peak_reserve": null
+  },
+  "blockers": [
+    "No case-bound frozen evidence snapshots are registered for the 26 catalog cases.",
+    "The current paid runner only accepts the previously frozen three-case subset.",
+    "The planned 8192-byte prompt limit is not enforced by the current paid runner; cost is conditional, not a hard maximum.",
+    "Projected upper-bound reserve exceeds the project cap before any prior usage is counted.",
+    "No cap-feasible representative case subset can be selected until immutable case-bound snapshots exist."
+  ],
+  "cases": [
+    {
+      "case_id": "op1-base-01",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-02",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-03",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-04",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-05",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-06",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-07",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-08",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-09",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-10",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-11",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-base-12",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-01",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-02",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-03",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-04",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-05",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-06",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-07",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-variant-08",
+      "case_class": "determinable",
+      "catalog_compose_status": "verified",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "catalog_case_has_no_matrix_bound_frozen_snapshot",
+      "evidence_note": "Catalog/Compose evidence is not a case-bound immutable telemetry snapshot for model replay.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-01",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-02",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-03",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-04",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-05",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    },
+    {
+      "case_id": "op1-insufficient-06",
+      "case_class": "insufficient",
+      "catalog_compose_status": "pending",
+      "matrix_snapshot_status": "missing",
+      "matrix_snapshot_sha256": null,
+      "model_matrix_eligible": false,
+      "blocker": "evidence_insufficient_case_has_no_matrix_snapshot",
+      "evidence_note": "Evidence-insufficient contract fixture is not a case-bound immutable source snapshot.",
+      "max_requests_by_strategy": {
+        "rules": 0,
+        "single": 1,
+        "multi": 5,
+        "auto": 5
+      }
+    }
+  ]
+}

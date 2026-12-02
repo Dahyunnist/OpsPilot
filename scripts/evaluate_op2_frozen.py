@@ -31,6 +31,7 @@ CAP_USD = 0.60
 AUTHORIZATION_SCOPE = "three_case_frozen_subset"
 FIXED_WORST_CASE_USD = 0.0230226
 FIXED_COMPLETION_LIMIT = 512
+_CANONICAL_MODEL_IDS = {"deepseek-flash": "deepseek-flash", "deepseek-v4-flash": "deepseek-flash"}
 MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.0230226")
 MAX_PROVIDER_PREFLIGHT_AGE_SECONDS = 3600
 DEFAULT_OUTPUT = ROOT / "reports" / "op3-op2-subset-evaluation.json"
@@ -46,6 +47,18 @@ FROZEN_LIVE_CASES = {Path(name).stem.removeprefix("op2-").removesuffix("-snapsho
 
 class PriorPaidResponseUnavailable(RuntimeError):
     """A prior request was paid, but its response body was not checkpointed."""
+
+
+def _canonical_flash_model_id(model_id: str) -> str | None:
+    """Normalize only documented DeepSeek Flash IDs; reject unknown aliases."""
+    if not isinstance(model_id, str):
+        return None
+    return _CANONICAL_MODEL_IDS.get(model_id)
+
+
+def _provider_lists_configured_flash_model(configured_model: str, model_ids: set[str]) -> bool:
+    configured = _canonical_flash_model_id(configured_model)
+    return configured is not None and any(_canonical_flash_model_id(item) == configured for item in model_ids)
 
 
 def _sha256(path: Path) -> str:
@@ -371,13 +384,14 @@ def run(output: Path, case_ids: list[str] | None = None,
     configured_model = os.getenv("LLM_MODEL", "")
     base_url = os.getenv("LLM_BASE_URL", "").rstrip("/")
     api_key = os.getenv("LLM_API_KEY", "")
-    if configured_model != "deepseek-v4-flash":
-        raise ValueError("frozen OP-3 subset requires configured model deepseek-v4-flash")
+    if _canonical_flash_model_id(configured_model) is None:
+        raise ValueError("frozen OP-3 subset requires a documented DeepSeek Flash model ID")
     if urlsplit(base_url).scheme != "https" or urlsplit(base_url).hostname != "api.deepseek.com" or not api_key:
         raise ValueError("provider must be official DeepSeek API with configured credentials")
 
     frozen, cases = _load_frozen_cases(set(case_ids))
-    if frozen.get("model") != configured_model or frozen.get("max_completion_tokens") != FIXED_COMPLETION_LIMIT:
+    if (_canonical_flash_model_id(frozen.get("model", "")) != _canonical_flash_model_id(configured_model)
+            or frozen.get("max_completion_tokens") != FIXED_COMPLETION_LIMIT):
         raise ValueError("frozen subset model or completion cap differs")
     if tuple(frozen.get("strategies", [])) != STRATEGIES:
         raise ValueError("frozen subset strategy order differs")
@@ -448,7 +462,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "balance_currencies_available": sorted(item.get("currency", "")
                 for item in balance.get("balance_infos", []) if float(item.get("total_balance", 0)) > 0),
             "inference_preflight": "GET /models succeeded", "fresh": True}
-    if not model_ids or not model_ids.intersection({"deepseek-flash", "deepseek-v4-flash"}):
+    if not model_ids or not _provider_lists_configured_flash_model(configured_model, model_ids):
         raise ValueError("provider does not list the frozen Flash model family; no inference calls sent")
     if preflight_only:
         return {"status": "preflight_passed", "run_id": run_id, "provider_preflight": provider_preflight_details,
@@ -880,9 +894,10 @@ def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_
         raise ValueError("provider preflight evidence is outside its authorized freshness window")
     if preflight.get("inference_preflight") != "GET /models succeeded":
         raise ValueError("historical model-list preflight did not succeed")
-    if report.get("model", {}).get("configured_id") != model_id:
+    if (_canonical_flash_model_id(report.get("model", {}).get("configured_id", ""))
+            != _canonical_flash_model_id(model_id)):
         raise ValueError("historical provider preflight used a different configured model")
-    if not set(models).intersection({"deepseek-flash", "deepseek-v4-flash"}):
+    if not _provider_lists_configured_flash_model(model_id, set(models)):
         raise ValueError("historical provider model list does not include the approved model family")
     if preflight.get("fresh") is not True or "CNY" not in preflight.get("balance_currencies_available", []):
         raise ValueError("provider preflight does not prove a fresh available CNY balance")

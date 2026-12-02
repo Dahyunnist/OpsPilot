@@ -92,3 +92,15 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 独立运行 `lab/verify-bad-release.ps1` 的宿主报告为 `reports/op4-bad-release-host-1839f314-fd40-4828-aaa3-b7b9b1820324.json`。唯一合成 checkout 返回预期 HTTP 502；订单日志绑定 `inventory-v2` DNS 失败，部署证据指向 orders/v2。报告状态通过，专用容器清理完成、卷保留。复验前后用户已有容器保持运行。本结果只覆盖一个合成 bad_release 场景，不代表 26 案矩阵或真实生产诊断。
 
 因此仅将 `op1-base-03` 标为已复验，并在目录审计中引用该报告；其他未由隔离宿主证据支持的案例仍为 pending。Rules 合同结果仍不是模型 Agent 成绩。
+
+## 2026-12-02 26 案×4 策略离线预算冻结计划
+
+新增 `scripts/prepare_op2_full_matrix_budget.py` 与 `reports/op2-full-matrix-budget-plan.json`。计划只读取公开案例目录，不读取 `.env`、账本或快照内容；不调用模型、不上传遥测。目录仍为 20 个可判定合同与 6 个证据不足合同，但 26 案均无绑定到案例的冻结遥测快照。Compose/loopback 宿主结果不是四策略矩阵输入；6 案的证据不足合同夹具也不是实际来源故障快照。现有三案付费子集不扩权、不复用为矩阵覆盖。
+
+矩阵包含 104 个 case×strategy 单元。按最坏路由估算，rules 为 0 次 provider 请求，single 每案最多 1 次，multi/auto 每案最多 5 次（4 个遥测来源加 1 次综合），总计最多 286 次。每请求规划上限为输入 8192 UTF-8 字节（按现有 RunBudget 估算为 10086 tokens）和输出 512 tokens；**当前付费 runner 尚未强制输入字节上限**，所以这不是可执行硬上限。
+
+费率使用 DeepSeek Flash 官方当前峰时输入未命中缓存与输出单价。条件性估算为每请求 `$0.00364020`、全矩阵 `$1.04109720`；高于 `$0.60` 项目 cap 至少 `$0.44109720`，且尚未计历史支出。按同一上限，最多 14 案可落在 cap 内（不含历史支出），但由于 0/26 案有绑定快照，计划没有选案或冻结缩减子集。当前剩余额度为未核验；私有 ledger 未读取。
+
+只读检查确认当前本地配置值匹配文档支持的 legacy `deepseek-v4-flash` 别名；脚本仅用精确、封闭映射把它归一到 `deepseek-flash`，未知模型继续拒绝。DeepSeek 官方文档说明该 legacy ID 仍接受并路由至 V4.1 Flash。此处没有重查 provider `/models`，所以供应商清单/余额预检仍未通过，模型矩阵保持 blocked。该别名修复不授权模型请求，也不改变三案付费范围。
+
+计划与回归：`python scripts/prepare_op2_full_matrix_budget.py`、`python -m pytest tests/test_op2_full_matrix_budget_plan.py -q`。计划只记录请求上限、条件费率估算、快照缺口和阻塞，不包含规则合同分数、真值或账户数据；规则合同指标仍仅代表自生成夹具，不是 Agent 成绩。
