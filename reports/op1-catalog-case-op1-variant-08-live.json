@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_catalog_case_run",
+  "run_id": "fc1d08fd-f341-4b91-bca1-ff910dc86301",
+  "case_id": "op1-variant-08",
+  "mode": "execute",
+  "status": "passed",
+  "injector": "payment_reject",
+  "request": {
+    "baseline_status": 200,
+    "fault_status": 502,
+    "recovery_status": 200
+  },
+  "response": {
+    "baseline_ms": 138.9,
+    "fault_ms": 171.0,
+    "recovery_ms": 51.8
+  },
+  "evidence_window": {
+    "start": "2026-12-02T06:24:57.9623240Z",
+    "end": "2026-12-02T06:25:12.4226224Z"
+  },
+  "cleanup": {
+    "status": "requested_by_finally_wrapper",
+    "exit_code": 0,
+    "volumes_preserved": true
+  },
+  "failure_reason": null,
+  "compose_project": "opspilot-op1-payment-reject-fc1d08fdf341",
+  "runner_exit_code": 0,
+  "snapshot_sha256": "17f93b3034be1324ad16df2958566ed36ee3404be91d9017c8b2340fa6f453c9",
+  "recorded_at": "2026-12-02T06:25:24.610355+00:00",
+  "fault_evidence": {
+    "payment_http_status": 429,
+    "payment_status_verified": true,
+    "checkout_error_class": "http_error",
+    "checkout_error_class_verified": true,
+    "recovery_status": 200,
+    "cleanup_verified": true
+  }
+}

@@ -76,7 +76,7 @@ def test_pending_cases_without_executor_name_blocker_and_required_fixture():
     catalog = json.loads(path.read_text(encoding="utf-8"))
     pending = [case for case in catalog["cases"] if case["compose_status"] == "pending"]
     unmapped = [case for case in pending if not case.get("executor")]
-    assert len(pending) == 7
+    assert len(pending) == 6
     assert len(unmapped) == 6
     assert all(case.get("execution_blocker") and case.get("required_fixture") for case in unmapped)
     insufficient = [case for case in unmapped if case["class"] == "insufficient"]
@@ -123,12 +123,18 @@ def test_newly_verified_variants_have_passed_public_evidence_and_unrun_stays_pen
     root = Path(__file__).resolve().parents[1]
     catalog = json.loads((root / "lab/scenarios/op1-case-catalog.json").read_text(encoding="utf-8"))
     by_id = {case["case_id"]: case for case in catalog["cases"]}
-    for case_id in ("op1-variant-01", "op1-variant-06", "op1-variant-07"):
+    for case_id in ("op1-variant-01", "op1-variant-06", "op1-variant-07", "op1-variant-08"):
         case = by_id[case_id]
         assert case["compose_status"] == "verified"
         evidence = json.loads((root / case["compose_evidence_ref"]).read_text(encoding="utf-8"))
         assert evidence["status"] == "passed" and evidence["case_id"] == case_id
         assert evidence["request"] == {"baseline_status": 200, "fault_status": 502, "recovery_status": 200}
-    assert by_id["op1-variant-08"]["compose_status"] == "pending"
+    payment = json.loads((root / by_id["op1-variant-08"]["compose_evidence_ref"]).read_text(encoding="utf-8"))
+    assert payment["fault_evidence"] == {
+        "payment_http_status": 429, "payment_status_verified": True,
+        "checkout_error_class": "http_error", "checkout_error_class_verified": True,
+        "recovery_status": 200, "cleanup_verified": True,
+    }
+    assert by_id["op1-variant-08"]["compose_status"] == "verified"
     assert by_id["op1-variant-01"]["attempt_history"][0]["status"] == "failed"
     assert by_id["op1-variant-07"]["attempt_history"][0]["status"] == "failed"

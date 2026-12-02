@@ -8,7 +8,7 @@
     "safe_parameterized": 8,
     "blocked_or_insufficient": 6
   },
-  "compose_verified_count": 19,
+  "compose_verified_count": 20,
   "groups": {
     "existing_injector": [
       {
@@ -190,13 +190,18 @@
       {
         "case_id": "op1-variant-08",
         "fault": "payment_reject",
-        "compose_status": "pending",
+        "compose_status": "verified",
         "parameters": {
           "payment_status": 429
         },
         "adapter": "run-op1-case.ps1",
-        "compose_evidence_ref": null,
-        "attempt_history": []
+        "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json",
+        "attempt_history": [
+          {
+            "status": "passed",
+            "evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json"
+          }
+        ]
       }
     ],
     "blocked_or_insufficient": [

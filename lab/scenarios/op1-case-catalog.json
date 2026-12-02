@@ -644,7 +644,7 @@
       ],
       "window_seconds": 30,
       "regression_id": "pending_op1_variant_08",
-      "compose_status": "pending",
+      "compose_status": "verified",
       "service_version": "v1",
       "root_causes": [
         "payment_service_rejection"
@@ -652,7 +652,14 @@
       "executor": {
         "injector": "payment_reject",
         "adapter": "run-op1-case.ps1"
-      }
+      },
+      "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json",
+      "attempt_history": [
+        {
+          "status": "passed",
+          "evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json"
+        }
+      ]
     },
     {
       "case_id": "op1-insufficient-01",
