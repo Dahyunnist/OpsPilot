@@ -47,8 +47,8 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
             "case_ids": ["case-a", "case-b", "case-c"],
             "snapshot_sha256": {"case-a": "c" * 64, "case-b": "d" * 64, "case-c": "e" * 64},
             "strategies": ["rules", "single", "multi", "auto"], "case_count": 3,
-            "max_provider_requests": 18, "max_run_reserve_usd": 0.0230226,
-            "project_cap_usd": 0.6, "budget_gate": "passed", "inference_calls": 0,
+            "max_provider_requests": 18, "max_run_reserve_usd": 0.40,
+            "project_cap_usd": 1.0, "budget_gate": "passed", "inference_calls": 0,
         }
         checked_at, model_ids = _validate_preflight_report(report, self.now + timedelta(minutes=1))
         self.assertEqual(self.now.isoformat(), checked_at)
@@ -75,7 +75,7 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
             "snapshot_sha256": {"case-a": "c" * 64, "case-b": "d" * 64, "case-c": "e" * 64},
             "strategies": ["rules", "single", "multi", "auto"], "case_count": 3,
             "max_provider_requests": 18, "max_run_reserve_usd": float(FIXED_WORST_CASE_USD),
-            "project_cap_usd": 0.6, "budget_gate": "passed", "inference_calls": 0,
+            "project_cap_usd": 1.0, "budget_gate": "passed", "inference_calls": 0,
         }
         with tempfile.TemporaryDirectory() as temp:
             evidence_path = Path(temp) / "preflight.json"
@@ -85,7 +85,7 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
                 "scope": {"spec_sha256": "b" * 64, "case_ids": report["case_ids"],
                     "snapshot_sha256": report["snapshot_sha256"],
                     "strategies": report["strategies"]},
-                "budget": {"run_reserve_usd": report["max_run_reserve_usd"], "project_cap_usd": 0.6},
+                "budget": {"run_reserve_usd": report["max_run_reserve_usd"], "project_cap_usd": 1.0},
                 "provider_preflight_evidence": {"source": str(evidence_path.resolve()),
                     "source_sha256": hashlib.sha256(evidence_path.read_bytes()).hexdigest(),
                     "source_run_id": run_id, "observed_at": report["observed_at"],

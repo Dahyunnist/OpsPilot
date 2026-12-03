@@ -273,11 +273,11 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         from decimal import Decimal
         from scripts.evaluate_op2_frozen import CAP_USD, MAX_EXPLICIT_RUN_RESERVE_USD, _total_cap_covers
 
-        latest_cumulative = Decimal("0.52152799")
-        self.assertEqual(Decimal("0.07847201"), Decimal(str(CAP_USD)) - latest_cumulative)
+        latest_cumulative = Decimal("0.54424819")
+        self.assertEqual(Decimal("0.45575181"), Decimal(str(CAP_USD)) - latest_cumulative)
         self.assertTrue(_total_cap_covers(float(latest_cumulative), MAX_EXPLICIT_RUN_RESERVE_USD,
             Decimal(str(CAP_USD))))
-        self.assertEqual(Decimal("0.54455059"), latest_cumulative + MAX_EXPLICIT_RUN_RESERVE_USD)
+        self.assertEqual(Decimal("0.94424819"), latest_cumulative + MAX_EXPLICIT_RUN_RESERVE_USD)
 
     def test_blocked_replay_plan_cannot_authorize_paid_execution(self):
         from decimal import Decimal
@@ -325,7 +325,7 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
             "case_sha256": {"normal_slow_sql": "b" * 64,
                 "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
             "strategies": ["rules", "single", "multi", "auto"],
-            "max_run_reserve_usd": 0.0230226, "project_cap_usd": 0.6,
+            "max_run_reserve_usd": 0.40, "project_cap_usd": 1.0,
             "request_plan": {"max_provider_requests": 18},
             "snapshot_hashes_verified": True,
             "budget_gate": "passed", "budget": {"cumulative_worst_case_usd": 9876.54},
@@ -356,7 +356,7 @@ raise SystemExit(module.main())
             "snapshot_sha256": {"normal_slow_sql": "b" * 64,
                 "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
             "dataset_spec_sha256": "a" * 64, "strategies": ["rules", "single", "multi", "auto"],
-            "max_run_reserve_usd": 0.0230226, "project_cap_usd": 0.6,
+            "max_run_reserve_usd": 0.40, "project_cap_usd": 1.0,
             "max_provider_requests": 18, "budget_gate": "passed",
             "inference_calls": 0}, output)
         self.assertNotIn("private-balance-sentinel", result.stdout)
