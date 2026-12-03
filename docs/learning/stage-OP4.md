@@ -27,6 +27,12 @@ Dry-run 只在本地模拟并写本地审计；不会对业务系统执行写入
 
 状态链为：调查报告提供 run ID、证据引用和建议；按 `ACTION_SCOPES` 检查角色；操作者输入精确确认语后签发绑定 case/action/target/role/environment/expiry、run ID、证据摘要、建议摘要的票据；执行器校验签名、时限、环境、权限、nonce 和当前报告摘要；通过后只写 `dry_run_completed` 的本地模拟记录。rollback 输出 `simulated_execution` 与 `rollback_verification.status=simulated_pass`，并固定 `real_environment_verified=false`、外部调用/写入为 0。
 
+## 2026-12-03 合成 rollback 演示
+
+使用 `scripts/run_op4_synthetic_demo.ps1` 运行本地演示。脚本创建绑定同一 `run_id`、合成 logs `evidence_refs` 和 test-only `rollback_release/orders` 建议的调查报告，写入 `.tmp`。签名 approve 由现有 CLI 完成；本机操作者必须输入精确 `APPROVE <case-id>`。错误确认会中止且不签票。成功后脚本只调用 `dry-run`，并核对 `dry_run_completed`、`simulated_execution`、`simulated_pass`、`real_environment_verified=false`、外部调用/写入为 0。票据、key 与 audit ledger 只在忽略的 `var/`；没有 transcript。
+
+命令：`powershell -ExecutionPolicy Bypass -File scripts/run_op4_synthetic_demo.ps1`。先运行 `python -m pytest tests/test_op4_synthetic_demo.py tests/test_action_cli.py -q -p no:cacheprovider`。自动测试使用临时票据/账本和 mock 输入，不等同于操作者实际运行。该演示不连接 Docker、网络、IdP 或业务服务，不是真实身份、审批或回滚证据；本次开发未签发票据或执行 dry-run。
+
 新增负例覆盖票据恰好到期、重放、生产环境声明/执行、production/agent 声明篡改、四种越权 role/action 组合。所有执行拒绝都写 `dry_run_rejected`，外部调用为 0；过期边界按 `expires_at <= now` 拒绝。AST 回归继续确认执行器不依赖网络、子进程、Docker 或业务客户端。
 
 `simulated_pass` 只表示模拟检查通过；没有独立的人类复核状态，也没有真实回滚或复核证据。本地 resolver 只提供固定合成主体，未接身份提供者。本阶段仅做离线测试与文档审计。
