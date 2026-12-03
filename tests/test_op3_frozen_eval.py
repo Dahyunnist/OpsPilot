@@ -4,6 +4,7 @@ import unittest
 import json
 import hashlib
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -310,6 +311,61 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         with patch("sys.argv", ["evaluate_op2_frozen.py"]), self.assertRaises(SystemExit) as raised:
             main()
         self.assertEqual(2, raised.exception.code)
+
+    def test_preflight_cli_runs_without_execute_and_redacts_private_values_in_subprocess(self):
+        root = Path(__file__).resolve().parents[1]
+        env_path = str(root.parent / "private" / ".env")
+        fake_report = {"status": "preflight_passed", "provider_preflight": {
+            "balance_available": True, "balance_currencies_available": ["CNY"],
+            "inference_preflight": "GET /models succeeded", "fresh": True,
+            "account_balance": "private-balance-sentinel"},
+            "frozen_dataset": {"case_count": 3}, "snapshot_hashes_verified": True,
+            "budget_gate": "passed", "budget": {"cumulative_worst_case_usd": 9876.54},
+            "model": {"api_key": "private-key-sentinel"}}
+        child = """
+import json, sys
+from pathlib import Path
+import scripts.evaluate_op2_frozen as module
+env_path = Path(sys.argv[1])
+fake_report = json.loads(sys.argv[2])
+def fake_run(*args, **kwargs):
+    assert kwargs['env_file'] == env_path
+    return fake_report
+module.run = fake_run
+sys.argv = ['evaluate_op2_frozen.py', '--preflight-only', '--case-ids',
+    *sorted(module.FROZEN_LIVE_CASES), '--env-file', str(env_path)]
+raise SystemExit(module.main())
+"""
+        result = subprocess.run([sys.executable, "-c", child, env_path, json.dumps(fake_report)],
+            cwd=root, capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual({"status": "preflight_passed", "balance_available": True,
+            "cny_available": True, "model_list_ok": True, "fresh": True,
+            "snapshot_hashes_verified": True, "case_count": 3, "budget_gate": "passed",
+            "inference_calls": 0}, output)
+        self.assertNotIn("private-balance-sentinel", result.stdout)
+        self.assertNotIn("private-key-sentinel", result.stdout)
+        self.assertNotIn("9876.54", result.stdout)
+
+    def test_preflight_cli_failure_output_omits_exception_message_in_subprocess(self):
+        root = Path(__file__).resolve().parents[1]
+        child = """
+import sys
+import scripts.evaluate_op2_frozen as module
+def fail_run(*args, **kwargs):
+    raise RuntimeError('private-key-sentinel and balance detail')
+module.run = fail_run
+sys.argv = ['evaluate_op2_frozen.py', '--preflight-only', '--case-ids',
+    *sorted(module.FROZEN_LIVE_CASES)]
+raise SystemExit(module.main())
+"""
+        result = subprocess.run([sys.executable, "-c", child], cwd=root,
+            capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(2, result.returncode)
+        self.assertEqual({"status": "blocked", "reason_type": "RuntimeError",
+            "inference_calls": 0}, json.loads(result.stderr))
+        self.assertNotIn("private-key-sentinel", result.stderr)
 
     def test_fixed_report_remains_partial_and_does_not_claim_strategy_gain(self):
         from pathlib import Path

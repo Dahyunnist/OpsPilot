@@ -384,7 +384,8 @@ def run(output: Path, case_ids: list[str] | None = None,
         allow_authorized_paid_replay: bool = False,
         historical_provider_preflight: Path | None = None,
         authorized_replay_plan_path: Path | None = None,
-        authorized_replay_plan_sha256: str | None = None) -> dict[str, Any]:
+        authorized_replay_plan_sha256: str | None = None,
+        env_file: Path | None = None) -> dict[str, Any]:
     if not preflight_only and output.exists():
         raise FileExistsError(f"refusing to overwrite prior evaluation report: {output.name}")
     if case_ids is None or set(case_ids) != set(FROZEN_LIVE_CASES) or len(case_ids) != len(FROZEN_LIVE_CASES):
@@ -395,7 +396,7 @@ def run(output: Path, case_ids: list[str] | None = None,
     checkpoint_path = _checkpoint_path(output)
     if not preflight_only and checkpoint_path.exists():
         raise FileExistsError(f"refusing to overwrite prior request checkpoint: {checkpoint_path.name}")
-    load_project_env(ROOT / ".env")
+    load_project_env(env_file or ROOT / ".env")
     configured_model = os.getenv("LLM_MODEL", "")
     base_url = os.getenv("LLM_BASE_URL", "").rstrip("/")
     api_key = os.getenv("LLM_API_KEY", "")
@@ -470,12 +471,13 @@ def run(output: Path, case_ids: list[str] | None = None,
         models = _json_request("https://api.deepseek.com/models", api_key)
         if balance.get("is_available") is not True:
             raise ValueError("provider reports insufficient balance; no inference calls sent")
-        if not any(float(item.get("total_balance", 0)) > 0 for item in balance.get("balance_infos", [])):
-            raise ValueError("provider balance is zero; no inference calls sent")
+        available_currencies = sorted(item.get("currency", "")
+            for item in balance.get("balance_infos", []) if float(item.get("total_balance", 0)) > 0)
+        if "CNY" not in available_currencies:
+            raise ValueError("provider has no available CNY balance; no inference calls sent")
         model_ids = {item.get("id") for item in models.get("data", []) if isinstance(item, dict)}
         provider_preflight_details = {"balance_available": True,
-            "balance_currencies_available": sorted(item.get("currency", "")
-                for item in balance.get("balance_infos", []) if float(item.get("total_balance", 0)) > 0),
+            "balance_currencies_available": available_currencies,
             "inference_preflight": "GET /models succeeded", "fresh": True}
     if not model_ids or not _provider_lists_configured_flash_model(configured_model, model_ids):
         raise ValueError("provider does not list the frozen Flash model family; no inference calls sent")
@@ -490,6 +492,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "provider_model_ids": sorted(model_ids), "strategies": list(strategies),
             "case_ids": [case["spec"]["id"] for case in cases],
             "case_sha256": {case["spec"]["id"]: case["snapshot_sha256"] for case in cases},
+            "snapshot_hashes_verified": True, "budget_gate": "passed",
             "budget": {"provider_request_attempts": 0, "actual_run_peak_usd": 0.0,
                 "prior_ledger_peak_usd": round(budget.prior_spent_usd, 8),
                 "max_run_reserve_usd": float(reserved_case_cap),
@@ -730,6 +733,8 @@ def main() -> int:
         help="hard run reserve ceiling, enforced before each request")
     parser.add_argument("--preflight-only", action="store_true",
         help="verify frozen hashes, budget and provider without inference or report writes")
+    parser.add_argument("--env-file", type=Path, default=ROOT / ".env",
+        help="dotenv file to load for this process; values are never included in output")
     parser.add_argument("--run-id", help="UUID shared by preflight and execution")
     parser.add_argument("--allow-authorized-paid-replay", action="store_true",
         help="permit re-requesting prior paid prompts only when a versioned exact-scope authorization plan matches")
@@ -740,7 +745,7 @@ def main() -> int:
     parser.add_argument("--authorized-replay-plan-sha256",
         help="expected SHA-256 of the authorization plan, supplied separately to detect plan edits")
     args = parser.parse_args()
-    if not args.execute:
+    if not args.execute and not args.preflight_only:
         parser.error("pass --execute to run the preregistered real-agent comparison")
     try:
         report = run(args.output, case_ids=args.case_ids, strategies=tuple(args.strategies),
@@ -748,12 +753,29 @@ def main() -> int:
             run_id=args.run_id, allow_authorized_paid_replay=args.allow_authorized_paid_replay,
             historical_provider_preflight=args.historical_provider_preflight,
             authorized_replay_plan_path=args.authorized_replay_plan,
-            authorized_replay_plan_sha256=args.authorized_replay_plan_sha256)
+            authorized_replay_plan_sha256=args.authorized_replay_plan_sha256,
+            env_file=args.env_file)
     except Exception as exc:
+        if args.preflight_only:
+            print(json.dumps({"status": "blocked", "reason_type": type(exc).__name__,
+                "inference_calls": 0}, ensure_ascii=False), file=sys.stderr)
+            return 2
         print(json.dumps({"status": "stopped_before_or_during_run", "error": type(exc).__name__,
             "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
-    print(json.dumps(report if args.preflight_only else {"report": str(args.output), "run_id": report["run_id"],
+    if args.preflight_only:
+        provider = report.get("provider_preflight", {})
+        safe_report = {"status": report.get("status"),
+            "balance_available": provider.get("balance_available") is True,
+            "cny_available": "CNY" in provider.get("balance_currencies_available", []),
+            "model_list_ok": provider.get("inference_preflight") == "GET /models succeeded",
+            "fresh": provider.get("fresh") is True,
+            "snapshot_hashes_verified": report.get("snapshot_hashes_verified") is True,
+            "case_count": report.get("frozen_dataset", {}).get("case_count"),
+            "budget_gate": report.get("budget_gate"), "inference_calls": 0}
+        print(json.dumps(safe_report, ensure_ascii=False, indent=2))
+        return 0
+    print(json.dumps({"report": str(args.output), "run_id": report["run_id"],
         "case_count": len(report["per_case"]), "budget": report["budget"],
         "strategy_summary": report["strategy_summary"]}, ensure_ascii=False, indent=2))
     return 0
