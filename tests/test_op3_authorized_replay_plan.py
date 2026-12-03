@@ -47,7 +47,7 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
             "case_ids": ["case-a", "case-b", "case-c"],
             "snapshot_sha256": {"case-a": "c" * 64, "case-b": "d" * 64, "case-c": "e" * 64},
             "strategies": ["rules", "single", "multi", "auto"], "case_count": 3,
-            "max_provider_requests": 18, "max_run_reserve_usd": 0.40,
+            "max_provider_requests": 18, "max_run_reserve_usd": 0.37,
             "project_cap_usd": 1.0, "budget_gate": "passed", "inference_calls": 0,
         }
         checked_at, model_ids = _validate_preflight_report(report, self.now + timedelta(minutes=1))

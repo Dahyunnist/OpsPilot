@@ -29,10 +29,10 @@ from scripts.evaluate_lab import _gold_evidence  # noqa: E402
 SUBSET_PATH = ROOT / "reports" / "op2-model-subset.json"
 CAP_USD = 1.00
 AUTHORIZATION_SCOPE = "three_case_frozen_subset"
-FIXED_WORST_CASE_USD = 0.40
+FIXED_WORST_CASE_USD = 0.37
 FIXED_COMPLETION_LIMIT = 512
 _CANONICAL_MODEL_IDS = {"deepseek-flash": "deepseek-flash", "deepseek-v4-flash": "deepseek-flash"}
-MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.40")
+MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.37")
 MAX_PROVIDER_PREFLIGHT_AGE_SECONDS = 3600
 DEFAULT_OUTPUT = ROOT / "reports" / "op3-op2-subset-evaluation.json"
 AUTHORIZED_RETEST_PLAN = ROOT / "reports" / "op3-multiagent-retest-plan-2026-11-15.json"
@@ -396,7 +396,7 @@ def run(output: Path, case_ids: list[str] | None = None,
         raise ValueError("live execution requires every case in the hash-verified frozen manifest")
     _validate_strategy_selection(strategies)
     if max_run_reserve_usd is not None and max_run_reserve_usd > MAX_EXPLICIT_RUN_RESERVE_USD:
-        raise ValueError("explicit run reserve exceeds the authorized $0.40 maximum")
+        raise ValueError("explicit run reserve exceeds the authorized $0.37 maximum")
     checkpoint_path = _checkpoint_path(output)
     if not preflight_only and checkpoint_path.exists():
         raise FileExistsError(f"refusing to overwrite prior request checkpoint: {checkpoint_path.name}")
