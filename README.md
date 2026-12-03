@@ -12,11 +12,22 @@
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 
-2026-12-03 三案四策略评测尝试通过新鲜余额、模型目录、快照和预算预检，但在 provider 请求前被精确提示哈希门拒绝：批准审阅的 15 个静态提示与当前生成的 15 个提示 0 项匹配。provider 请求和模型调用均为 0，实际新增费用为 0；报告见[脱敏运行摘要](reports/op3-three-case-attempt-20261203.json)。规则路完成 3/3；Single/Multi 均 0/3，Auto 仅 1/3 规则路完成，不能构成四策略模型对照。新提示内容未获原提示哈希覆盖，因此不重试、不重建付费计划。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+2026-12-03 三案评测预检通过；执行在 provider 请求前被提示哈希门拒绝，已审阅与当前生成的 15 个静态提示 0 项匹配。provider 请求和模型调用均为 0；完整四策略模型对照未测。脱敏摘要见[运行报告](reports/op3-three-case-attempt-20261203.json)。
+
+### OP-3 四策略测量状态
+
+| 策略 | 26 案既有 rules-only 合同基线 | 本次三案模型测量 | Provider 请求 | 解释 |
+|---|---|---|---:|---|
+| rules | exact root set 4/20；root P/R 1.000/0.190476；evidence P/R 0.948718/1.000；P95 0.0031 ms | 不适用 | 0 | scenario-generated synthetic contract；不是 Agent 准确率或宿主结果 |
+| single | 未测 | 未测（0/3 完成） | 0 | 提示哈希门在请求前阻断 |
+| multi | 未测 | 未测（0/3 完成） | 0 | 提示哈希门在请求前阻断 |
+| auto | 未测 | 未测；1/3 仅为 rules 路完成 | 0 | 规则路结果不是 Auto Agent 成绩 |
+
+规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案执行状态来自[脱敏尝试摘要](reports/op3-three-case-attempt-20261203.json)。规则基线仅是本地合成合同结果。新提示哈希没有原授权覆盖，不发送新提示，也不把 partial 尝试当作模型对照结果。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-2026-12-03 复核确认计划 [三案四策略计划](reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json) SHA 已由用户确认。需先运行 `scripts/run_op3_three_case_preflight.ps1`，生成仓库外、绑定 run ID 与计划 SHA 的机器证据；仍未发新推理请求。三案四策略历史报告均为 partial。26 案完整模型矩阵仍缺逐案快照与 Agent 评测。
+用户确认了三案计划并提供了通过的机器预检证据；执行报告仍为 partial，提示哈希门阻断了所有模型请求。不得把旧的 partial 报告当成当前四策略测量。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 
