@@ -30,7 +30,7 @@ def test_twelve_truth_rows_map_to_eleven_mechanisms_plus_one_intentional_compoun
         "retry_storm": 'retries = RETRY_FAILURE_COUNT + 1 if FAULT == "retry_storm" else 1',
         "double_root": 'FAULT in {"slow_sql", "double_root"}',
         "inventory_latency": "time.sleep(INVENTORY_DELAY_SECONDS)",
-        "payment_reject": 'raise ResponseError(503, "synthetic payment rejection")',
+        "payment_reject": 'raise ResponseError(PAYMENT_REJECT_STATUS, "synthetic payment rejection")',
         "stale_inventory": '"replica_stale": True',
         "duplicate_delivery": '"delivery_replay": True',
         "redis_unavailable": 'redis.ConnectionError("synthetic redis unavailable")',
