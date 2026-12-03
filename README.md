@@ -16,7 +16,7 @@ Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实�
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-2026-12-03 复核确认已批准的三份快照哈希与当前文件 3/3 匹配。既有三案四策略报告均为 partial；历史请求可通过 run ID 与 payload 元数据关联到项目账本。新余额预检被 Windows socket 权限阻断，余额状态未知；本轮没有发出模型推理请求。26 案完整矩阵仍缺逐案快照与 Agent 评测。
+2026-12-03 复核确认已批准的三份快照哈希与当前文件 3/3 匹配。既有三案四策略报告均为 partial；历史请求可通过 run ID 与 payload 元数据关联到项目账本。用户宿主报告新鲜余额/模型预检通过，但没有可绑定 run ID 的机器可读证据文件。新计划 [待审阅三案计划](reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json) 已冻结三案、四策略和预算上限，状态为 blocked、不可执行；待用户确认计划 SHA，并补齐新鲜预检证据。未发新推理请求。26 案完整矩阵仍缺逐案快照与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 

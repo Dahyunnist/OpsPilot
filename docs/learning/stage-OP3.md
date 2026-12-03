@@ -196,6 +196,12 @@ OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `co
 
 A2A 定向测试仍失败：临时 HTTP 服务绑定 `127.0.0.1` 成功，客户端连接收到 `PermissionError / WinError 10013`；独立本机 socket 探针复现同一连接拒绝。MCP `test_live_mcp_exposes_only_read_tools` 20 秒无结果；10 秒 faulthandler 栈停在 Windows asyncio Proactor 初始化 `_fallback_socketpair` 的 `accept`，未进入 MCP 工具枚举。测试未跳过、未标为通过；归因为当前 Windows 运行环境的 loopback/socketpair 限制，需在用户普通主机重跑。测试文件保持原样。
 
+## 2026-12-03 三案四策略新计划待审
+
+用户宿主报告的新鲜余额/模型清单预检通过，冻结快照为 3/3，推理调用为 0。该结果只有状态摘要，没有观测时间或机器可读 SHA 证据，不能绑定到新 run。旧授权计划引用的 provider 证据源文件缺失，因此旧计划不能执行，也未被改写。
+
+生成待审计划 [OP-3 三案四策略计划](../../reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json)，run ID `a977d04e-0ed0-4d49-9e8b-ef65bbd45d07`，计划文件 SHA-256 `693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27`。计划绑定三份已授权快照、四策略、最大请求数、保守 reserve、cap 和旧计划来源；不含账户余额或累计消费。它明确 `executable=false`，不得发送推理请求。执行前须补齐可验证的新鲜预检文件，并由用户确认这份新计划 SHA。未改账本，未重放旧请求。
+
 ## 2026-12-03 三案授权、记账关联与矩阵状态
 
 授权 replay plan 中三份快照的 SHA-256 均与当前冻结文件匹配（3/3）；只比较摘要，未输出或发送快照内容。历史 r2/r3 报告均为 `partial`。其账本请求记录可按 run ID、case ID、prompt SHA 与 token budget 全量关联；分别关联 9/9 与 4/4 条请求记录。fixed 报告仍为 `partial`，本报告自身没有新推理调用。
