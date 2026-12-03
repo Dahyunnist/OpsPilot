@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "artifact_type": "op3_three_case_retry_diagnostic_summary",
-  "status": "awaiting_fresh_preflight_and_new_plan_confirmation",
+  "status": "awaiting_new_fresh_preflight_and_plan_confirmation",
   "first_attempt": {
     "run_id": "60818099-5363-4b11-a334-ab8389686ee3",
     "confirmed_plan_sha256": "8d9b4ab1f1f5813180a03062f7056a802a9d71273762c32430be2bdc6ab6d34a",
@@ -29,8 +29,18 @@
         "KeyError"
       ]
     },
-    "diagnosed_root_cause": "dynamic adjudicator validator required system_prompts text, but confirmed plan binds only the system prompt SHA-256",
-    "fix_status": "patched; 47 targeted tests passed"
+    "diagnosed_root_cause": "authorized-plan validator passed the draft static_requests field to a runtime consumer expecting static_request_hashes",
+    "fix_status": "patched field normalization and adjudicator hash binding; 47 targeted tests passed"
+  },
+  "third_attempt": {
+    "run_id": "13119a70-0487-4c3d-bda8-bd84e41e5db1",
+    "confirmed_plan_sha256": "da0442cfc48cffde44c7bf6150f32f83d7703687798a96691a157bcbefce54d2",
+    "status": "partial",
+    "provider_request_attempts": 0,
+    "model_calls": 0,
+    "actual_run_peak_usd": 0.0,
+    "failure_types": {"single": ["KeyError"], "multi": ["KeyError"], "auto": ["KeyError"]},
+    "diagnosed_root_cause": "validator field-shape mismatch above; fixed after this run"
   },
   "scope": {
     "case_count": 3,
@@ -50,12 +60,12 @@
     "provider_inference_calls": 0
   },
   "next_plan": {
-    "run_id": "13119a70-0487-4c3d-bda8-bd84e41e5db1",
-    "path": "reports/op3-three-case-payload-plan-13119a70-0487-4c3d-bda8-bd84e41e5db1.json",
-    "sha256": "da0442cfc48cffde44c7bf6150f32f83d7703687798a96691a157bcbefce54d2",
-    "status": "awaiting_fresh_host_preflight_and_user_confirmation",
+    "run_id": "3b15a70f-9369-4c61-a579-d84dabd1384e",
+    "path": "reports/op3-three-case-payload-plan-3b15a70f-9369-4c61-a579-d84dabd1384e.json",
+    "sha256": "c9217574c405af250353afcec910ed0a0f38d886e1e4d00657d3efc3f14379b5",
+    "status": "awaiting_new_fresh_host_preflight_and_user_confirmation",
     "confirmed_plan_sha256_required": true,
     "preflight_provider_request": "URLError in Codex process"
   },
-  "interpretation": "No model comparison data yet. Both attempts sent zero provider requests and incurred zero inference cost."
+  "interpretation": "No model comparison data yet. All three attempts sent zero provider requests and incurred zero inference cost."
 }

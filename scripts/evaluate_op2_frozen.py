@@ -934,7 +934,10 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
     }
     if plan.get("code_sha256") != {name: _sha256(ROOT / path) for name, path in expected_code_hashes.items()}:
         raise ValueError("runner, strategy, model, scorer or plan-builder code changed after authorization")
-    plan["_validated_payload_review"] = payload_review
+    plan["_validated_payload_review"] = {
+        "static_request_hashes": static_requests,
+        "dynamic_adjudicator_templates": dynamic_templates,
+    }
     return plan
 
 
