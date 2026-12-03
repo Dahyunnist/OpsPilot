@@ -12,26 +12,22 @@
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 
-2026-12-03 最新三案四策略运行状态为 `partial`：17 次模型请求尝试；Single 3/3 完成，Multi 2/3 完成，唯一失败是 `contradictory_payment` 的 JSON 截断。运行费用估值 `$0.02930554`，累计账本峰值 `$0.65235353/$1.00`，剩余 `$0.34764647`。这是 token 费率估值，不是供应商账单。详见[本轮脱敏摘要](reports/op3-three-case-execution-rerun-4f584352-0deb-4c79-9c7a-706f1fa57fc5.json)。此前连接失败报告仍保留：[重试摘要](reports/op3-three-case-execution-2026-12-03-retry.json)。
-
-用户已授权将 OP-3 项目累计预算上限提高到 `$1.00`（约 `¥7`）。本轮前累计峰值 `$0.62304799`；单次预留 `$0.37`。运行估值 `$0.02930554`，当前累计峰值 `$0.65235353`，低于上限。
-
-用户随后授权将项目硬上限提高到原来的三倍，即 `$3.00`。新运行清单将 completion cap 提高到 1,024 tokens，以处理上次 Multi 截断；三份合成快照、四策略、最多 18 次请求、单次预留上限 `$0.37` 不变。新 payload 计划 SHA-256 `c52c0fc05d2c9d38bbf19e9c8e0a2d684ae02a14b84f1fca5d2bc544da82278a`；新鲜零推理余额和模型目录预检通过。付费重跑尚未启动，当前代码要求用户确认这个新 payload SHA。
+2026-12-03 按用户确认的冻结计划完成三案四策略评测：18 次请求尝试、全部 12 个策略/案例结果完成，费用上界 `$0.00685108`。累计账本峰值 `$0.65920461/$3.00`，剩余 `$2.34079539`。金额按 token 费率估算，不是供应商账单。计划 SHA-256 `c52c0fc05d2c9d38bbf19e9c8e0a2d684ae02a14b84f1fca5d2bc544da82278a`；预检通过、推理调用前检查冻结哈希。详见[本轮脱敏报告](reports/op3-three-case-model-aa508aad-f009-4cc4-baed-6b3043050bca.json)。此前 17 次请求的部分运行仍保留为历史记录：[部分运行摘要](reports/op3-three-case-execution-rerun-4f584352-0deb-4c79-9c7a-706f1fa57fc5.json)。
 
 ### OP-3 四策略测量状态
 
-| 策略 | 完成案数 | 精确根因集命中 | 模型客户端调用 | 账本最坏估值（USD） | 失败 |
-|---|---:|---:|---:|---:|---|
-| rules | 3/3 | 1/3 | 0 | 0 | 无；本地确定性规则结果 |
-| single | 3/3 | 1/3 | 3 | 0.01011154 | 无 |
-| multi | 2/3 | 1/3 | 14 | 0.019194 | 1 `response_schema:truncated_json`（contradictory_payment） |
-| auto | 3/3 | 1/3 | 0 新请求 | 0 新费用 | 1 案走 rules；2 案复用 Single 结果 |
+| 策略 | 完成案数 | 精确根因集命中 | Top-3 根因召回 | 证据 P/R | 模型调用 | 本次费用上界 USD | P95 端到端 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| rules | 3/3 | 1/3 | 0.333 | 0.013/1.000 | 0 | 0 | 0.025 |
+| single | 3/3 | 1/3 | 0.333 | 0.500/0.333 | 3 | 0.00123482 | 2038.3068 |
+| multi-agent | 3/3 | 0/3 | 0.000 | 0/0 | 15 | 0.00561626 | 4118.9600 |
+| auto | 3/3 | 1/3 | 0.333 | 0.013/0.333 | 0 新请求 | 0 新费用 | 62.5158 |
 
-规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案逐策略口径见[本轮脱敏摘要](reports/op3-three-case-execution-rerun-4f584352-0deb-4c79-9c7a-706f1fa57fc5.json)。Single 三案完成；Multi 两案完成、一案 JSON 截断。四策略 exact root set 均为 1/3。Auto 一案走 rules、两案复用本轮 Single 响应，因此不是独立模型组。三案样本只描述冻结合成快照，不外推生产准确率；延迟为端到端延迟，不是纯模型延迟。供应商账单未独立核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+本轮单次评测共 18 次请求，费用上界 `$0.00685108`。Auto 依据路由复用 Single 已有结果和 rules 输出，因此不是独立付费模型臂；其费用已计在相应来源臂。四策略都完成 3 案；multi-agent 本轮没有精确根因命中。三案样本仅描述冻结合成快照，不外推生产准确率；延迟是端到端值，不是纯模型延迟。账本费用不是供应商账单。详见[本轮机器报告](reports/op3-three-case-model-aa508aad-f009-4cc4-baed-6b3043050bca.json)、[OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-用户确认新预算下的三案计划，宿主预检通过。Single 完成 3 案，Multi 完成 2 案；Auto 复用了 Single 结果。累计账本峰值 `$0.65235353/$1.00`。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+用户确认新预算下的三案计划，宿主预检通过；四策略评测现已完成。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 
