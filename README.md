@@ -4,7 +4,7 @@
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
 |---|---:|---:|---|---|
-| 可判定 | 20 | 0/20 case-bound snapshots | rules-only synthetic v2：exact root set 4/20（20%）；root P/R 1.000/0.190；evidence P/R 0.949/1.000；弃答 16/20；错根因 0；P95 0.0031 ms | 不是 Agent 准确率、Compose 复验或生产证据 |
+| 可判定 | 20 | 0/20 case-bound snapshots | rules-only synthetic v2：exact root set 4/20（20%）；root P/R 1.000/0.190476；evidence P/R 0.948718/1.000；弃答 16/20；错根因 0；P95 0.0031 ms | 不是 Agent 准确率、Compose 复验或生产证据 |
 | 证据不足 | 6 | 0/6 case-bound snapshots | 正确弃答 6/6；错误断言 0/6；来源故障宿主证据未组成绑定快照矩阵 | 模型策略未运行 |
 | 总计 | 26 | 0/26 case-bound snapshots | 冻结目录 SHA-256 见 `reports/op2-case-catalog-rules-contract.json`；12-03 复算见 `reports/op2-synthetic-contract-rules-20261203.json` | 模型模式未运行 |
 
@@ -12,24 +12,24 @@
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 
-2026-12-03 最新三案四策略运行状态为 `partial`：17 次 runner 尝试中，3 次进入模型客户端并均以 `transport_error` 结束；14 次被预算闸拦截。无可用模型回答。账本最坏情形估值 `$0.0227202`，低于 `$0.0230226` 预留；不是已核对的供应商账单。详见[脱敏执行摘要](reports/op3-three-case-execution-final-20261203.json)。此前三次零请求校验失败与修复记录见[重试诊断摘要](reports/op3-three-case-retry-diagnostic-20261203.json)。
+2026-12-03 最新三案四策略运行状态为 `partial`：17 次 runner 尝试中，15 次进入模型客户端并均以 `transport_error` 结束；无可用模型回答。账本运行峰值估值 `$0.0785934`，累计峰值 `$0.62284159/$1.00`，剩余 `$0.37715841`。费用是账本估值，不是核实过的供应商账单。详见[本轮脱敏摘要](reports/op3-three-case-execution-2026-12-03-retry.json)、[旧轮执行摘要](reports/op3-three-case-execution-final-20261203.json)与[重试诊断摘要](reports/op3-three-case-retry-diagnostic-20261203.json)。
 
-用户已授权将 OP-3 项目累计预算上限提高到 `$1.00`（约 `¥7`）。按当前账本峰值 `$0.54424819` 计，新单次预留上限 `$0.40`，累计最坏情形 `$0.94424819`，仍低于 `$1.00`；新计划仍需零推理余额预检和用户核准 SHA。此前运行结果不因预算提高而重跑或改写。
+用户已授权将 OP-3 项目累计预算上限提高到 `$1.00`（约 `¥7`）。本轮单次预留上限 `$0.40`；运行前累计最坏情形 `$0.94424819`，低于上限。新鲜余额/模型清单预检通过，推理调用为 0；用户确认绑定计划 SHA 后执行。旧报告保留，不被新轮覆盖。
 
 ### OP-3 四策略测量状态
 
 | 策略 | 完成案数 | 精确根因集命中 | 模型客户端调用 | 账本最坏估值（USD） | 失败 |
 |---|---:|---:|---:|---:|---|
 | rules | 3/3 | 1/3 | 0 | 0 | 无；本地确定性规则结果 |
-| single | 0/3 | 0/3 | 1 | 0.0128382 | 1 `transport_error`；2 次预算拦截 |
-| multi | 0/3 | 0/3 | 2 | 0.009882 | 2 `transport_error`；10 次预算拦截 |
-| auto | 1/3（rules 路） | 1/3 | 0 | 0 | 2 次预算拦截；没有 Auto 模型回答 |
+| single | 0/3 | 0/3 | 3 | 0.0368181 | 3 `transport_error` |
+| multi | 0/3 | 0/3 | 12 | 0.0417753 | 12 `transport_error` |
+| auto | 1/3（rules 路） | 1/3 | 0 | 0 | 2 `DuplicateBudgetRequest`；没有 Auto 模型回答 |
 
-规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案逐策略口径见[执行摘要](reports/op3-three-case-execution-final-20261203.json)。计划限 3 份合成快照、四策略、最多 18 次请求；本轮账本最坏估值 `$0.0227202`。三个模型客户端调用都无可用回答，所以 single/multi 的 0 命中率是失败计零，不是模型能力估计；Auto 的 1/3 来自 rules 路。供应商实际账单未独立核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案逐策略口径见[本轮脱敏摘要](reports/op3-three-case-execution-2026-12-03-retry.json)。本轮模型策略有 15 次客户端调用，均为 `transport_error`，无可用答案；Single/Multi 零命中是失败计零，不是模型能力结论。Auto 两案被重复预算键拦截；规则路 1/3 不是完整 Auto 对照。未继续重试传输失败。供应商账单未独立核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-用户确认了三案计划，宿主预检通过。最新执行有 3 次模型客户端调用，但全部传输失败且没有可用模型回答；其余 14 次被预算闸拦截。不得把 rules 路结果或失败计零分数当作模型对照结论。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+用户确认了新预算下的三案计划，宿主预检通过。15 次模型客户端调用全部传输失败；另外 2 次被重复预算键拦截。账本累计峰值 `$0.62284159/$1.00`。未把规则路结果或失败计零分数当成模型对照结论。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 

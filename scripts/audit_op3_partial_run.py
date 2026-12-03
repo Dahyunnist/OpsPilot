@@ -17,8 +17,8 @@ from opspilot.strategy_eval import STRATEGIES, summarize_cases  # noqa: E402
 
 EXPECTED_CASES = {"normal_slow_sql", "missing_pool_evidence", "contradictory_payment"}
 REQUEST_LIMIT = 18
-PROJECT_CAP_USD = 0.60
-RUN_RESERVE_USD = 0.0230226
+PROJECT_CAP_USD = 1.00
+RUN_RESERVE_USD = 0.40
 
 
 def build_public_summary(source_path: Path) -> dict[str, Any]:

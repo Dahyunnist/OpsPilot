@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_partial_run_summary_audit",
+  "source_report_sha256": "805f554c88dbca9074555d610fb5e23304cbffd16e085fc02c12edebd47f4349",
+  "run_id": "1408e082-a477-445e-877d-ebb9f05c3ea2",
+  "evaluation_status": "partial",
+  "case_count": 3,
+  "provider_request_attempts": 17,
+  "max_provider_requests": 18,
+  "strategy_summary": {
+    "rules": {
+      "cases": 3,
+      "completed_cases": 3,
+      "failed_cases": 0,
+      "evaluation_coverage_rate": 1.0,
+      "performance_metric_denominator": "all cases; failed cases score zero",
+      "quality_metric_denominator": "completed cases only",
+      "exact_root_set_successes": 1,
+      "exact_root_set_rate": 0.3333333333333333,
+      "top1_rate": 0.3333333333333333,
+      "top1_rate_completed_only": 0.3333333333333333,
+      "mean_top3_recall": 0.3333333333333333,
+      "mean_top3_recall_completed_only": 0.3333333333333333,
+      "false_positives": 0,
+      "evidence_precision": 0.013452914798206279,
+      "evidence_recall": 1.0,
+      "model_calls": 0,
+      "provider_rate_estimate_usd": 0.0,
+      "cost_per_exact_success_usd": 0.0,
+      "p95_latency_ms": 0.0057,
+      "failure_outcomes": {
+        "timeouts": 0,
+        "cancellations": 0
+      },
+      "failures": []
+    },
+    "single": {
+      "cases": 3,
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "evaluation_coverage_rate": 0.0,
+      "performance_metric_denominator": "all cases; failed cases score zero",
+      "quality_metric_denominator": "completed cases only",
+      "exact_root_set_successes": 0,
+      "exact_root_set_rate": 0.0,
+      "top1_rate": 0.0,
+      "top1_rate_completed_only": null,
+      "mean_top3_recall": 0.0,
+      "mean_top3_recall_completed_only": null,
+      "false_positives": null,
+      "evidence_precision": null,
+      "evidence_recall": null,
+      "model_calls": 3,
+      "provider_rate_estimate_usd": 0.0368181,
+      "cost_per_exact_success_usd": null,
+      "p95_latency_ms": null,
+      "failure_outcomes": {
+        "timeouts": 0,
+        "cancellations": 0
+      },
+      "failures": [
+        {
+          "case_id": "normal_slow_sql",
+          "reasons": [
+            "transport_error"
+          ]
+        },
+        {
+          "case_id": "missing_pool_evidence",
+          "reasons": [
+            "transport_error"
+          ]
+        },
+        {
+          "case_id": "contradictory_payment",
+          "reasons": [
+            "transport_error"
+          ]
+        }
+      ]
+    },
+    "multi": {
+      "cases": 3,
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "evaluation_coverage_rate": 0.0,
+      "performance_metric_denominator": "all cases; failed cases score zero",
+      "quality_metric_denominator": "completed cases only",
+      "exact_root_set_successes": 0,
+      "exact_root_set_rate": 0.0,
+      "top1_rate": 0.0,
+      "top1_rate_completed_only": null,
+      "mean_top3_recall": 0.0,
+      "mean_top3_recall_completed_only": null,
+      "false_positives": null,
+      "evidence_precision": null,
+      "evidence_recall": null,
+      "model_calls": 12,
+      "provider_rate_estimate_usd": 0.0417753,
+      "cost_per_exact_success_usd": null,
+      "p95_latency_ms": null,
+      "failure_outcomes": {
+        "timeouts": 0,
+        "cancellations": 0
+      },
+      "failures": [
+        {
+          "case_id": "normal_slow_sql",
+          "reasons": [
+            "transport_error",
+            "transport_error",
+            "transport_error",
+            "transport_error"
+          ]
+        },
+        {
+          "case_id": "missing_pool_evidence",
+          "reasons": [
+            "transport_error",
+            "transport_error",
+            "transport_error",
+            "transport_error"
+          ]
+        },
+        {
+          "case_id": "contradictory_payment",
+          "reasons": [
+            "transport_error",
+            "transport_error",
+            "transport_error",
+            "transport_error"
+          ]
+        }
+      ]
+    },
+    "auto": {
+      "cases": 3,
+      "completed_cases": 1,
+      "failed_cases": 2,
+      "evaluation_coverage_rate": 0.3333333333333333,
+      "performance_metric_denominator": "all cases; failed cases score zero",
+      "quality_metric_denominator": "completed cases only",
+      "exact_root_set_successes": 1,
+      "exact_root_set_rate": 0.3333333333333333,
+      "top1_rate": 0.3333333333333333,
+      "top1_rate_completed_only": 1.0,
+      "mean_top3_recall": 0.3333333333333333,
+      "mean_top3_recall_completed_only": 1.0,
+      "false_positives": 0,
+      "evidence_precision": 0.01282051282051282,
+      "evidence_recall": 1.0,
+      "model_calls": 0,
+      "provider_rate_estimate_usd": 0.0,
+      "cost_per_exact_success_usd": 0.0,
+      "p95_latency_ms": 0.0055,
+      "failure_outcomes": {
+        "timeouts": 0,
+        "cancellations": 0
+      },
+      "failures": [
+        {
+          "case_id": "missing_pool_evidence",
+          "reasons": [
+            "DuplicateBudgetRequest"
+          ]
+        },
+        {
+          "case_id": "contradictory_payment",
+          "reasons": [
+            "DuplicateBudgetRequest"
+          ]
+        }
+      ]
+    }
+  },
+  "latency_sample_counts": {
+    "rules": {
+      "included_completed_cases": 3,
+      "failed_cases_without_latency": 0
+    },
+    "single": {
+      "included_completed_cases": 0,
+      "failed_cases_without_latency": 3
+    },
+    "multi": {
+      "included_completed_cases": 0,
+      "failed_cases_without_latency": 3
+    },
+    "auto": {
+      "included_completed_cases": 1,
+      "failed_cases_without_latency": 2
+    }
+  },
+  "measurement_notes": {
+    "cost": "usage-based run cost estimate; not an invoice",
+    "latency": "p95 uses end-to-end duration_ms from completed cases only; provider-only p95 is unavailable",
+    "sample_size": "three fixed synthetic cases; descriptive results only"
+  },
+  "auto_routes": [
+    {
+      "case_id": "normal_slow_sql",
+      "selected_route": "rules",
+      "fallback_route": null,
+      "evaluation_status": "complete",
+      "failures": []
+    },
+    {
+      "case_id": "missing_pool_evidence",
+      "selected_route": "single",
+      "fallback_route": "rules",
+      "evaluation_status": "failed",
+      "failures": [
+        "DuplicateBudgetRequest"
+      ]
+    },
+    {
+      "case_id": "contradictory_payment",
+      "selected_route": "single",
+      "fallback_route": "rules",
+      "evaluation_status": "failed",
+      "failures": [
+        "DuplicateBudgetRequest"
+      ]
+    }
+  ],
+  "conclusion": "三案中 multi 的完成样本不足；全案分母计入失败后，completed-only 高分不能证明 multi 优于 single。",
+  "scope": "仅离线重算原始报告的 per-case 评分；未修改原报告、ledger 或 checkpoint，未发送 provider 请求。",
+  "actual_run_cost_usd": 0.0785934,
+  "run_reserve_usd": 0.4,
+  "project_cap_usd": 1.0,
+  "source_artifact_status": "original report retained locally; not published",
+  "scorer_sha256": "9356de4b5d31ba37714d54e912806543f335dcb4a5d97269260aab516674a146"
+}
