@@ -102,10 +102,15 @@ def _usage_int(usage: dict[str, Any], field: str) -> int:
 
 
 def _rules_prediction(live_report: dict[str, Any]) -> dict[str, Any]:
-    return {"root_causes": live_report["root_causes"],
-        "evidence_by_root": {item["id"]: [row["record_id"] for row in item.get("support", [])]
-            for item in live_report["hypotheses"] if item["id"] in live_report["root_causes"]},
-        "evidence_ids": [ref["record_id"] for ref in live_report["evidence_refs"]],
+    roots = live_report["root_causes"]
+    evidence_by_root = {item["id"]: list(dict.fromkeys(row["record_id"]
+            for row in item.get("support", []) if isinstance(row.get("record_id"), str)))[:8]
+        for item in live_report["hypotheses"] if item["id"] in roots}
+    evidence_ids = list(dict.fromkeys(ref for cause in roots
+        for ref in evidence_by_root.get(cause, [])))[:16]
+    return {"root_causes": roots,
+        "evidence_by_root": evidence_by_root,
+        "evidence_ids": evidence_ids,
         "withheld_claims": [], "status": live_report["status"]}
 
 

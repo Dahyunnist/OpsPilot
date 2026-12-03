@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_rules_evidence_scope_offline_verification",
+  "created_at_utc": "2026-12-03T13:53:46Z",
+  "status": "passed",
+  "model_calls": 0,
+  "frozen_snapshot_only": true,
+  "change": {
+    "previous_behavior": "rules prediction listed every evidence record in the incident window",
+    "new_behavior": "list only records supporting predicted roots; deduplicate; cap 8 per root and 16 total"
+  },
+  "cases": [
+    {
+      "case_id": "normal_slow_sql",
+      "snapshot_sha256": "d450db5fc6851dabf7d732cd07ea7e229a872c76e29cfc39a3add2466749c9d8",
+      "predicted_evidence_count": 2,
+      "evidence_precision": 0.5,
+      "evidence_recall": 1.0,
+      "model_calls": 0
+    },
+    {
+      "case_id": "missing_pool_evidence",
+      "snapshot_sha256": "d244e00980dfb160831df77ae187208c186a4ba0489831d1b4bda81ef68bbbe7",
+      "predicted_evidence_count": 0,
+      "evidence_precision": 0.0,
+      "evidence_recall": 0.0,
+      "model_calls": 0
+    },
+    {
+      "case_id": "contradictory_payment",
+      "snapshot_sha256": "de76add2b1dc15e4da2207632d44e5cfa4c849abe9a82604a34cfc49423ba813",
+      "predicted_evidence_count": 0,
+      "evidence_precision": 0.0,
+      "evidence_recall": 0.0,
+      "model_calls": 0
+    }
+  ],
+  "interpretation": "Offline only. The two intentionally insufficient/conflicted snapshots remain abstentions. This does not rerun or replace paid strategy scores."
+}

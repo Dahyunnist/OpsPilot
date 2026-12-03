@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from opspilot.strategy_eval import (STRATEGIES, evaluate_snapshot, failure_outcome_counts,
-    score_case, summarize_cases)
+    score_case, summarize_cases, _rules_prediction)
 from opspilot.model_client import ModelError, redact
 from scripts.evaluate_agents import BudgetLimitExceeded
 from unittest.mock import patch
@@ -43,6 +43,29 @@ def rec(source: str, record_id: str, timestamp: str, service: str, attrs: dict, 
 
 
 class StrategyEvaluationTests(unittest.TestCase):
+    def test_rules_evidence_ids_include_only_root_support_and_respect_bounds(self) -> None:
+        live_report = {
+            "root_causes": ["slow_database_query", "database_pool_exhaustion"],
+            "hypotheses": [
+                {"id": "slow_database_query", "support": [
+                    {"record_id": "trace-1"}, {"record_id": "metric-1"}, {"record_id": "trace-1"},
+                ]},
+                {"id": "database_pool_exhaustion", "support": [
+                    {"record_id": f"pool-{index}"} for index in range(10)
+                ]},
+                {"id": "unpredicted_cause", "support": [{"record_id": "unrelated"}]},
+            ],
+            "evidence_refs": [{"record_id": "unrelated"}],
+            "status": "concluded",
+        }
+
+        prediction = _rules_prediction(live_report)
+
+        self.assertEqual(["trace-1", "metric-1"], prediction["evidence_by_root"]["slow_database_query"])
+        self.assertEqual(8, len(prediction["evidence_by_root"]["database_pool_exhaustion"]))
+        self.assertEqual(10, len(prediction["evidence_ids"]))
+        self.assertNotIn("unrelated", prediction["evidence_ids"])
+
     def snapshot(self) -> dict:
         return {
             "metrics": {"records": [
