@@ -78,3 +78,27 @@ def test_public_summary_keeps_old_metrics_bound_to_v1_after_v2_fix():
     assert report["version_comparison"]["baseline_generator_version"] == "opspilot-synthetic-snapshot-v1"
     assert report["version_comparison"]["current_generator_version"] == SYNTHETIC_GENERATOR_VERSION
     assert report["not_agent_accuracy"] is True
+
+
+def test_latest_quantitative_summary_is_synthetic_only_and_reports_full_metrics():
+    report_path = Path(__file__).resolve().parents[1] / "reports/op2-synthetic-contract-rules-20261203.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    summary = report["summary"]
+    assert report["status"] == "completed"
+    assert report["evaluation_scope"] == "scenario-generated synthetic contract"
+    assert report["snapshot_count"] == 26
+    assert report["host_compose_cases"] == 0
+    assert report["model_calls"] == 0
+    assert report["not_agent_accuracy"] is True
+    assert summary["per_class"]["determinable"]["exact_root_set_count"] == 4
+    assert summary["per_class"]["determinable"]["abstention_count"] == 16
+    assert summary["per_class"]["determinable"]["wrong_root_case_count"] == 0
+    assert summary["per_class"]["insufficient"]["correct_abstention_count"] == 6
+    assert summary["root_precision"] == 1.0
+    assert summary["root_recall"] == pytest.approx(4 / 21)
+    assert summary["evidence_precision"] == pytest.approx(37 / 39)
+    assert summary["evidence_recall"] == 1.0
+    assert summary["rules_p95_ms"] > 0
+    serialized = report_path.read_text(encoding="utf-8").lower()
+    assert "root_causes" not in serialized
+    assert "expected_evidence" not in serialized

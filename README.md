@@ -4,9 +4,9 @@
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
 |---|---:|---:|---|---|
-| 可判定 | 20 | 0/20 case-bound snapshots | v2 rules-only 合成合同 exact root set 4/20，弃答 16/20，错误根因 0/20 | 不是 Agent 准确率、Compose 复验或生产证据 |
-| 证据不足 | 6 | 0/6 case-bound snapshots | 不足证据合同正确弃答 6/6；另有来源故障宿主证据，但未组成绑定快照矩阵 | 模型策略未运行 |
-| 总计 | 26 | 0/26 case-bound snapshots | 冻结目录 SHA-256 见 `reports/op2-case-catalog-rules-contract.json`；v1/v2 合同摘要见 `reports/op2-synthetic-contract-rules-20261202.json` | 模型模式未运行 |
+| 可判定 | 20 | 0/20 case-bound snapshots | rules-only synthetic v2：exact root set 4/20（20%）；root P/R 1.000/0.190；evidence P/R 0.949/1.000；弃答 16/20；错根因 0；P95 0.0031 ms | 不是 Agent 准确率、Compose 复验或生产证据 |
+| 证据不足 | 6 | 0/6 case-bound snapshots | 正确弃答 6/6；错误断言 0/6；来源故障宿主证据未组成绑定快照矩阵 | 模型策略未运行 |
+| 总计 | 26 | 0/26 case-bound snapshots | 冻结目录 SHA-256 见 `reports/op2-case-catalog-rules-contract.json`；12-03 复算见 `reports/op2-synthetic-contract-rules-20261203.json` | 模型模式未运行 |
 
 部分故障来源已有独立 Compose 证据，但没有形成 26 案逐案绑定快照，因此不计入矩阵覆盖。合成 v2 评分由注入配置生成快照后运行真实 rules-only investigator；scorer 才读取 gold。详见 [OP-1 执行就绪审计](reports/op1-case-execution-readiness.json)、[六案 Compose 汇总](reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json) 和 [OP-1 阶段记录](docs/learning/stage-OP1.md)。
 
@@ -16,7 +16,7 @@ Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实�
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-2026-12-03 复核确认已批准的三份快照哈希与当前文件 3/3 匹配。既有三案四策略报告均为 partial；历史请求可通过 run ID 与 payload 元数据关联到项目账本。用户宿主报告新鲜余额/模型预检通过，但没有可绑定 run ID 的机器可读证据文件。新计划 [待审阅三案计划](reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json) 已冻结三案、四策略和预算上限，状态为 blocked、不可执行；待用户确认计划 SHA，并补齐新鲜预检证据。未发新推理请求。26 案完整矩阵仍缺逐案快照与 Agent 评测。
+2026-12-03 复核确认计划 [三案四策略计划](reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json) SHA 已由用户确认。需先运行 `scripts/run_op3_three_case_preflight.ps1`，生成仓库外、绑定 run ID 与计划 SHA 的机器证据；仍未发新推理请求。三案四策略历史报告均为 partial。26 案完整模型矩阵仍缺逐案快照与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 

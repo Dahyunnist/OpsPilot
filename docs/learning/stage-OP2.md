@@ -174,3 +174,9 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 本地 gold-blind agent 输出结束后，再由 scorer 对齐 17 个预期根因假设：16 个置信度为 medium、1 个为 low；14/17 的独立来源数少于 2，12/17 的支持信号数少于 2，未发现反证。现行规则要求至少两个独立来源和两个支持信号才给高置信结论。失败集中反映合成快照支持信号不足，不是错误根因误报；没有证据支持放宽规则门槛，因此保留弃答。该复跑只覆盖目录生成的 synthetic contract，不能证明宿主 Compose 表现。
 
 组件敏感性诊断见 `docs/learning/op2-rule-gate-ablation.md`：同一 26 案快照逐项关闭来源独立性、支持信号、反证门槛。仅去来源门槛增加 2 FP，未增加 TP；其余两项指标无变化。逐案报告留在本机 `.tmp`，未提交。
+
+## 2026-12-03 rules-only 公开指标复算
+
+从冻结 catalog 配置重新生成 v2 合成快照，运行 rules-only investigator，并由独立 scorer 评分；新脱敏摘要为 `reports/op2-synthetic-contract-rules-20261203.json`。20 个可判定案 exact root set 为 4/20（20%），根因 precision/recall 为 1.000/0.190476，证据 precision/recall 为 0.948718/1.000；16/20 弃答、错根因 0。6 个证据不足案正确弃答 6/6，错误断言 0。规则预测阶段 P95 为 0.0031 ms；不含读取、校验或评分时间。
+
+本报告范围仍是 scenario-generated synthetic contract：26 个输入快照、Compose 宿主证据 0、模型调用 0；不是 Agent 准确率或生产表现。该复算更新公开 README 指标，不替代 26 案 case-bound Compose 矩阵，也不完成 single/multi/auto 对照。

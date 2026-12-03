@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "artifact_type": "scenario_generated_synthetic_contract_score",
+  "evaluation_scope": "scenario-generated synthetic contract",
+  "data_classification": "synthetic scenario",
+  "metric_interpretation": "rules-only contract result; not agent accuracy or Compose/production evidence",
+  "not_agent_accuracy": true,
+  "status": "completed",
+  "generator_version": "opspilot-synthetic-snapshot-v2",
+  "source_config_bundle_sha256": "fe569d21158b1ce47e082a072d532f3f1ff26bdaf297d52a07585334d1b0ab1d",
+  "snapshot_bundle_sha256": "2bed01d6d36dfbe34efb68de6e5b4b264ce16c8e5b61b5ee5e4ea80a2081ff15",
+  "agent_output_sha256": "287a9bcfbfb8d1999e85458a795de435ed304ffb660bd3a6041daedf6141bf7f",
+  "snapshot_count": 26,
+  "snapshot_generation": "injection_config_only",
+  "failure_case_count": 16,
+  "host_compose_cases": 0,
+  "production_generalization_claim": false,
+  "model_calls": 0,
+  "summary": {
+    "case_count": 26,
+    "failure_case_count": 16,
+    "per_class": {
+      "determinable": {
+        "case_count": 20,
+        "exact_root_set_count": 4,
+        "exact_root_set_rate": 0.2,
+        "abstention_count": 16,
+        "abstention_rate": 0.8,
+        "wrong_root_case_count": 0,
+        "wrong_root_case_rate": 0.0
+      },
+      "insufficient": {
+        "case_count": 6,
+        "correct_abstention_count": 6,
+        "correct_abstention_rate": 1.0,
+        "false_claim_count": 0,
+        "false_claim_rate": 0.0
+      }
+    },
+    "determinable_count": 20,
+    "exact_root_set_count": 4,
+    "insufficient_count": 6,
+    "insufficient_abstention_count": 6,
+    "evidence_precision": 0.9487179487179487,
+    "evidence_recall": 1.0,
+    "root_precision": 1.0,
+    "root_recall": 0.19047619047619047,
+    "rules_p95_ms": 0.0031
+  },
+  "version_comparison": {
+    "baseline_generator_version": "opspilot-synthetic-snapshot-v2",
+    "baseline_metrics": {
+      "exact_root_set_count": 4,
+      "root_precision": 1.0,
+      "root_recall": 0.19047619047619047,
+      "evidence_precision": 0.9487179487179487,
+      "evidence_recall": 1.0,
+      "insufficient_abstention_count": 6
+    },
+    "baseline_per_class": {
+      "determinable": {
+        "case_count": 20,
+        "exact_root_set_count": 4,
+        "exact_root_set_rate": 0.2,
+        "abstention_count": 16,
+        "abstention_rate": 0.8,
+        "wrong_root_case_count": 0,
+        "wrong_root_case_rate": 0.0
+      },
+      "insufficient": {
+        "case_count": 6,
+        "correct_abstention_count": 6,
+        "correct_abstention_rate": 1.0,
+        "false_claim_count": 0,
+        "false_claim_rate": 0.0
+      }
+    },
+    "current_generator_version": "opspilot-synthetic-snapshot-v2",
+    "current_metrics": {
+      "exact_root_set_count": 4,
+      "root_precision": 1.0,
+      "root_recall": 0.19047619047619047,
+      "evidence_precision": 0.9487179487179487,
+      "evidence_recall": 1.0,
+      "insufficient_abstention_count": 6,
+      "per_class": {
+        "determinable": {
+          "case_count": 20,
+          "exact_root_set_count": 4,
+          "exact_root_set_rate": 0.2,
+          "abstention_count": 16,
+          "abstention_rate": 0.8,
+          "wrong_root_case_count": 0,
+          "wrong_root_case_rate": 0.0
+        },
+        "insufficient": {
+          "case_count": 6,
+          "correct_abstention_count": 6,
+          "correct_abstention_rate": 1.0,
+          "false_claim_count": 0,
+          "false_claim_rate": 0.0
+        }
+      }
+    }
+  }
+}
