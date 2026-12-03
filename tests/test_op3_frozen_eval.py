@@ -315,11 +315,19 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
     def test_preflight_cli_runs_without_execute_and_redacts_private_values_in_subprocess(self):
         root = Path(__file__).resolve().parents[1]
         env_path = str(root.parent / "private" / ".env")
-        fake_report = {"status": "preflight_passed", "provider_preflight": {
+        fake_report = {"status": "preflight_passed", "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+            "started_at": "2026-12-03T04:00:00+00:00", "provider_preflight": {
             "balance_available": True, "balance_currencies_available": ["CNY"],
             "inference_preflight": "GET /models succeeded", "fresh": True,
             "account_balance": "private-balance-sentinel"},
-            "frozen_dataset": {"case_count": 3}, "snapshot_hashes_verified": True,
+            "frozen_dataset": {"case_count": 3, "spec_sha256": "a" * 64},
+            "case_ids": ["normal_slow_sql", "missing_pool_evidence", "contradictory_payment"],
+            "case_sha256": {"normal_slow_sql": "b" * 64,
+                "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
+            "strategies": ["rules", "single", "multi", "auto"],
+            "max_run_reserve_usd": 0.0230226, "project_cap_usd": 0.6,
+            "request_plan": {"max_provider_requests": 18},
+            "snapshot_hashes_verified": True,
             "budget_gate": "passed", "budget": {"cumulative_worst_case_usd": 9876.54},
             "model": {"api_key": "private-key-sentinel"}}
         child = """
@@ -340,9 +348,16 @@ raise SystemExit(module.main())
             cwd=root, capture_output=True, text=True, timeout=10, check=False)
         self.assertEqual(0, result.returncode, result.stderr)
         output = json.loads(result.stdout)
-        self.assertEqual({"status": "preflight_passed", "balance_available": True,
+        self.assertEqual({"status": "preflight_passed", "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+            "observed_at": "2026-12-03T04:00:00+00:00", "balance_available": True,
             "cny_available": True, "model_list_ok": True, "fresh": True,
-            "snapshot_hashes_verified": True, "case_count": 3, "budget_gate": "passed",
+            "snapshot_hashes_verified": True, "case_count": 3,
+            "case_ids": ["normal_slow_sql", "missing_pool_evidence", "contradictory_payment"],
+            "snapshot_sha256": {"normal_slow_sql": "b" * 64,
+                "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
+            "dataset_spec_sha256": "a" * 64, "strategies": ["rules", "single", "multi", "auto"],
+            "max_run_reserve_usd": 0.0230226, "project_cap_usd": 0.6,
+            "max_provider_requests": 18, "budget_gate": "passed",
             "inference_calls": 0}, output)
         self.assertNotIn("private-balance-sentinel", result.stdout)
         self.assertNotIn("private-key-sentinel", result.stdout)
@@ -366,6 +381,16 @@ raise SystemExit(module.main())
         self.assertEqual({"status": "blocked", "reason_type": "RuntimeError",
             "inference_calls": 0}, json.loads(result.stderr))
         self.assertNotIn("private-key-sentinel", result.stderr)
+
+    def test_host_preflight_launcher_is_run_bound_and_never_enables_inference(self):
+        root = Path(__file__).resolve().parents[1]
+        launcher = (root / "scripts" / "run_op3_three_case_preflight.ps1").read_text(encoding="utf-8")
+        self.assertIn("$ExpectedRunId = \"a977d04e-0ed0-4d49-9e8b-ef65bbd45d07\"", launcher)
+        self.assertIn("$ExpectedPlanSha256 = \"693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27\"", launcher)
+        self.assertIn("--preflight-only", launcher)
+        self.assertIn("$env:TEMP", launcher)
+        self.assertIn("inference_calls = 0", launcher)
+        self.assertNotIn("--execute", launcher)
 
     def test_fixed_report_remains_partial_and_does_not_claim_strategy_gain(self):
         from pathlib import Path

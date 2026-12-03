@@ -766,12 +766,21 @@ def main() -> int:
     if args.preflight_only:
         provider = report.get("provider_preflight", {})
         safe_report = {"status": report.get("status"),
+            "run_id": report.get("run_id"),
+            "observed_at": report.get("started_at"),
             "balance_available": provider.get("balance_available") is True,
             "cny_available": "CNY" in provider.get("balance_currencies_available", []),
             "model_list_ok": provider.get("inference_preflight") == "GET /models succeeded",
             "fresh": provider.get("fresh") is True,
             "snapshot_hashes_verified": report.get("snapshot_hashes_verified") is True,
             "case_count": report.get("frozen_dataset", {}).get("case_count"),
+            "case_ids": report.get("case_ids", []),
+            "snapshot_sha256": report.get("case_sha256", {}),
+            "dataset_spec_sha256": report.get("frozen_dataset", {}).get("spec_sha256"),
+            "strategies": report.get("strategies", []),
+            "max_run_reserve_usd": report.get("max_run_reserve_usd"),
+            "project_cap_usd": report.get("project_cap_usd"),
+            "max_provider_requests": report.get("request_plan", {}).get("max_provider_requests"),
             "budget_gate": report.get("budget_gate"), "inference_calls": 0}
         print(json.dumps(safe_report, ensure_ascii=False, indent=2))
         return 0
