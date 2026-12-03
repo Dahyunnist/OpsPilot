@@ -385,8 +385,11 @@ raise SystemExit(module.main())
     def test_host_preflight_launcher_is_run_bound_and_never_enables_inference(self):
         root = Path(__file__).resolve().parents[1]
         launcher = (root / "scripts" / "run_op3_three_case_preflight.ps1").read_text(encoding="utf-8")
-        self.assertIn("$ExpectedRunId = \"a977d04e-0ed0-4d49-9e8b-ef65bbd45d07\"", launcher)
-        self.assertIn("$ExpectedPlanSha256 = \"693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27\"", launcher)
+        self.assertIn("[Parameter(Mandatory = $true)][string]$PlanPath", launcher)
+        self.assertIn("[Parameter(Mandatory = $true)][string]$ExpectedPlanSha256", launcher)
+        self.assertIn("$ExpectedRunId = [string]$Plan.run_id", launcher)
+        self.assertIn("$PlanHash -ne $ExpectedPlanSha256", launcher)
+        self.assertIn("$Plan.scope.reserve_ceiling_usd", launcher)
         self.assertIn("--preflight-only", launcher)
         self.assertIn("$env:TEMP", launcher)
         self.assertIn("inference_calls = 0", launcher)
