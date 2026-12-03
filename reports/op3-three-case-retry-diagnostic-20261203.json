@@ -50,7 +50,10 @@
     "provider_inference_calls": 0
   },
   "next_plan": {
-    "run_id": "pending",
+    "run_id": "13119a70-0487-4c3d-bda8-bd84e41e5db1",
+    "path": "reports/op3-three-case-payload-plan-13119a70-0487-4c3d-bda8-bd84e41e5db1.json",
+    "sha256": "da0442cfc48cffde44c7bf6150f32f83d7703687798a96691a157bcbefce54d2",
+    "status": "awaiting_fresh_host_preflight_and_user_confirmation",
     "confirmed_plan_sha256_required": true,
     "preflight_provider_request": "URLError in Codex process"
   },
