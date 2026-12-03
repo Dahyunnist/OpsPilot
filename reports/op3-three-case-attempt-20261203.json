@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_authorized_attempt_summary",
+  "status": "partial_blocked_before_provider_egress",
+  "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+  "confirmed_draft_plan_sha256": "693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27",
+  "execution_plan_sha256": "17cbf353cd15916e30cd6741742135c82a43f60891da9e8b7f29c5c4c96b5028",
+  "provider_preflight": {
+    "status": "passed",
+    "source_sha256": "d3eb5e6a3679224b01ec4f86ff9eeeeb955a0ee4871bc3da2c9a28ae47a9f497",
+    "inference_calls": 0
+  },
+  "scope": {
+    "case_ids": [
+      "normal_slow_sql",
+      "missing_pool_evidence",
+      "contradictory_payment"
+    ],
+    "strategies": ["rules", "single", "multi", "auto"],
+    "max_provider_requests": 18,
+    "run_reserve_ceiling_usd": 0.0230226,
+    "project_cap_usd": 0.6
+  },
+  "execution": {
+    "provider_request_attempts": 0,
+    "model_calls": 0,
+    "actual_run_cost_usd": 0.0,
+    "ledger_history_rewritten": false,
+    "run_summary_records_appended": 1
+  },
+  "prompt_contract_check": {
+    "reviewed_static_prompt_count": 15,
+    "current_static_prompt_count": 15,
+    "exact_hash_matches": 0,
+    "dynamic_adjudicator_check": "not_reached",
+    "result": "blocked_before_provider_request"
+  },
+  "strategy_outcomes": {
+    "rules": {
+      "status": "complete",
+      "completed_cases": 3,
+      "failed_cases": 0,
+      "model_calls": 0,
+      "exact_root_set_successes": 1,
+      "exact_root_set_rate": 0.3333333333333333,
+      "evidence_precision": 0.013452914798206279,
+      "evidence_recall": 1.0,
+      "local_p95_ms": 0.0056,
+      "provider_cost_usd": 0.0
+    },
+    "single": {
+      "status": "failed_before_egress",
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "model_calls": 0,
+      "failure_class": "static_prompt_hash_mismatch"
+    },
+    "multi": {
+      "status": "failed_before_egress",
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "model_calls": 0,
+      "failure_class": "static_prompt_hash_mismatch"
+    },
+    "auto": {
+      "status": "partial_rules_route_only",
+      "completed_cases": 1,
+      "failed_cases": 2,
+      "model_calls": 0,
+      "failure_class": "static_prompt_hash_mismatch",
+      "comparable_quality_metrics": false
+    }
+  },
+  "interpretation": "No external inference occurred. This is a blocked attempt, not a four-strategy model comparison. Rules and auto timing are local orchestration only."
+}

@@ -212,4 +212,10 @@ A2A 定向测试仍失败：临时 HTTP 服务绑定 `127.0.0.1` 成功，客户
 
 26 案四策略完整矩阵仍未完成：当前批准范围仅三份快照，另外 23 案没有可用于本矩阵的授权冻结输入；宿主 Compose 记录不能替代四策略 Agent 结果。规则合同夹具不计作 Agent 成绩。成本金额和账户余额不写入本次公开记录。
 
-计划 SHA 已由用户确认后，可在宿主 PowerShell 运行 `scripts/run_op3_three_case_preflight.ps1`。脚本先核计划 SHA 与 run ID，再只执行余额、模型目录、冻结哈希和本地 cap 预检；没有 `--execute`，推理调用固定为 0。机器证据写入系统临时目录，包含计划 SHA、观测时间、run ID、三个快照 SHA 和脱敏门禁状态，不含余额金额或累计消费。预检失败不会生成通过证据，也不会发送推理请求。该证据仍不授权执行；执行前须再次核验其 SHA、时效、预算门禁和已确认计划。
+计划 SHA 已由用户确认后，宿主 PowerShell 运行 `scripts/run_op3_three_case_preflight.ps1`。该脚本只执行余额、模型目录、冻结哈希和 cap 预检；模型调用为 0。机器证据写入系统临时目录，包含计划 SHA、观测时间、run ID、快照 SHA 和脱敏门禁状态。
+
+## 2026-12-03 三案四策略执行尝试被提示哈希门阻断
+
+新鲜预检证据、三案快照 SHA、执行计划 SHA、时效和 cap 均通过。执行器随后对照已批准的 payload review；15 个静态提示里，当前生成版本与已审阅版本 0 项精确哈希匹配。静态提示验证拒绝了 Single、Multi 和 Auto 的模型升级路径，拒绝发生在 provider 调用前。运行报告状态为 `partial`：规则路完成 3/3，exact root set 1/3；Single 0/3、Multi 0/3，Auto 仅 1/3 规则路径完成。`provider_request_attempts=0`、`model_calls=0`、本次新增费用为 0。摘要见 `reports/op3-three-case-attempt-20261203.json`；详细输出保存在本地忽略目录，不发布 gold 或私有账本信息。
+
+调查确认当前 system prompt 哈希与已审阅 Single prompt 一致，但三个案例的 user payload 哈希都不一致；新的离线 prompt review 对 15 项静态请求也均未匹配旧 review。不能证明出站内容仍与原批准提示相同，因此不重试、不替换批准内容、不创建新的付费计划。修复提示契约后须重新冻结精确 payload、做新鲜余额/预算预检，并再获该新计划 SHA 确认。运行器仅向本地账本追加一条零请求 run-summary，原有账本行未改写；该账本变更不进入提交。

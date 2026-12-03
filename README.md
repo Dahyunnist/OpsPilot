@@ -12,7 +12,7 @@
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 
-Single/multi/auto 的真实模型评测暂停，预算与后续余额未核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+2026-12-03 三案四策略评测尝试通过新鲜余额、模型目录、快照和预算预检，但在 provider 请求前被精确提示哈希门拒绝：批准审阅的 15 个静态提示与当前生成的 15 个提示 0 项匹配。provider 请求和模型调用均为 0，实际新增费用为 0；报告见[脱敏运行摘要](reports/op3-three-case-attempt-20261203.json)。规则路完成 3/3；Single/Multi 均 0/3，Auto 仅 1/3 规则路完成，不能构成四策略模型对照。新提示内容未获原提示哈希覆盖，因此不重试、不重建付费计划。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
