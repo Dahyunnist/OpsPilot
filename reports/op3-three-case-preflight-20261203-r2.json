@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_preflight_retry_summary",
+  "status": "blocked",
+  "created_at_utc": "2026-12-03T05:28:36Z",
+  "run_id": "60818099-5363-4b11-a334-ab8389686ee3",
+  "execution_plan_sha256": "8d9b4ab1f1f5813180a03062f7056a802a9d71273762c32430be2bdc6ab6d34a",
+  "scope": {
+    "case_ids": [
+      "normal_slow_sql",
+      "missing_pool_evidence",
+      "contradictory_payment"
+    ],
+    "strategies": ["rules", "single", "multi", "auto"],
+    "max_provider_requests": 18,
+    "run_reserve_ceiling_usd": 0.0230226,
+    "project_cap_usd": 0.6
+  },
+  "authorization": {
+    "scope_authorized": true,
+    "exact_plan_sha256_confirmed": false
+  },
+  "preflight": {
+    "status": "blocked",
+    "failure_type": "URLError",
+    "fresh_balance_verified": false,
+    "snapshot_hashes_verified": false,
+    "model_list_verified": false
+  },
+  "execution": {
+    "inference_calls": 0,
+    "model_calls": 0,
+    "inference_cost_usd": 0.0
+  },
+  "interpretation": "The local zero-inference preflight could not reach the provider. No model evaluation ran. Do not treat this plan as preflighted or execute it until fresh checks and exact-plan approval pass."
+}
