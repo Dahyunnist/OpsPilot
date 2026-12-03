@@ -1,9 +1,18 @@
-"""Create and validate synthetic OP-4 rollback dry-run demo artifacts."""
+"""Run an isolated, synthetic OP-4 approval and rollback dry-run demo."""
 from __future__ import annotations
+
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 from pathlib import Path
+import sys
 import uuid
+
+from opspilot import action_cli
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def build_report() -> dict:
@@ -34,14 +43,63 @@ def validate_result(report: dict, result: dict, event: dict) -> None:
         raise ValueError("audit event binding or external-call count invalid")
 
 
+def run_demo(output_root: Path) -> dict:
+    output_root = output_root.resolve()
+    allowed_root = (ROOT / ".tmp").resolve()
+    if output_root != allowed_root and allowed_root not in output_root.parents:
+        raise ValueError("demo output must stay inside repository .tmp")
+    run_dir = output_root / f"op4-demo-{uuid.uuid4().hex}"
+    state_dir = run_dir / "state"
+    approval_dir = state_dir / "approvals"
+    report_path = run_dir / "investigation.json"
+    key_path = state_dir / "approval.key"
+    audit_path = state_dir / "audit.jsonl"
+    run_dir.mkdir(parents=True)
+    report = build_report()
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    original_paths = action_cli.KEY_PATH, action_cli.APPROVAL_DIR, action_cli.AUDIT_PATH
+    action_cli.KEY_PATH, action_cli.APPROVAL_DIR, action_cli.AUDIT_PATH = key_path, approval_dir, audit_path
+    try:
+        approve_args = ["approve", "--case-id", report["incident_id"], "--action", "rollback_release",
+            "--target", "orders", "--environment", "test", "--actor-id", "local-release-manager",
+            "--identity-mode", "local-test", "--investigation-report", str(report_path)]
+        if action_cli.main(approve_args) != 0:
+            raise RuntimeError("approval rejected; no dry-run performed")
+        tickets = list(approval_dir.glob("*.json"))
+        if len(tickets) != 1:
+            raise RuntimeError("expected one isolated approval ticket")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = action_cli.main(["dry-run", "--approval-file", str(tickets[0]),
+                "--investigation-report", str(report_path), "--environment", "test", "--dry-run",
+                "--actor-id", "local-release-manager", "--identity-mode", "local-test"])
+        if code != 0:
+            raise RuntimeError("isolated dry-run rejected")
+        result = json.loads(stdout.getvalue())
+        events = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+        event = next((item for item in reversed(events) if item.get("event_type") == "dry_run_completed"), None)
+        if event is None:
+            raise RuntimeError("isolated dry_run_completed event missing")
+        validate_result(report, result, event)
+        return {"status": "verified_simulated_only", "case_id": report["incident_id"],
+            "run_id": report["run_id"], "external_calls": 0, "external_writes": 0,
+            "real_environment_verified": False, "artifacts_directory": str(run_dir)}
+    finally:
+        action_cli.KEY_PATH, action_cli.APPROVAL_DIR, action_cli.AUDIT_PATH = original_paths
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, required=True)
+    parser = argparse.ArgumentParser(description="Run isolated synthetic OP-4 approval dry-run")
+    parser.add_argument("--output-root", type=Path, default=ROOT / ".tmp")
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(build_report(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"status": "synthetic_report_created", "model_calls": 0}))
-    return 0
+    try:
+        print(json.dumps(run_demo(args.output_root), ensure_ascii=False))
+        return 0
+    except (RuntimeError, ValueError, OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "blocked", "reason": str(exc), "external_calls": 0}, ensure_ascii=False), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
