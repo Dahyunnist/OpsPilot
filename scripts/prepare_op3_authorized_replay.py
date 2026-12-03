@@ -80,20 +80,33 @@ def _validate_preflight_report(report: dict[str, object], now: datetime | None =
 
 
 def prepare(preflight_report: Path, run_id: str | None = None,
-        confirmed_draft_sha256: str = CONFIRMED_DRAFT_SHA256) -> dict[str, object]:
+        confirmed_draft_sha256: str = CONFIRMED_DRAFT_SHA256,
+        draft_plan_path: Path = DRAFT_PLAN) -> dict[str, object]:
     preflight_report = preflight_report.resolve()
+    draft_plan_path = draft_plan_path.resolve()
     try:
         report = json.loads(preflight_report.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("provider preflight report is unreadable") from exc
 
-    draft_bytes = DRAFT_PLAN.read_bytes()
+    draft_bytes = draft_plan_path.read_bytes()
     if hashlib.sha256(draft_bytes).hexdigest() != confirmed_draft_sha256:
         raise ValueError("confirmed draft plan hash differs")
     draft = json.loads(draft_bytes)
     run_id = run_id or draft.get("run_id")
     if draft.get("run_id") != run_id or draft.get("executable") is not False:
         raise ValueError("confirmed draft plan run ID or state differs")
+    draft_scope = draft.get("scope", {})
+    if (draft.get("artifact_type") != "op3_three_case_payload_plan_pending_review"
+            or not isinstance(draft_scope, dict)
+            or draft_scope.get("dataset_spec_sha256") != report.get("dataset_spec_sha256")
+            or draft_scope.get("case_ids") != report.get("case_ids")
+            or draft_scope.get("snapshot_sha256") != report.get("snapshot_sha256")
+            or draft_scope.get("strategies") != report.get("strategies")
+            or draft_scope.get("max_provider_requests") != 18
+            or draft_scope.get("reserve_ceiling_usd") != float(FIXED_WORST_CASE_USD)
+            or draft_scope.get("project_cap_usd") != CAP_USD):
+        raise ValueError("confirmed draft plan scope differs from the frozen preflight")
     if report.get("run_id") != draft.get("run_id") or report.get("plan_sha256") != confirmed_draft_sha256:
         raise ValueError("provider evidence is not bound to the confirmed draft plan")
 
@@ -170,7 +183,7 @@ def prepare(preflight_report: Path, run_id: str | None = None,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "run_id": run_id,
         "confirmed_draft_plan": {
-            "path": relative(DRAFT_PLAN),
+            "path": relative(draft_plan_path),
             "sha256": confirmed_draft_sha256,
         },
         "planned_output": relative(output),
@@ -275,12 +288,13 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider-preflight-report", type=Path, required=True)
+    parser.add_argument("--draft-plan", type=Path, default=DRAFT_PLAN)
     parser.add_argument("--run-id")
     parser.add_argument("--confirmed-draft-plan-sha256", default=CONFIRMED_DRAFT_SHA256)
     args = parser.parse_args()
     try:
         print(json.dumps(prepare(args.provider_preflight_report, args.run_id,
-            args.confirmed_draft_plan_sha256), ensure_ascii=False, indent=2))
+            args.confirmed_draft_plan_sha256, args.draft_plan), ensure_ascii=False, indent=2))
     except Exception as exc:
         print(json.dumps({"status": "plan_preparation_failed", "error": type(exc).__name__,
             "inference_calls": 0}, ensure_ascii=False), file=sys.stderr)
