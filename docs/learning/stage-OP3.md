@@ -195,3 +195,13 @@ OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `co
 公共 v2 跨格式回归 15 项、14 个子场景通过；OP manifest 成本回归 8 项、10 个子场景通过；共享 run manifest 纯静态回归 10 项通过、1 项因读取 gold 的宿主快照验证而未运行；OP builder/no-model 定向回归 2 项、11 个子场景通过。投影保留 null/status/blocker，成本与 budget spend 均标 blocked；source failure 保持 public `status=blocked`，原始失败态留在 `source_status`。不同步写零成本。
 
 A2A 定向测试仍失败：临时 HTTP 服务绑定 `127.0.0.1` 成功，客户端连接收到 `PermissionError / WinError 10013`；独立本机 socket 探针复现同一连接拒绝。MCP `test_live_mcp_exposes_only_read_tools` 20 秒无结果；10 秒 faulthandler 栈停在 Windows asyncio Proactor 初始化 `_fallback_socketpair` 的 `accept`，未进入 MCP 工具枚举。测试未跳过、未标为通过；归因为当前 Windows 运行环境的 loopback/socketpair 限制，需在用户普通主机重跑。测试文件保持原样。
+
+## 2026-12-03 三案授权、记账关联与矩阵状态
+
+授权 replay plan 中三份快照的 SHA-256 均与当前冻结文件匹配（3/3）；只比较摘要，未输出或发送快照内容。历史 r2/r3 报告均为 `partial`。其账本请求记录可按 run ID、case ID、prompt SHA 与 token budget 全量关联；分别关联 9/9 与 4/4 条请求记录。fixed 报告仍为 `partial`，本报告自身没有新推理调用。
+
+新报告将逐条写入 `evaluation_run_id`；只有计入本次账本的请求才带 `ledger_run_id`、`request_scope` 和 `charged_in_this_run`。预算拦截、重复请求拒绝和 checkpoint 复用明确标为本次未计费，避免把评测状态误当账单记录。回归覆盖计费完成、请求失败、预算拒绝和 checkpoint 复用。
+
+本次运行只尝试免费余额/模型目录预检。Windows socket 权限拒绝连接，未取得供应商余额或模型目录响应；未发推理请求。当前 cap 门禁可覆盖三案预留，但实时余额未验证，因此不重放任何请求。历史 partial 结果及失败状态保留。
+
+26 案四策略完整矩阵仍未完成：当前批准范围仅三份快照，另外 23 案没有可用于本矩阵的授权冻结输入；宿主 Compose 记录不能替代四策略 Agent 结果。规则合同夹具不计作 Agent 成绩。成本金额和账户余额不写入本次公开记录。

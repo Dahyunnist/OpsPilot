@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 import json
 import hashlib
+import subprocess
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,12 +16,32 @@ from scripts.evaluate_op2_frozen import (STRATEGIES as RUNNER_STRATEGIES, _load_
     _load_request_checkpoints, _prior_completed_requests, _prior_subset_spend,
     _refuse_unavailable_paid_response, _check_prior_paid_replay_key, _total_cap_covers,
     _planned_requests, _validate_new_run_id, _validate_prompt_payload,
-    AUTHORIZATION_SCOPE,
+    _bind_request_audit_scope, AUTHORIZATION_SCOPE,
     FROZEN_LIVE_CASES, PriorPaidResponseUnavailable, _validate_authorized_retest_plan, main, run)
 from scripts.evaluate_agents import BudgetLimitExceeded, DuplicateBudgetRequest, RunBudget
 
 
 class FrozenOp3EvaluationTests(unittest.TestCase):
+    def test_request_audit_binds_charges_to_ledger_run_without_marking_reuse_as_charged(self):
+        run_id = "run-123"
+        completed = _bind_request_audit_scope({"status": "completed", "case_id": "synthetic-1"}, run_id)
+        self.assertEqual(run_id, completed["evaluation_run_id"])
+        self.assertEqual(run_id, completed["ledger_run_id"])
+        self.assertEqual(run_id, completed["request_scope"])
+        self.assertEqual("charged_in_this_run", completed["ledger_attribution"])
+
+        failed_request = _bind_request_audit_scope({"status": "failed_or_blocked",
+            "error_type": "ModelError"}, run_id)
+        self.assertEqual(run_id, failed_request["ledger_run_id"])
+
+        budget_block = _bind_request_audit_scope({"status": "failed_or_blocked",
+            "error_type": "BudgetLimitExceeded"}, run_id)
+        reused = _bind_request_audit_scope({"status": "reused_checkpoint"}, run_id)
+        for row in (budget_block, reused):
+            self.assertIsNone(row["ledger_run_id"])
+            self.assertNotIn("request_scope", row)
+            self.assertEqual("not_charged_in_this_run", row["ledger_attribution"])
+
     def test_run_budget_keeps_caller_supplied_run_identity(self):
         with TemporaryDirectory() as temp:
             run_id = "076b2ef2-4e61-4d65-9622-ecaab02268d1"
@@ -313,8 +334,9 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         self.assertEqual("partial", audit["evaluation_status"])
         self.assertEqual("df44a763fb8ea44762b8f97cf766d64414937a92be7c982d470a2d50807317bb",
             audit["source_report_sha256"])
-        self.assertEqual(hashlib.sha256((root / "opspilot" / "strategy_eval.py").read_bytes()).hexdigest(),
-            audit["scorer_sha256"])
+        historical_scorer = subprocess.check_output(["git", "show",
+            "f1fe72dffdc5948200c9a631eac0f45a8b060cf5:opspilot/strategy_eval.py"], cwd=root)
+        self.assertEqual(hashlib.sha256(historical_scorer).hexdigest(), audit["scorer_sha256"])
         self.assertEqual(3, audit["case_count"])
         self.assertEqual(17, audit["provider_request_attempts"])
         self.assertEqual(18, audit["max_provider_requests"])

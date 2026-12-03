@@ -84,6 +84,21 @@ def _request_key(case_id: str, system_sha256: str, user_sha256: str, token_budge
     return case_id, system_sha256, user_sha256, token_budget
 
 
+def _bind_request_audit_scope(item: dict[str, Any], run_id: str) -> dict[str, Any]:
+    """Bind public request audit rows to their evaluation and charged ledger run."""
+    bound = {**item, "evaluation_run_id": run_id}
+    status = bound.get("status")
+    error_type = bound.get("error_type")
+    charged = status == "completed" or (status == "failed_or_blocked"
+        and error_type not in {"BudgetLimitExceeded", "DuplicateBudgetRequest"})
+    if charged:
+        bound.update({"ledger_run_id": run_id, "request_scope": run_id,
+            "ledger_attribution": "charged_in_this_run"})
+    else:
+        bound.update({"ledger_run_id": None, "ledger_attribution": "not_charged_in_this_run"})
+    return bound
+
+
 def _prior_reports(output: Path) -> list[Path]:
     return sorted(path for path in (ROOT / "reports").glob("op3-op2-*.json")
         if path.resolve() != output.resolve())
@@ -694,7 +709,8 @@ def run(output: Path, case_ids: list[str] | None = None,
         "request_checkpoint": checkpoint_path.resolve().relative_to(ROOT.resolve()).as_posix(),
         "provider_response_metadata": sorted(provider_response_metadata.values(),
             key=lambda item: (item["case_id"], item["system_sha256"], item["user_payload_sha256"])),
-        "request_payload_audit": [*prior_request_audit, *request_audit], "per_case": scored_cases,
+        "request_payload_audit": [*prior_request_audit,
+            *(_bind_request_audit_scope(item, budget.run_id) for item in request_audit)], "per_case": scored_cases,
         "strategy_summary": summarize_cases(scored_cases),
         "interpretation": "评估哈希校验通过的三份合成冻结快照；独立问题随案例记录，策略接收同一遥测快照，gold 仅用于本地评分。保留请求哈希、时间、模型响应元数据、token 费用与原始非敏感 JSON 响应检查点。本三案小样本不代表泛化或策略整体优劣。"}
     output.parent.mkdir(parents=True, exist_ok=True)
