@@ -73,6 +73,26 @@ class StrategyEvaluationTests(unittest.TestCase):
         self.assertGreater(report["strategies"]["multi"]["provider_rate_estimate_usd"], 0)
         self.assertTrue(all("lab-pool-01" not in json.dumps(call[1]) for call in model.calls))
 
+    def test_multi_adjudicator_receives_allowlisted_candidates_and_cited_records(self) -> None:
+        model = FakeChatModel()
+        gate = lambda operation, instance, system, user, budget: operation(
+            instance, system, user, budget
+        )
+
+        evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
+
+        _, payload = next(call for call in model.calls
+                          if call[0].startswith("You are an adversarial incident adjudicator"))
+        self.assertEqual(
+            {"database_pool_exhaustion"},
+            {row["id"] for row in payload["admissible_candidates"]},
+        )
+        catalog = {row["record_id"]: row for row in payload["evidence_catalog"]}
+        self.assertEqual({"m0", "m1", "l1"}, set(catalog))
+        self.assertEqual("metrics", catalog["m1"]["source"])
+        self.assertEqual("logs", catalog["l1"]["source"])
+        self.assertNotIn("truth", payload)
+
     def test_ungrounded_or_single_source_model_claim_is_withheld(self) -> None:
         class GuessModel(FakeChatModel):
             def complete(self, system: str, user: str, _budget: int) -> dict:
@@ -309,7 +329,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(sorted(budgets), [320, 320, 640, 640])
+        self.assertEqual(sorted(budgets), [512, 512, 1024, 1024])
         self.assertEqual(multi["model_calls"], 4)
         self.assertEqual(multi["fallback_route"], "rules")
         self.assertEqual(multi["evaluation_status"], "failed")
@@ -356,7 +376,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(sorted(budgets), [320, 320, 512, 640])
+        self.assertEqual(sorted(budgets), [512, 512, 512, 1024])
         self.assertEqual(multi["model_calls"], 4)
         self.assertEqual(multi["evaluation_status"], "complete")
         self.assertIsNone(multi["fallback_route"])
@@ -375,7 +395,7 @@ class StrategyEvaluationTests(unittest.TestCase):
         lock = threading.Lock()
 
         def gate(operation, instance, system, user, budget):
-            if budget > 320:
+            if budget > 512:
                 with lock:
                     retries_denied.append(budget)
                 raise BudgetLimitExceeded("ledger cap")
@@ -383,7 +403,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(retries_denied, [640, 640])
+        self.assertEqual(retries_denied, [1024, 1024])
         self.assertEqual(multi["model_calls"], 2)
         self.assertEqual(multi["fallback_route"], "rules")
         self.assertEqual(multi["evaluation_status"], "failed")

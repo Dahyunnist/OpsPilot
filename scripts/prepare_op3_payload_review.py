@@ -144,7 +144,8 @@ def prepare_payload_review() -> dict[str, Any]:
         "dynamic_adjudicator_templates": dynamic_entries,
         "dynamic_adjudicator_contract": {
             "user_payload_sha256": "response-dependent; recorded in run audit before each adjudicator request",
-            "user_payload_fields": ["experts", "all_evidence_ids"],
+            "user_payload_fields": ["experts", "admissible_candidates", "evidence_catalog"],
+            "evidence_catalog": "only cited expert records and rule-supported candidate records, copied from the frozen synthetic snapshots",
             "evidence_ids": "exact IDs from the corresponding frozen snapshot",
             "expert_outputs": "source-isolated outputs sanitized by evaluator; cited IDs validated against the frozen snapshot",
             "gold_or_private_data": "not included; evaluator rejects gold keys and records outside the frozen snapshot",

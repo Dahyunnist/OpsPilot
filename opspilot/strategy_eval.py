@@ -204,7 +204,7 @@ def _multi(live_report: dict[str, Any], records_by_source: dict[str, list[dict[s
            model: ChatModel, call_gate: Callable[..., dict[str, Any]], token_budget: int,
            retry_truncated: bool = True
            ) -> tuple[dict[str, Any], dict[str, int], list[str], list[dict[str, Any]]]:
-    specialist_budget = max(128, min(320, token_budget // 5))
+    specialist_budget = max(256, min(512, token_budget // 4))
     findings = []
     error_traces: list[dict[str, Any]] = []
     usage_totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
@@ -229,17 +229,49 @@ def _multi(live_report: dict[str, Any], records_by_source: dict[str, list[dict[s
             "withheld_claims": [], "status": "incomplete"}, usage_totals, ["NoEvidenceSources"],
             [{"category": "input", "code": "no_evidence_sources", "retryable": False}])
     findings.sort(key=lambda item: item["source"])
-    evidence_by_id = {row["record_id"]: row["source"] for rows in records_by_source.values() for row in rows}
+    cited_ids = {
+        record_id
+        for finding in findings
+        for hypothesis in finding.get("hypotheses", [])
+        for record_id in hypothesis.get("evidence_ids", [])
+    }
+    support_map = _support_map(live_report)
+    hypotheses_by_id = {item["id"]: item for item in live_report.get("hypotheses", [])}
+    cause_titles = dict(CAUSES)
+    admissible_candidates = [
+        {"id": cause_id, "title": cause_titles[cause_id],
+         "supporting_record_ids": sorted(support_map.get(cause_id, {}))}
+        for cause_id in live_report.get("root_causes", [])
+        if cause_id in CAUSE_IDS
+        and hypotheses_by_id.get(cause_id, {}).get("confidence") == "high"
+        and not hypotheses_by_id.get(cause_id, {}).get("against")
+    ]
+    candidate_evidence_ids = {
+        record_id
+        for candidate in admissible_candidates
+        for record_id in candidate["supporting_record_ids"]
+    }
+    catalog_ids = cited_ids | candidate_evidence_ids
+    evidence_catalog = [
+        {key: row.get(key) for key in
+         ("source", "record_id", "timestamp", "service", "trace_id", "attributes", "raw")}
+        for rows in records_by_source.values()
+        for row in rows
+        if row.get("record_id") in catalog_ids
+    ][:64]
     cross_exam = {
+        "admissible_candidates": admissible_candidates,
         "experts": findings,
-        "all_evidence_ids": sorted(evidence_by_id)[:1000],
+        "evidence_catalog": evidence_catalog,
     }
     result = _model_complete(model, call_gate,
         "You are an adversarial incident adjudicator. Reconcile source-isolated experts using only cited live records. "
+        "Choose cause IDs only from admissible_candidates. Use evidence_catalog to verify each citation. "
         "Do not resolve by majority. Return every independently supported root cause, or abstain. "
-        "For each cause cite at least two independent source IDs. Return JSON: {\"root_causes\":[],"
+        "For each cause cite at least two independent source IDs; if none qualify, return empty root_causes. "
+        "Return JSON: {\"root_causes\":[],"
         "\"evidence_by_root\":{\"cause_id\":[\"record_id\"]},\"uncertainty\":\"\"}.",
-        cross_exam, max(256, min(512, token_budget - specialist_budget * 4)), retry_truncated)
+        cross_exam, 512, retry_truncated)
     for key in usage_totals:
         usage_totals[key] += _usage_int(result.get("usage", {}), key)
     return _ground_prediction(result["data"], live_report), usage_totals, errors, error_traces

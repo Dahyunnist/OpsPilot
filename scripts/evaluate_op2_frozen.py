@@ -358,16 +358,40 @@ def _validate_prompt_payload(system: str, user: str, records_by_id: dict[str, di
         if source not in {"metrics", "logs", "traces", "deployments"}:
             raise ValueError("specialist payload source is outside allowlist")
         rows = [(source, row) for row in payload["records"]]
-    elif "experts" in payload and "all_evidence_ids" in payload:
-        if set(payload) != {"experts", "all_evidence_ids"}:
+    elif {"experts", "admissible_candidates", "evidence_catalog"} <= set(payload):
+        if set(payload) != {"experts", "admissible_candidates", "evidence_catalog"}:
             raise ValueError("adjudicator prompt fields differ from allowlist")
         allowed_ids = set(records_by_id)
-        cited = set(payload["all_evidence_ids"])
+        cited = set()
         for expert in payload["experts"]:
             if expert.get("source") not in {"metrics", "logs", "traces", "deployments"}:
                 raise ValueError("adjudicator payload source is outside allowlist")
             cited.update(ref for finding in expert.get("hypotheses", []) for ref in finding.get("evidence_ids", []))
-        if not cited <= allowed_ids:
+        candidates = payload["admissible_candidates"]
+        if not isinstance(candidates, list) or any(
+            not isinstance(item, dict) or item.get("id") not in expected_causes
+            or not isinstance(item.get("supporting_record_ids"), list)
+            for item in candidates
+        ):
+            raise ValueError("adjudicator cause candidates are outside the allowlist")
+        cited.update(ref for item in candidates for ref in item["supporting_record_ids"])
+        catalog = payload["evidence_catalog"]
+        if not isinstance(catalog, list) or len(catalog) > 64:
+            raise ValueError("adjudicator evidence catalog exceeds its bound")
+        catalog_ids = set()
+        allowed_fields = {"source", "record_id", "timestamp", "service", "trace_id", "attributes", "raw"}
+        for row in catalog:
+            if not isinstance(row, dict) or not set(row) <= allowed_fields:
+                raise ValueError("adjudicator evidence record contains unapproved fields")
+            record_id = row.get("record_id")
+            original = records_by_id.get(record_id)
+            if not original or original.get("source") != row.get("source"):
+                raise ValueError("adjudicator evidence is outside the frozen source scope")
+            if any(redact({field: value}) != redact({field: original.get(field)})
+                   for field, value in row.items() if field != "source"):
+                raise ValueError("adjudicator evidence differs from the frozen snapshot")
+            catalog_ids.add(record_id)
+        if not cited <= allowed_ids or not cited <= catalog_ids:
             raise ValueError("adjudicator payload cites records outside frozen snapshots")
         rows = []
     else:
@@ -549,14 +573,21 @@ def run(output: Path, case_ids: list[str] | None = None,
                         authorized_replay_plan["prompt_review"]["dynamic_adjudicator_templates"]}
                     dynamic = dynamic_allowlist.get(case["spec"]["id"], {})
                     expected_adjudicator_hash = dynamic.get("system_sha256")
-                    expected_ids = sorted(records_by_id)[:1000]
                     expected_sources = sorted(source for source, result in case["sources"].items()
                         if result.get("records"))
                     actual_sources = sorted(item.get("source") for item in request_payload.get("experts", []))
+                    candidate_ids = {item.get("id") for item in request_payload.get("admissible_candidates", [])}
+                    catalog_ids = {item.get("record_id") for item in request_payload.get("evidence_catalog", [])}
+                    expert_ids = {ref for expert in request_payload.get("experts", [])
+                        for finding in expert.get("hypotheses", [])
+                        for ref in finding.get("evidence_ids", [])}
+                    candidate_evidence_ids = {ref for item in request_payload.get("admissible_candidates", [])
+                        for ref in item.get("supporting_record_ids", [])}
                     if (system_hash != expected_adjudicator_hash
                             or dynamic.get("system_sha256") != system_hash
                             or dynamic.get("token_budget") != token_budget
-                            or request_payload.get("all_evidence_ids") != expected_ids
+                            or not candidate_ids <= {cause for cause, _title in CAUSES}
+                            or not (expert_ids | candidate_evidence_ids) <= catalog_ids
                             or actual_sources != expected_sources):
                         raise ValueError("adjudicator payload differs from authorized source scope")
                 elif (key not in static_keys or static_keys[key] != request_body_hash):

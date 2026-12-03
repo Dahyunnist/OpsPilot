@@ -58,7 +58,7 @@ class OfflineFrozenStrategyTests(unittest.TestCase):
                     _validate_prompt_payload(system, user, records_by_id)
                 single_payloads = [payload for payload in payloads if "live_evidence_by_source" in payload]
                 expert_payloads = [payload for payload in payloads if "source" in payload and "records" in payload]
-                adjudicator_payloads = [payload for payload in payloads if "all_evidence_ids" in payload]
+                adjudicator_payloads = [payload for payload in payloads if "evidence_catalog" in payload]
                 if single_payloads:
                     self.assertEqual(expected_by_source,
                         {source: [row["record_id"] for row in rows]
@@ -68,7 +68,14 @@ class OfflineFrozenStrategyTests(unittest.TestCase):
                               for row in payload["records"] if payload["source"] == source]
                      for source in expected_by_source})
                 self.assertTrue(adjudicator_payloads)
-                self.assertEqual(set(records_by_id), set(adjudicator_payloads[0]["all_evidence_ids"]))
+                adjudicator = adjudicator_payloads[0]
+                catalog_ids = {row["record_id"] for row in adjudicator["evidence_catalog"]}
+                expert_ids = {ref for expert in adjudicator["experts"]
+                    for finding in expert.get("hypotheses", []) for ref in finding.get("evidence_ids", [])}
+                candidate_ids = {ref for item in adjudicator["admissible_candidates"]
+                    for ref in item["supporting_record_ids"]}
+                self.assertTrue((expert_ids | candidate_ids) <= catalog_ids)
+                self.assertTrue(catalog_ids <= set(records_by_id))
 
     def test_malformed_usage_field_is_traceable_for_frozen_multi_strategy(self):
         _spec, cases = _load_frozen_cases()
