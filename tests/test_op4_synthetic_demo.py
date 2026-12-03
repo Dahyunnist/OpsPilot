@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 from unittest.mock import patch
 
@@ -86,3 +89,29 @@ def test_demo_runner_never_mentions_or_uses_shared_var_paths():
     assert "var/action-approvals" not in source + launcher
     assert "var/action-audit.jsonl" not in source + launcher
     assert "--output-root" in launcher
+
+
+def test_powershell_launcher_imports_opspilot_from_outside_repository():
+    powershell = shutil.which("powershell") or shutil.which("pwsh")
+    if powershell is None:
+        pytest.skip("PowerShell is unavailable")
+    launcher = ROOT / "scripts" / "run_op4_synthetic_demo.ps1"
+    python_exe = sys.executable.replace("'", "''")
+    with tempfile.TemporaryDirectory() as temp:
+        probe = Path(temp) / "python-probe.ps1"
+        probe.write_text(
+            f"& '{python_exe}' -c \"import opspilot; print('opspilot-import-ok')\"\n"
+            "exit $LASTEXITCODE\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(launcher),
+                "-Python", str(probe)],
+            cwd=temp,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    assert result.returncode == 0, result.stderr
+    assert "opspilot-import-ok" in result.stdout
