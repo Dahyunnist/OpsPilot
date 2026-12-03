@@ -18,7 +18,7 @@ END = "2026-10-23T10:10:00Z"
 
 class FakeChatModel:
     model = "deepseek-v4-flash"
-    max_tokens = 512
+    max_tokens = 1024
 
     def __init__(self) -> None:
         self.calls = []
@@ -211,7 +211,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         class DeterministicAdversarialFake:
             model = "deterministic-offline-fixture"
-            max_tokens = 512
+            max_tokens = 1024
 
             def __init__(self, cause: str, refs: list[str]):
                 self.cause = cause
@@ -309,7 +309,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(sorted(budgets), [320, 320, 512, 512])
+        self.assertEqual(sorted(budgets), [320, 320, 640, 640])
         self.assertEqual(multi["model_calls"], 4)
         self.assertEqual(multi["fallback_route"], "rules")
         self.assertEqual(multi["evaluation_status"], "failed")
@@ -356,7 +356,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(sorted(budgets), [320, 320, 512, 512])
+        self.assertEqual(sorted(budgets), [320, 320, 512, 640])
         self.assertEqual(multi["model_calls"], 4)
         self.assertEqual(multi["evaluation_status"], "complete")
         self.assertIsNone(multi["fallback_route"])
@@ -383,7 +383,7 @@ class StrategyEvaluationTests(unittest.TestCase):
 
         report = evaluate_snapshot("lab-pool-01", START, END, self.snapshot(), model, gate, ("multi",))
         multi = report["strategies"]["multi"]
-        self.assertEqual(retries_denied, [512, 512])
+        self.assertEqual(retries_denied, [640, 640])
         self.assertEqual(multi["model_calls"], 2)
         self.assertEqual(multi["fallback_route"], "rules")
         self.assertEqual(multi["evaluation_status"], "failed")

@@ -152,9 +152,9 @@ def _model_complete(model: ChatModel, call_gate: Callable[..., dict[str, Any]],
     except ModelError as exc:
         # One bounded retry only for a provider-confirmed length truncation.
         # Each attempt passes through call_gate, so the ledger reserves it separately.
-        if not retry_truncated or exc.code != "truncated_json" or not exc.retryable or token_budget >= 512:
+        if not retry_truncated or exc.code != "truncated_json" or not exc.retryable or token_budget >= 1024:
             raise
-        retry_budget = min(512, max(token_budget + 64, token_budget * 2), model.max_tokens)
+        retry_budget = min(1024, max(token_budget + 64, token_budget * 2), model.max_tokens)
         if retry_budget <= token_budget:
             raise
         return call_gate(operation, model, system, user, retry_budget)

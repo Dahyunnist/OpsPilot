@@ -11,7 +11,7 @@ class PendingPayloadPlanTests(unittest.TestCase):
         self.assertFalse(plan["executable"])
         self.assertEqual(18, plan["scope"]["max_provider_requests"])
         self.assertEqual(0.37, plan["scope"]["reserve_ceiling_usd"])
-        self.assertEqual(1.00, plan["scope"]["project_cap_usd"])
+        self.assertEqual(3.00, plan["scope"]["project_cap_usd"])
         self.assertEqual(0, plan["payload_review"]["old_review_static_hash_matches"])
         self.assertEqual(15, len(plan["payload_review"]["static_requests"]))
         self.assertEqual(3, plan["payload_review"]["dynamic_adjudicator_count"])

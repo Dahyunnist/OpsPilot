@@ -26,11 +26,11 @@ from opspilot.strategy_eval import (CAUSES, STRATEGIES, FrozenTelemetry, _auto_r
 from scripts.evaluate_agents import RunBudget  # noqa: E402
 from scripts.evaluate_lab import _gold_evidence  # noqa: E402
 
-SUBSET_PATH = ROOT / "reports" / "op2-model-subset.json"
-CAP_USD = 1.00
+SUBSET_PATH = ROOT / "reports" / "op2-model-subset-20261203.json"
+CAP_USD = 3.00
 AUTHORIZATION_SCOPE = "three_case_frozen_subset"
 FIXED_WORST_CASE_USD = 0.37
-FIXED_COMPLETION_LIMIT = 512
+FIXED_COMPLETION_LIMIT = 1024
 _CANONICAL_MODEL_IDS = {"deepseek-flash": "deepseek-flash", "deepseek-v4-flash": "deepseek-flash"}
 MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.37")
 MAX_PROVIDER_PREFLIGHT_AGE_SECONDS = 3600
@@ -511,7 +511,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "project_cap_usd": CAP_USD, "inference_calls": 0,
             "request_plan": _planned_requests(cases, strategies)}
 
-    # Frozen registry caps completions at 512 regardless of the wider .env setting.
+    # Frozen registry caps completions at 1024 regardless of the wider .env setting.
     os.environ["LLM_MAX_COMPLETION_TOKENS"] = str(FIXED_COMPLETION_LIMIT)
     model = ChatModel()
     started = datetime.now(timezone.utc).isoformat()

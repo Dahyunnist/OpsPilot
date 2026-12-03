@@ -69,7 +69,7 @@ def build_plan(run_id: str | None = None) -> dict[str, object]:
             "snapshot_sha256": snapshots,
             "strategies": list(STRATEGIES),
             "max_provider_requests": 18,
-            "max_completion_tokens": 512,
+            "max_completion_tokens": 1024,
             "reserve_ceiling_usd": float(FIXED_WORST_CASE_USD),
             "project_cap_usd": CAP_USD,
         },
