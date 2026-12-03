@@ -12,24 +12,22 @@
 
 指定 slow SQL 复核报告记录基线/故障/恢复 HTTP 均为 200，故障与恢复耗时分别为 1586.8 ms 和 43.7 ms，trace/log 相关、容器清空且卷保留。此报告是 slow SQL 的复核证据，不额外增加案例数，见[宿主报告](reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json)。
 
-2026-12-03 三次执行尝试均在发出 provider 请求前失败，费用均为 `$0`。已修复旧提示清单引用、adjudicator 哈希绑定和授权计划字段映射；47 项定向测试通过。模型策略对比仍未测；再次执行需新 run ID、宿主预检和计划 SHA 确认。见[重试诊断摘要](reports/op3-three-case-retry-diagnostic-20261203.json)。
-
-2026-12-03 按新执行计划重试零推理预检（计划 SHA-256 `8d9b4ab1…c6ab6d34a`）：本机无法连接 provider，返回 `URLError`；余额、模型清单和快照新鲜度均未验证，推理/模型调用为 0。新计划的完整 SHA、范围和阻塞状态见[预检重试摘要](reports/op3-three-case-preflight-20261203-r2.json)。未执行付费评测；不得把旧计划预检结果套用于新计划。
+2026-12-03 最新三案四策略运行状态为 `partial`：17 次 runner 尝试中，3 次进入模型客户端并均以 `transport_error` 结束；14 次被预算闸拦截。无可用模型回答。账本最坏情形估值 `$0.0227202`，低于 `$0.0230226` 预留；不是已核对的供应商账单。详见[脱敏执行摘要](reports/op3-three-case-execution-final-20261203.json)。此前三次零请求校验失败与修复记录见[重试诊断摘要](reports/op3-three-case-retry-diagnostic-20261203.json)。
 
 ### OP-3 四策略测量状态
 
-| 策略 | 26 案既有 rules-only 合同基线 | 本次三案模型测量 | Provider 请求 | 解释 |
-|---|---|---|---:|---|
-| rules | exact root set 4/20；root P/R 1.000/0.190476；evidence P/R 0.948718/1.000；P95 0.0031 ms | 不适用 | 0 | scenario-generated synthetic contract；不是 Agent 准确率或宿主结果 |
-| single | 未测 | 未测（执行器在请求前失败） | 0 | 授权清单字段映射已修复；不是模型成绩 |
-| multi | 未测 | 未测（执行器在请求前失败） | 0 | 授权清单字段映射已修复；不是模型成绩 |
-| auto | 未测 | 1/3 仅经 rules 路完成；2/3 失败 | 0 | 无 Auto 模型调用，不能计作 Auto Agent 成绩 |
+| 策略 | 完成案数 | 精确根因集命中 | 模型客户端调用 | 账本最坏估值（USD） | 失败 |
+|---|---:|---:|---:|---:|---|
+| rules | 3/3 | 1/3 | 0 | 0 | 无；本地确定性规则结果 |
+| single | 0/3 | 0/3 | 1 | 0.0128382 | 1 `transport_error`；2 次预算拦截 |
+| multi | 0/3 | 0/3 | 2 | 0.009882 | 2 `transport_error`；10 次预算拦截 |
+| auto | 1/3（rules 路） | 1/3 | 0 | 0 | 2 次预算拦截；没有 Auto 模型回答 |
 
-规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案失败尝试见[脱敏诊断摘要](reports/op3-three-case-retry-diagnostic-20261203.json)。本次计划范围是 3 份已批准合成快照、四策略、最多 18 次请求；实际 provider 请求为 0、执行实耗 `$0`。因此没有真实模型对照数据。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
+规则基线来自 [26 案脱敏摘要](reports/op2-synthetic-contract-rules-20261203.json)；三案逐策略口径见[执行摘要](reports/op3-three-case-execution-final-20261203.json)。计划限 3 份合成快照、四策略、最多 18 次请求；本轮账本最坏估值 `$0.0227202`。三个模型客户端调用都无可用回答，所以 single/multi 的 0 命中率是失败计零，不是模型能力估计；Auto 的 1/3 来自 rules 路。供应商实际账单未独立核实。OP-4 本地审批 dry-run 是模拟验收，不连接真实 IdP，也不执行真实修复。详见 [OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-用户确认了三案计划，机器预检通过。三次执行均为 0 provider 请求；请求前校验缺陷已修复，新 run 仍需宿主预检和计划 SHA 确认。不得把 rules 路结果或旧 partial 报告当作模型对照。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+用户确认了三案计划，宿主预检通过。最新执行有 3 次模型客户端调用，但全部传输失败且没有可用模型回答；其余 14 次被预算闸拦截。不得把 rules 路结果或失败计零分数当作模型对照结论。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 
