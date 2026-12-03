@@ -147,15 +147,19 @@ def prepare(preflight_report: Path, run_id: str | None = None,
     if not unusable_keys or len(unusable_keys) > request_plan["max_provider_requests"]:
         raise ValueError("unusable prior paid prompt inventory exceeds the exact run authorization")
 
-    payload_review_path = ROOT / "reports" / "op3-multiagent-payload-review-2026-11-15.json"
-    payload_review = json.loads(payload_review_path.read_text(encoding="utf-8"))
-    if (payload_review.get("status") != "verified_frozen_inputs_and_prompt_contract"
-            or payload_review.get("spec_sha256") != frozen["spec_sha256"]
-            or payload_review.get("request_plan_max_provider_requests") != 18
-            or payload_review.get("worst_case_reserve_usd") != float(reserve)
-            or payload_review.get("validation", {}).get("gold_in_payload") is not False
-            or payload_review.get("validation", {}).get("credentials_in_payload") is not False
-            or payload_review.get("validation", {}).get("real_customer_data_in_payload") is not False):
+    payload_review = draft.get("payload_review", {})
+    payload_safety = draft.get("validation", {})
+    static_requests = payload_review.get("static_requests", [])
+    dynamic_templates = payload_review.get("dynamic_templates", [])
+    if (payload_review.get("static_hash_count") != 15
+            or len(static_requests) != 15
+            or payload_review.get("dynamic_adjudicator_count") != 3
+            or len(dynamic_templates) != 3
+            or payload_review.get("review_artifact_sha256") != report.get("payload_review_sha256")
+            or payload_safety.get("provider_requests") != 0
+            or payload_safety.get("gold_in_payload") is not False
+            or payload_safety.get("credentials_in_payload") is not False
+            or payload_safety.get("real_customer_data_in_payload") is not False):
         raise ValueError("payload review no longer matches the authorized request boundary")
 
     relative = lambda path: path.resolve().relative_to(ROOT).as_posix()
@@ -171,6 +175,7 @@ def prepare(preflight_report: Path, run_id: str | None = None,
         "models_endpoint": "GET /models succeeded",
         "provider_model_ids": [],
         "model_list_attested": report.get("model_list_ok") is True,
+        "payload_review_sha256": payload_review["review_artifact_sha256"],
         "provider": "official DeepSeek API; endpoint constrained by runner",
         "confirmed_draft_plan_sha256": confirmed_draft_sha256,
     }
@@ -215,10 +220,10 @@ def prepare(preflight_report: Path, run_id: str | None = None,
         "provider_preflight_evidence": provider_evidence,
         "request_plan": request_plan,
         "prompt_review": {
-            "artifact": relative(payload_review_path),
-            "sha256": _sha256(payload_review_path),
-            "static_request_hashes": payload_review["static_request_hashes"],
-            "dynamic_adjudicator_templates": payload_review["dynamic_adjudicator_templates"],
+            "artifact": relative(draft_plan_path),
+            "sha256": confirmed_draft_sha256,
+            "static_request_hashes": static_requests,
+            "dynamic_adjudicator_templates": dynamic_templates,
             "dynamic_user_hash_policy": "compute and record exact hash from this run's sanitized source-isolated expert outputs immediately before each call",
         },
         "resume_policy": {

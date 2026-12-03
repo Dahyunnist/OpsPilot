@@ -545,11 +545,10 @@ def run(output: Path, case_ids: list[str] | None = None,
                     item["user_payload_sha256"], item["token_budget"]): item["request_body_sha256"]
                     for item in review["static_request_hashes"]}
                 if "experts" in request_payload:
-                    expected_adjudicator_hash = hashlib.sha256(
-                        review["system_prompts"]["adjudicator"].encode("utf-8")).hexdigest()
                     dynamic_allowlist = {item["case_id"]: item for item in
                         authorized_replay_plan["prompt_review"]["dynamic_adjudicator_templates"]}
                     dynamic = dynamic_allowlist.get(case["spec"]["id"], {})
+                    expected_adjudicator_hash = dynamic.get("system_sha256")
                     expected_ids = sorted(records_by_id)[:1000]
                     expected_sources = sorted(source for source, result in case["sources"].items()
                         if result.get("records"))
@@ -889,28 +888,42 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
     if plan.get("prior_blocked_artifacts") != _blocked_artifact_inventory():
         raise ValueError("prior blocked artifacts changed after authorized plan preparation")
     prompt_review_ref = plan.get("prompt_review", {})
-    expected_review_path = ROOT / "reports" / "op3-multiagent-payload-review-2026-11-15.json"
-    if prompt_review_ref.get("artifact") != expected_review_path.relative_to(ROOT).as_posix():
-        raise ValueError("authorized payload review path differs from plan")
-    if _sha256(expected_review_path) != prompt_review_ref.get("sha256"):
-        raise ValueError("authorized payload review hash differs from plan")
+    confirmed_draft = plan.get("confirmed_draft_plan", {})
+    expected_review_path = ROOT / str(confirmed_draft.get("path", ""))
+    if (prompt_review_ref.get("artifact") != confirmed_draft.get("path")
+            or prompt_review_ref.get("sha256") != confirmed_draft.get("sha256")
+            or _sha256(expected_review_path) != confirmed_draft.get("sha256")):
+        raise ValueError("authorized payload review is not bound to the confirmed draft plan")
     try:
-        payload_review = json.loads(expected_review_path.read_text(encoding="utf-8"))
+        draft_plan = json.loads(expected_review_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError("authorized payload review is unreadable") from exc
-    static_requests = payload_review.get("static_request_hashes", [])
-    if (payload_review.get("status") != "verified_frozen_inputs_and_prompt_contract"
-            or payload_review.get("spec_sha256") != frozen["spec_sha256"]
-            or payload_review.get("request_plan_max_provider_requests") != 18
-            or payload_review.get("worst_case_reserve_usd") != float(reserve_usd)
+        raise ValueError("confirmed payload plan is unreadable") from exc
+    payload_review = draft_plan.get("payload_review", {})
+    static_requests = payload_review.get("static_requests", [])
+    dynamic_templates = payload_review.get("dynamic_templates", [])
+    draft_scope = draft_plan.get("scope", {})
+    draft_validation = draft_plan.get("validation", {})
+    if (draft_plan.get("artifact_type") != "op3_three_case_payload_plan_pending_review"
+            or draft_plan.get("run_id") != run_id
+            or draft_plan.get("executable") is not False
+            or draft_scope.get("dataset_spec_sha256") != frozen["spec_sha256"]
+            or draft_scope.get("case_ids") != [case["spec"]["id"] for case in cases]
+            or draft_scope.get("strategies") != list(strategies)
+            or draft_scope.get("max_provider_requests") != 18
+            or draft_scope.get("reserve_ceiling_usd") != float(reserve_usd)
+            or draft_scope.get("project_cap_usd") != CAP_USD
             or len(static_requests) != 15
+            or payload_review.get("static_hash_count") != 15
             or payload_review.get("dynamic_adjudicator_count") != 3
-            or payload_review.get("validation", {}).get("gold_in_payload") is not False
-            or payload_review.get("validation", {}).get("credentials_in_payload") is not False
-            or payload_review.get("validation", {}).get("real_customer_data_in_payload") is not False):
+            or len(dynamic_templates) != 3
+            or payload_review.get("review_artifact_sha256") != plan.get("provider_preflight_evidence", {}).get("payload_review_sha256")
+            or draft_validation.get("provider_requests") != 0
+            or draft_validation.get("gold_in_payload") is not False
+            or draft_validation.get("credentials_in_payload") is not False
+            or draft_validation.get("real_customer_data_in_payload") is not False):
         raise ValueError("authorized payload review differs from frozen scope or send limits")
     if (prompt_review_ref.get("static_request_hashes") != static_requests
-            or prompt_review_ref.get("dynamic_adjudicator_templates") != payload_review.get("dynamic_adjudicator_templates")):
+            or prompt_review_ref.get("dynamic_adjudicator_templates") != dynamic_templates):
         raise ValueError("authorized prompt hashes differ from payload review")
     expected_code_hashes = {
         "runner": "scripts/evaluate_op2_frozen.py",

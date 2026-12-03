@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_retry_diagnostic_summary",
+  "status": "awaiting_fresh_preflight_and_new_plan_confirmation",
+  "first_attempt": {
+    "run_id": "60818099-5363-4b11-a334-ab8389686ee3",
+    "confirmed_plan_sha256": "8d9b4ab1f1f5813180a03062f7056a802a9d71273762c32430be2bdc6ab6d34a",
+    "provider_request_attempts": 0,
+    "model_calls": 0,
+    "actual_run_peak_usd": 0.0,
+    "diagnosed_root_cause": "execution validator compared runtime prompts against a stale static payload-review artifact",
+    "fix_status": "patched; static prompt hashes now come from the confirmed draft plan"
+  },
+  "second_attempt": {
+    "run_id": "9ca3d634-03f3-469e-99b2-711b0fa5d8a8",
+    "status": "partial",
+    "provider_request_attempts": 0,
+    "model_calls": 0,
+    "actual_run_peak_usd": 0.0,
+    "failure_types": {
+      "rules": [],
+      "single": [
+        "KeyError"
+      ],
+      "multi": [
+        "KeyError"
+      ],
+      "auto": [
+        "KeyError"
+      ]
+    },
+    "diagnosed_root_cause": "dynamic adjudicator validator required system_prompts text, but confirmed plan binds only the system prompt SHA-256",
+    "fix_status": "patched; 47 targeted tests passed"
+  },
+  "scope": {
+    "case_count": 3,
+    "strategies": [
+      "rules",
+      "single",
+      "multi",
+      "auto"
+    ],
+    "max_provider_requests": 18,
+    "reserve_usd": 0.0230226,
+    "project_cap_usd": 0.6
+  },
+  "data_safety": {
+    "synthetic_snapshots_only": true,
+    "gold_or_credentials_sent": false,
+    "provider_inference_calls": 0
+  },
+  "next_plan": {
+    "run_id": "pending",
+    "confirmed_plan_sha256_required": true,
+    "preflight_provider_request": "URLError in Codex process"
+  },
+  "interpretation": "No model comparison data yet. Both attempts sent zero provider requests and incurred zero inference cost."
+}
