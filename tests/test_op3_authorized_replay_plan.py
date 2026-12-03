@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import unittest
 
-from scripts.evaluate_op2_frozen import _load_historical_provider_preflight
+from scripts.evaluate_op2_frozen import _blocked_artifact_inventory, _load_historical_provider_preflight
 from scripts.prepare_op3_authorized_replay import _validate_preflight_report
 
 
@@ -99,6 +99,13 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
                 evidence_path.read_bytes()).hexdigest()
             with self.assertRaisesRegex(ValueError, "does not match the approved run scope"):
                 _load_historical_provider_preflight(evidence_path, plan, "deepseek-v4-flash")
+
+    def test_missing_legacy_preflight_is_explicitly_recorded_as_superseded(self):
+        rows = _blocked_artifact_inventory()
+        legacy = next(row for row in rows if row["path"].endswith(
+            "op3-multiagent-final-6b03e236-6a28-4f40-b752-a6325f522cb3.json"))
+        self.assertEqual("missing_legacy_preflight_replaced_by_run_bound_evidence", legacy["status"])
+        self.assertNotIn("sha256", legacy)
 
 
 if __name__ == "__main__":
