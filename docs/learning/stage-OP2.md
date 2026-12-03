@@ -172,3 +172,5 @@ Single、multi、auto 仍待预算和授权核实；未调用模型。成本、t
 失败画像复跑与 scorer 结果一致：20 个可判定案中 16 个失败全部是 `insufficient_evidence` 弃答；错误根因数为 0。按注入机制计数：bad release 1、DB pool exhaustion 2、dependency timeout 2、double root 1、inventory depleted 1、inventory latency 2、payment reject 2、Redis unavailable 2、slow SQL 2、stale inventory 1。六个证据不足案仍 6/6 正确弃答。
 
 本地 gold-blind agent 输出结束后，再由 scorer 对齐 17 个预期根因假设：16 个置信度为 medium、1 个为 low；14/17 的独立来源数少于 2，12/17 的支持信号数少于 2，未发现反证。现行规则要求至少两个独立来源和两个支持信号才给高置信结论。失败集中反映合成快照支持信号不足，不是错误根因误报；没有证据支持放宽规则门槛，因此保留弃答。该复跑只覆盖目录生成的 synthetic contract，不能证明宿主 Compose 表现。
+
+组件敏感性诊断见 `docs/learning/op2-rule-gate-ablation.md`：同一 26 案快照逐项关闭来源独立性、支持信号、反证门槛。仅去来源门槛增加 2 FP，未增加 TP；其余两项指标无变化。逐案报告留在本机 `.tmp`，未提交。
