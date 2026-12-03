@@ -479,7 +479,10 @@ def run(output: Path, case_ids: list[str] | None = None,
         provider_preflight_details = {"balance_available": True,
             "balance_currencies_available": available_currencies,
             "inference_preflight": "GET /models succeeded", "fresh": True}
-    if not model_ids or not _provider_lists_configured_flash_model(configured_model, model_ids):
+    if historical_preflight is not None and historical_preflight.get("model_list_attested") is True:
+        if _canonical_flash_model_id(configured_model) is None:
+            raise ValueError("historical model-list attestation does not match configured model")
+    elif not model_ids or not _provider_lists_configured_flash_model(configured_model, model_ids):
         raise ValueError("provider does not list the frozen Flash model family; no inference calls sent")
     if preflight_only:
         return {"status": "preflight_passed", "run_id": run_id, "provider_preflight": provider_preflight_details,
@@ -920,7 +923,11 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
 
 def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_id: str) -> dict[str, Any]:
     evidence = plan.get("provider_preflight_evidence", {})
-    if path.resolve().relative_to(ROOT.resolve()).as_posix() != evidence.get("source"):
+    source = evidence.get("source")
+    expected_path = Path(source) if isinstance(source, str) else Path()
+    if not expected_path.is_absolute():
+        expected_path = ROOT / expected_path
+    if path.resolve() != expected_path.resolve():
         raise ValueError("historical provider preflight path differs from approved plan")
     if _sha256(path) != evidence.get("source_sha256"):
         raise ValueError("historical provider preflight report hash differs from approved plan")
@@ -928,6 +935,42 @@ def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_
         report = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("historical provider preflight report is unreadable") from exc
+    if report.get("artifact_type") == "op3_three_case_provider_preflight":
+        observed_at = report.get("observed_at")
+        try:
+            observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("provider preflight evidence has invalid observation time") from exc
+        age_seconds = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+        scope = plan.get("scope", {})
+        budget = plan.get("budget", {})
+        if (report.get("run_id") != evidence.get("source_run_id")
+                or report.get("plan_sha256") != evidence.get("confirmed_draft_plan_sha256")
+                or plan.get("confirmed_draft_plan", {}).get("sha256") != report.get("plan_sha256")
+                or observed_at != evidence.get("observed_at")
+                or age_seconds < 0 or age_seconds > int(evidence.get("max_age_seconds", 0))
+                or report.get("status") != "preflight_passed"
+                or report.get("balance_available") is not True
+                or report.get("cny_available") is not True
+                or report.get("model_list_ok") is not True
+                or report.get("fresh") is not True
+                or report.get("snapshot_hashes_verified") is not True
+                or report.get("inference_calls") != 0
+                or report.get("budget_gate") != "passed"
+                or report.get("dataset_spec_sha256") != scope.get("spec_sha256")
+                or report.get("case_ids") != scope.get("case_ids")
+                or report.get("snapshot_sha256") != scope.get("snapshot_sha256")
+                or report.get("strategies") != scope.get("strategies")
+                or report.get("max_provider_requests") != 18
+                or report.get("max_run_reserve_usd") != budget.get("run_reserve_usd")
+                or report.get("project_cap_usd") != budget.get("project_cap_usd")):
+            raise ValueError("provider preflight artifact does not match the approved run scope")
+        if _canonical_flash_model_id(model_id) is None:
+            raise ValueError("provider preflight artifact does not match the configured model family")
+        return {"observed_at": observed_at, "balance_available": True,
+            "balance_currencies_available": ["CNY"], "provider_model_ids": [],
+            "model_list_attested": True, "fresh": False,
+            "source": str(path.resolve()), "source_sha256": evidence["source_sha256"]}
     checked_at = report.get("started_at")
     preflight = report.get("provider_preflight", {})
     models = report.get("model", {}).get("provider_model_ids", [])
@@ -951,6 +994,7 @@ def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_
     return {"observed_at": checked_at, "balance_available": True,
         "balance_currencies_available": preflight.get("balance_currencies_available", []),
         "provider_model_ids": models, "fresh": False,
+        "model_list_attested": False,
         "source": path.resolve().relative_to(ROOT.resolve()).as_posix(),
         "source_sha256": evidence["source_sha256"]}
 
