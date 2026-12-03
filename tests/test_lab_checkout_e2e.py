@@ -245,6 +245,21 @@ class LabCheckoutE2ETests(unittest.TestCase):
         self.assertEqual("v1", gateway_span.attributes["service.version"])
         self.assertEqual("v2", orders_span.attributes["service.version"])
 
+    def test_success_logs_keep_order_id_for_fault_window_correlation(self) -> None:
+        gateway = self.modules["gateway"]
+        orders = self.modules["orders"]
+        order_id = "correlation-success-001"
+        start = datetime.now(timezone.utc) - timedelta(seconds=1)
+        with redirect_stdout(StringIO()):
+            status, _ = self._dispatch(gateway, "POST", "/checkout", {"order_id": order_id})
+        end = datetime.now(timezone.utc) + timedelta(seconds=1)
+        query = urlencode({"start": self._iso(start), "end": self._iso(end), "limit": "100"})
+        logs_status, logs = self._dispatch(orders, "GET", f"/logs?{query}")
+        self.assertEqual(200, status)
+        self.assertEqual(200, logs_status)
+        self.assertTrue(any(row.get("message") == "request completed" and row.get("order_id") == order_id
+            for row in logs["records"]))
+
     def test_compose_keeps_unknown_fault_hostname_out_of_dns_and_services_share_network(self) -> None:
         compose = (ROOT / "lab" / "compose.yaml").read_text(encoding="utf-8")
         runner = (ROOT / "lab" / "run-scenario.ps1").read_text(encoding="utf-8-sig")

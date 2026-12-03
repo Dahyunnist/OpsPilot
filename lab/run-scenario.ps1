@@ -7,6 +7,10 @@ param(
 $ErrorActionPreference = "Stop"
 $composeFile = Join-Path $PSScriptRoot "compose.yaml"
 $composeFiles = @("-f", $composeFile)
+if ($env:OP1_COMPOSE_PROJECT) {
+    if ($env:OP1_COMPOSE_PROJECT -notmatch '^opspilot-op1-[a-z0-9-]{8,48}$') { throw "Invalid OP1_COMPOSE_PROJECT." }
+    $composeFiles = @("-p", $env:OP1_COMPOSE_PROJECT, "-f", $composeFile)
+}
 if ($env:OPSPILOT_COMPOSE_OVERRIDE) {
     $composeFiles += @("-f", $env:OPSPILOT_COMPOSE_OVERRIDE)
 }
@@ -41,7 +45,8 @@ if ($Scenario -eq "bad_release") {
     $env:LAB_FAULT = "none"
     $env:LAB_ORDERS_VERSION = "v1"
     $env:LAB_INVENTORY_URL = "http://inventory:8080"
-    docker compose @composeFiles up --build --force-recreate -d
+    $baselineBuildFlag = if ($env:OP1_NO_BUILD -eq "1") { "--no-build" } else { "--build" }
+    docker compose @composeFiles up $baselineBuildFlag --force-recreate -d
     if ($LASTEXITCODE -ne 0) { throw "Compose failed to start the healthy baseline." }
     Wait-LabReady
     docker compose @composeFiles exec -T postgres psql -U opspilot -d opspilot -c "UPDATE inventory SET available=20 WHERE sku='demo-1'; DELETE FROM orders;"
@@ -59,7 +64,7 @@ if ($Scenario -eq "bad_release") {
 $env:LAB_FAULT = $Scenario
 $env:LAB_ORDERS_VERSION = if ($Scenario -eq "bad_release") { "v2" } else { "v1" }
 $env:LAB_INVENTORY_URL = if ($Scenario -eq "bad_release") { "http://inventory-v2:8080" } else { "http://inventory:8080" }
-$scenarioBuildFlag = if ($Scenario -eq "bad_release") { "--no-build" } else { "--build" }
+$scenarioBuildFlag = if ($env:OP1_NO_BUILD -eq "1" -or $Scenario -eq "bad_release") { "--no-build" } else { "--build" }
 docker compose @composeFiles up $scenarioBuildFlag --force-recreate -d
 if ($LASTEXITCODE -ne 0) { throw "Compose failed to start the injected scenario." }
 docker compose @composeFiles exec -T postgres psql -U opspilot -d opspilot -c "UPDATE inventory SET available=20 WHERE sku='demo-1'; DELETE FROM orders;"

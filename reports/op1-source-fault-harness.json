@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_source_fault_harness_matrix",
+  "status": "passed",
+  "compose_status": "pending",
+  "model_calls": 0,
+  "case_count": 6,
+  "cases": [
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "deployment_gap",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "empty",
+      "evidence": {
+        "record_count": 0,
+        "bounded_window": true
+      },
+      "request_count": 1
+    },
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "logs_truncated",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "truncated",
+      "evidence": {
+        "returned_record_count": 1,
+        "truncated": true,
+        "limit": 1
+      },
+      "request_count": 4
+    },
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "logs_unavailable",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "error",
+      "evidence": {
+        "failed_service_count": 4,
+        "record_count": 0
+      },
+      "request_count": 4
+    },
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "metrics_unavailable",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "error",
+      "evidence": {
+        "query_failed": true,
+        "record_count": 0
+      },
+      "request_count": 1
+    },
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "orphan_trace",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "orphaned",
+      "evidence": {
+        "record_count": 1,
+        "order_correlation": false,
+        "decision": "abstain"
+      },
+      "request_count": 4
+    },
+    {
+      "schema_version": 1,
+      "artifact_type": "op1_source_fault_harness",
+      "case_id": "trace_export_delay",
+      "status": "passed",
+      "compose_status": "pending",
+      "model_calls": 0,
+      "source_status": "empty",
+      "evidence": {
+        "initial_record_count": 0,
+        "later_record_count": 1,
+        "recovered": true
+      },
+      "request_count": 8
+    }
+  ]
+}

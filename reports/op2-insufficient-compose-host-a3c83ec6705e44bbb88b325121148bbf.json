@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op2_insufficient_compose_matrix",
+  "run_id": "e599cfb7-7abd-42d4-9f57-7b0771a84f5d",
+  "status": "passed",
+  "scope": "synthetic_compose_only_no_model_calls_no_external_telemetry",
+  "compose_project": "op2-insuff-6121c2924f25",
+  "catalog_case_count": 6,
+  "model_calls": 0,
+  "cases": [
+    {
+      "case_id": "op1-insufficient-01",
+      "fault": "logs_unavailable",
+      "run_id": "8c11d17e-c63a-4657-b69c-f569d76a9f5b",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "logs",
+      "target_source_status": "error",
+      "investigator_source_status": "error",
+      "expected_source_condition": "error",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 0,
+      "evidence_summary": {
+        "failed_service_count": 4,
+        "record_count": 0
+      }
+    },
+    {
+      "case_id": "op1-insufficient-02",
+      "fault": "trace_export_delay",
+      "run_id": "7f34f81d-7d97-4dcc-805a-ceb6eea55a97",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "traces",
+      "target_source_status": "empty",
+      "investigator_source_status": "ok",
+      "expected_source_condition": "recovered",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 1,
+      "evidence_summary": {
+        "initial_record_count": 0,
+        "later_record_count": 1,
+        "recovered": true
+      }
+    },
+    {
+      "case_id": "op1-insufficient-03",
+      "fault": "metrics_unavailable",
+      "run_id": "21ad7097-eb75-45cf-8ae9-8d742d01aec1",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "metrics",
+      "target_source_status": "error",
+      "investigator_source_status": "error",
+      "expected_source_condition": "error",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 0,
+      "evidence_summary": {
+        "query_failed": true,
+        "record_count": 0
+      }
+    },
+    {
+      "case_id": "op1-insufficient-04",
+      "fault": "deployment_gap",
+      "run_id": "5d0cf5a6-b197-40a5-a093-30738a21e02b",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "deployments",
+      "target_source_status": "empty",
+      "investigator_source_status": "empty",
+      "expected_source_condition": "empty",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 0,
+      "evidence_summary": {
+        "record_count": 0,
+        "bounded_window": true
+      }
+    },
+    {
+      "case_id": "op1-insufficient-05",
+      "fault": "logs_truncated",
+      "run_id": "ddc390d6-8b11-4d73-b143-30858cfc21d0",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "logs",
+      "target_source_status": "truncated",
+      "investigator_source_status": "ok",
+      "expected_source_condition": "truncated",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 1,
+      "evidence_summary": {
+        "returned_record_count": 1,
+        "truncated": true,
+        "limit": 1
+      }
+    },
+    {
+      "case_id": "op1-insufficient-06",
+      "fault": "orphan_trace",
+      "run_id": "0eb29545-8fa7-4eab-92ea-b9ec8bc16f08",
+      "status": "passed",
+      "compose_status": "passed",
+      "target_source": "traces",
+      "target_source_status": "orphaned",
+      "investigator_source_status": "ok",
+      "expected_source_condition": "orphaned",
+      "decision": "abstain",
+      "window_seconds": 30,
+      "root_cause_count": 0,
+      "evidence_reference_count": 1,
+      "evidence_summary": {
+        "record_count": 1,
+        "order_correlation": false,
+        "decision": "abstain"
+      }
+    }
+  ],
+  "cleanup": {
+    "attempted": true,
+    "project_containers_removed": true,
+    "project_networks_removed": true,
+    "volumes_preserved": true,
+    "preexisting_containers_unchanged": true
+  },
+  "preflight": {
+    "docker_available": true,
+    "local_image_available": true,
+    "pull_performed": false,
+    "fixed_host_ports_used": false,
+    "project_collision": false,
+    "existing_container_count": 9
+  },
+  "coverage": {
+    "case_count": 6,
+    "passed_count": 6,
+    "pending_count": 0,
+    "model_matrix_snapshots_created": 0,
+    "compose_cases_verified": true
+  }
+}

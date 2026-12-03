@@ -600,6 +600,42 @@ class LiveTelemetryTests(unittest.TestCase):
         self.assertEqual(first["record_id"], repeated["record_id"])
         self.assertEqual(first["raw"]["version"], "v2")
 
+    def test_rules_support_all_catalog_only_synthetic_root_signals(self) -> None:
+        logs = [
+            record("logs", "cache-failed", "2026-10-23T10:05:00Z", service="orders",
+                raw={"message": "cache connection failed", "attributes": {"error_type": "ConnectionError"}}),
+            record("logs", "duplicate-replay", "2026-10-23T10:05:00Z", service="orders",
+                raw={"message": "duplicate delivery replayed payment", "order_id": "synthetic-order"}),
+            record("logs", "inventory-empty", "2026-10-23T10:05:00Z", service="inventory",
+                raw={"message": "inventory exhausted", "order_id": "synthetic-order", "remaining": 0}),
+            record("logs", "inventory-rejected", "2026-10-23T10:05:00Z", service="orders",
+                raw={"message": "inventory reservation rejected", "order_id": "synthetic-order", "remaining": 0}),
+            record("logs", "payment-rejected", "2026-10-23T10:05:00Z", service="payment",
+                raw={"message": "request returned an error response", "attributes": {"status": 429}}),
+            record("logs", "inventory-stale", "2026-10-23T10:05:00Z", service="inventory",
+                raw={"message": "inventory stale replica response", "order_id": "synthetic-order", "remaining": 20}),
+        ]
+        traces = [
+            record("traces", "inventory-slow", "2026-10-23T10:05:00Z", service="inventory",
+                attributes={"operation": "inventory/reserve", "duration_us": 900_000}),
+            record("traces", "payment-first", "2026-10-23T10:05:00Z", service="payment", trace_id="trace-one",
+                attributes={"operation": "payment/charge", "order_id": "synthetic-order", "span_id": "payment-1"}),
+            record("traces", "payment-replay", "2026-10-23T10:05:01Z", service="payment", trace_id="trace-one",
+                attributes={"operation": "payment/charge", "order_id": "synthetic-order", "span_id": "payment-2"}),
+        ]
+        empty = {"records": []}
+        report = investigate_live(START, END, telemetry=FakeTelemetry({
+            "metrics": empty, "logs": {"records": logs}, "traces": {"records": traces}, "deployments": empty,
+        }))
+        supported = {item["id"]: {row["record_id"] for row in item["support"]}
+            for item in report["hypotheses"]}
+        self.assertIn("cache-failed", supported["cache_dependency_unavailable"])
+        self.assertIn("duplicate-replay", supported["duplicate_delivery"])
+        self.assertIn("inventory-empty", supported["inventory_capacity_exhausted"])
+        self.assertIn("inventory-slow", supported["inventory_dependency_latency"])
+        self.assertIn("payment-rejected", supported["payment_service_rejection"])
+        self.assertIn("inventory-stale", supported["stale_inventory_replica"])
+
     def test_out_of_order_deployment_signals_warn_and_do_not_create_root_cause(self) -> None:
         empty = {"records": []}
         deployments = {"records": [

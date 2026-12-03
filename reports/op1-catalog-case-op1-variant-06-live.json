@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op1_catalog_case_run",
+  "run_id": "034cbf61-48ea-47f9-a8b1-b3d2c2e8817d",
+  "case_id": "op1-variant-06",
+  "mode": "execute",
+  "status": "passed",
+  "injector": "bad_release",
+  "request": {
+    "baseline_status": 200,
+    "fault_status": 502,
+    "recovery_status": 200
+  },
+  "response": {
+    "baseline_ms": 98.5,
+    "fault_ms": 4068.4,
+    "recovery_ms": 51.4
+  },
+  "evidence_window": {
+    "end": "2026-12-02T06:11:43.6079862Z",
+    "start": "2026-12-02T06:11:25.4400016Z"
+  },
+  "cleanup": {
+    "status": "requested_by_finally_wrapper",
+    "exit_code": 0,
+    "volumes_preserved": true
+  },
+  "failure_reason": null,
+  "compose_project": "opspilot-op1-bad-release-034cbf6148ea",
+  "runner_exit_code": 0,
+  "snapshot_sha256": "e311b933fbb4d14a40bcf292810a0f0e26ab6f9b2477d61cdb0f7112d5baf918",
+  "recorded_at": "2026-12-02T06:11:55.702030+00:00"
+}

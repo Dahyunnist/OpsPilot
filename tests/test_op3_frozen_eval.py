@@ -3,6 +3,8 @@ from __future__ import annotations
 import unittest
 import json
 import hashlib
+import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,12 +17,32 @@ from scripts.evaluate_op2_frozen import (STRATEGIES as RUNNER_STRATEGIES, _load_
     _load_request_checkpoints, _prior_completed_requests, _prior_subset_spend,
     _refuse_unavailable_paid_response, _check_prior_paid_replay_key, _total_cap_covers,
     _planned_requests, _validate_new_run_id, _validate_prompt_payload,
-    AUTHORIZATION_SCOPE,
+    _bind_request_audit_scope, AUTHORIZATION_SCOPE,
     FROZEN_LIVE_CASES, PriorPaidResponseUnavailable, _validate_authorized_retest_plan, main, run)
 from scripts.evaluate_agents import BudgetLimitExceeded, DuplicateBudgetRequest, RunBudget
 
 
 class FrozenOp3EvaluationTests(unittest.TestCase):
+    def test_request_audit_binds_charges_to_ledger_run_without_marking_reuse_as_charged(self):
+        run_id = "run-123"
+        completed = _bind_request_audit_scope({"status": "completed", "case_id": "synthetic-1"}, run_id)
+        self.assertEqual(run_id, completed["evaluation_run_id"])
+        self.assertEqual(run_id, completed["ledger_run_id"])
+        self.assertEqual(run_id, completed["request_scope"])
+        self.assertEqual("charged_in_this_run", completed["ledger_attribution"])
+
+        failed_request = _bind_request_audit_scope({"status": "failed_or_blocked",
+            "error_type": "ModelError"}, run_id)
+        self.assertEqual(run_id, failed_request["ledger_run_id"])
+
+        budget_block = _bind_request_audit_scope({"status": "failed_or_blocked",
+            "error_type": "BudgetLimitExceeded"}, run_id)
+        reused = _bind_request_audit_scope({"status": "reused_checkpoint"}, run_id)
+        for row in (budget_block, reused):
+            self.assertIsNone(row["ledger_run_id"])
+            self.assertNotIn("request_scope", row)
+            self.assertEqual("not_charged_in_this_run", row["ledger_attribution"])
+
     def test_run_budget_keeps_caller_supplied_run_identity(self):
         with TemporaryDirectory() as temp:
             run_id = "076b2ef2-4e61-4d65-9622-ecaab02268d1"
@@ -201,7 +223,7 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         self.assertEqual(3, len(cases))
         self.assertEqual(3, len({case["snapshot_sha256"] for case in cases}))
         self.assertTrue(all(case["start"] < case["end"] for case in cases))
-        self.assertEqual(spec["total_worst_case_usd"], 0.0230226)
+        self.assertEqual(spec["total_worst_case_usd"], 0.0460452)
         self.assertEqual(spec["calls_made"], 0)
 
     def test_live_selection_loads_all_manifest_hash_verified_cases(self):
@@ -251,11 +273,11 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         from decimal import Decimal
         from scripts.evaluate_op2_frozen import CAP_USD, MAX_EXPLICIT_RUN_RESERVE_USD, _total_cap_covers
 
-        latest_cumulative = Decimal("0.52152799")
-        self.assertEqual(Decimal("0.07847201"), Decimal(str(CAP_USD)) - latest_cumulative)
+        latest_cumulative = Decimal("0.62304799")
+        self.assertEqual(Decimal("2.37695201"), Decimal(str(CAP_USD)) - latest_cumulative)
         self.assertTrue(_total_cap_covers(float(latest_cumulative), MAX_EXPLICIT_RUN_RESERVE_USD,
             Decimal(str(CAP_USD))))
-        self.assertEqual(Decimal("0.54455059"), latest_cumulative + MAX_EXPLICIT_RUN_RESERVE_USD)
+        self.assertEqual(Decimal("0.99304799"), latest_cumulative + MAX_EXPLICIT_RUN_RESERVE_USD)
 
     def test_blocked_replay_plan_cannot_authorize_paid_execution(self):
         from decimal import Decimal
@@ -290,6 +312,89 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
             main()
         self.assertEqual(2, raised.exception.code)
 
+    def test_preflight_cli_runs_without_execute_and_redacts_private_values_in_subprocess(self):
+        root = Path(__file__).resolve().parents[1]
+        env_path = str(root.parent / "private" / ".env")
+        fake_report = {"status": "preflight_passed", "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+            "started_at": "2026-12-03T04:00:00+00:00", "provider_preflight": {
+            "balance_available": True, "balance_currencies_available": ["CNY"],
+            "inference_preflight": "GET /models succeeded", "fresh": True,
+            "account_balance": "private-balance-sentinel"},
+            "frozen_dataset": {"case_count": 3, "spec_sha256": "a" * 64},
+            "case_ids": ["normal_slow_sql", "missing_pool_evidence", "contradictory_payment"],
+            "case_sha256": {"normal_slow_sql": "b" * 64,
+                "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
+            "strategies": ["rules", "single", "multi", "auto"],
+            "max_run_reserve_usd": 0.37, "project_cap_usd": 3.0,
+            "request_plan": {"max_provider_requests": 18},
+            "snapshot_hashes_verified": True,
+            "budget_gate": "passed", "budget": {"cumulative_worst_case_usd": 9876.54},
+            "model": {"api_key": "private-key-sentinel"}}
+        child = """
+import json, sys
+from pathlib import Path
+import scripts.evaluate_op2_frozen as module
+env_path = Path(sys.argv[1])
+fake_report = json.loads(sys.argv[2])
+def fake_run(*args, **kwargs):
+    assert kwargs['env_file'] == env_path
+    return fake_report
+module.run = fake_run
+sys.argv = ['evaluate_op2_frozen.py', '--preflight-only', '--case-ids',
+    *sorted(module.FROZEN_LIVE_CASES), '--env-file', str(env_path)]
+raise SystemExit(module.main())
+"""
+        result = subprocess.run([sys.executable, "-c", child, env_path, json.dumps(fake_report)],
+            cwd=root, capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual({"status": "preflight_passed", "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+            "observed_at": "2026-12-03T04:00:00+00:00", "balance_available": True,
+            "cny_available": True, "model_list_ok": True, "fresh": True,
+            "snapshot_hashes_verified": True, "case_count": 3,
+            "case_ids": ["normal_slow_sql", "missing_pool_evidence", "contradictory_payment"],
+            "snapshot_sha256": {"normal_slow_sql": "b" * 64,
+                "missing_pool_evidence": "c" * 64, "contradictory_payment": "d" * 64},
+            "dataset_spec_sha256": "a" * 64, "strategies": ["rules", "single", "multi", "auto"],
+            "max_run_reserve_usd": 0.37, "project_cap_usd": 3.0,
+            "max_provider_requests": 18, "budget_gate": "passed",
+            "inference_calls": 0}, output)
+        self.assertNotIn("private-balance-sentinel", result.stdout)
+        self.assertNotIn("private-key-sentinel", result.stdout)
+        self.assertNotIn("9876.54", result.stdout)
+
+    def test_preflight_cli_failure_output_omits_exception_message_in_subprocess(self):
+        root = Path(__file__).resolve().parents[1]
+        child = """
+import sys
+import scripts.evaluate_op2_frozen as module
+def fail_run(*args, **kwargs):
+    raise RuntimeError('private-key-sentinel and balance detail')
+module.run = fail_run
+sys.argv = ['evaluate_op2_frozen.py', '--preflight-only', '--case-ids',
+    *sorted(module.FROZEN_LIVE_CASES)]
+raise SystemExit(module.main())
+"""
+        result = subprocess.run([sys.executable, "-c", child], cwd=root,
+            capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(2, result.returncode)
+        self.assertEqual({"status": "blocked", "reason_type": "RuntimeError",
+            "inference_calls": 0}, json.loads(result.stderr))
+        self.assertNotIn("private-key-sentinel", result.stderr)
+
+    def test_host_preflight_launcher_is_run_bound_and_never_enables_inference(self):
+        root = Path(__file__).resolve().parents[1]
+        launcher = (root / "scripts" / "run_op3_three_case_preflight.ps1").read_text(encoding="utf-8")
+        self.assertIn("[Parameter(Mandatory = $true)][string]$PlanPath", launcher)
+        self.assertIn("[Parameter(Mandatory = $true)][string]$ExpectedPlanSha256", launcher)
+        self.assertIn("$ExpectedRunId = [string]$Plan.run_id", launcher)
+        self.assertIn("$PlanHash -ne $ExpectedPlanSha256", launcher)
+        self.assertIn("$Plan.scope.reserve_ceiling_usd", launcher)
+        self.assertIn("--preflight-only", launcher)
+        self.assertIn("$env:TEMP", launcher)
+        self.assertIn("inference_calls = 0", launcher)
+        self.assertNotIn("--execute", launcher)
+
     def test_fixed_report_remains_partial_and_does_not_claim_strategy_gain(self):
         from pathlib import Path
         report = json.loads((Path(__file__).resolve().parents[1] / "reports" /
@@ -313,8 +418,9 @@ class FrozenOp3EvaluationTests(unittest.TestCase):
         self.assertEqual("partial", audit["evaluation_status"])
         self.assertEqual("df44a763fb8ea44762b8f97cf766d64414937a92be7c982d470a2d50807317bb",
             audit["source_report_sha256"])
-        self.assertEqual(hashlib.sha256((root / "opspilot" / "strategy_eval.py").read_bytes()).hexdigest(),
-            audit["scorer_sha256"])
+        historical_scorer = subprocess.check_output(["git", "show",
+            "f1fe72dffdc5948200c9a631eac0f45a8b060cf5:opspilot/strategy_eval.py"], cwd=root)
+        self.assertEqual(hashlib.sha256(historical_scorer).hexdigest(), audit["scorer_sha256"])
         self.assertEqual(3, audit["case_count"])
         self.assertEqual(17, audit["provider_request_attempts"])
         self.assertEqual(18, audit["max_provider_requests"])

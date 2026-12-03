@@ -27,7 +27,7 @@ def _sha256(text: str) -> str:
 
 
 def _request_body_sha256(system: str, user: str, budget: int) -> tuple[str, int]:
-    max_tokens = min(512, max(64, budget))
+    max_tokens = min(1024, max(64, budget))
     body = {
         "model": "deepseek-v4-flash",
         "temperature": 0,
@@ -46,7 +46,7 @@ def _request_body_sha256(system: str, user: str, budget: int) -> tuple[str, int]
 def prepare_payload_review() -> dict[str, Any]:
     frozen, cases = _load_frozen_cases()
     captured: list[dict[str, Any]] = []
-    model = SimpleNamespace(max_tokens=512)
+    model = SimpleNamespace(max_tokens=1024)
     for case in cases:
         records_by_id = {
             row["record_id"]: row
@@ -129,7 +129,7 @@ def prepare_payload_review() -> dict[str, Any]:
         "model": "deepseek-v4-flash",
         "temperature": 0,
         "route_token_budget": 2048,
-        "max_completion_tokens": 512,
+        "max_completion_tokens": 1024,
         "spec_sha256": frozen["spec_sha256"],
         "cases": [{"case_id": case["spec"]["id"],
             "snapshot": case["spec"]["snapshot"],
@@ -144,7 +144,8 @@ def prepare_payload_review() -> dict[str, Any]:
         "dynamic_adjudicator_templates": dynamic_entries,
         "dynamic_adjudicator_contract": {
             "user_payload_sha256": "response-dependent; recorded in run audit before each adjudicator request",
-            "user_payload_fields": ["experts", "all_evidence_ids"],
+            "user_payload_fields": ["experts", "admissible_candidates", "evidence_catalog"],
+            "evidence_catalog": "only cited expert records and rule-supported candidate records, copied from the frozen synthetic snapshots",
             "evidence_ids": "exact IDs from the corresponding frozen snapshot",
             "expert_outputs": "source-isolated outputs sanitized by evaluator; cited IDs validated against the frozen snapshot",
             "gold_or_private_data": "not included; evaluator rejects gold keys and records outside the frozen snapshot",

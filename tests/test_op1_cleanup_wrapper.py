@@ -10,3 +10,7 @@ def test_op1_cleanup_wrapper_always_stops_and_checks_without_deleting_evidence()
     assert "OutputFile $OutputFile" in wrapper and "SnapshotFile $SnapshotFile" in wrapper
     assert "Remove-Item" not in wrapper and "-v" not in stop
     assert "exit $runExit" in wrapper
+    assert "OP1_COMPOSE_PROJECT" in wrapper
+    assert 'label=com.docker.compose.project=$projectName' in wrapper
+    assert "Compare-Object" in wrapper
+    assert "docker compose -p $projectName" in wrapper

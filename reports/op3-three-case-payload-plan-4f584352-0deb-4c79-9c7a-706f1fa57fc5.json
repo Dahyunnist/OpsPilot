@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_payload_plan_pending_review",
+  "status": "blocked_pending_fresh_host_preflight_and_user_confirmation",
+  "executable": false,
+  "run_id": "4f584352-0deb-4c79-9c7a-706f1fa57fc5",
+  "created_at": "2026-12-03T08:08:42.043662+00:00",
+  "source_user_authorization_plan_sha256": "17cbf353cd15916e30cd6741742135c82a43f60891da9e8b7f29c5c4c96b5028",
+  "scope": {
+    "dataset_spec_sha256": "5016c47f8247bf4e22ae219e51cec4cdf1909a9d3d4f1d3b4de97278ce591741",
+    "case_ids": [
+      "normal_slow_sql",
+      "missing_pool_evidence",
+      "contradictory_payment"
+    ],
+    "snapshot_sha256": {
+      "normal_slow_sql": "d450db5fc6851dabf7d732cd07ea7e229a872c76e29cfc39a3add2466749c9d8",
+      "missing_pool_evidence": "d244e00980dfb160831df77ae187208c186a4ba0489831d1b4bda81ef68bbbe7",
+      "contradictory_payment": "de76add2b1dc15e4da2207632d44e5cfa4c849abe9a82604a34cfc49423ba813"
+    },
+    "strategies": [
+      "rules",
+      "single",
+      "multi",
+      "auto"
+    ],
+    "max_provider_requests": 18,
+    "max_completion_tokens": 512,
+    "reserve_ceiling_usd": 0.37,
+    "project_cap_usd": 1.0
+  },
+  "payload_review": {
+    "static_hash_count": 15,
+    "old_review_static_hash_matches": 0,
+    "static_requests": [
+      {
+        "case_id": "contradictory_payment",
+        "kind": "expert",
+        "source": "deployments",
+        "system_sha256": "3dcd36023b3710a22663b8c4e5dcef11dbe74db22c32a2f32e7dcec21d796dd4",
+        "user_payload_sha256": "29a178f88ed4b4698fc6837ef711bc4e9c7c6daaeed2efe0df462ae4ed46119b",
+        "request_body_sha256": "5ff1720ac555adbc4dabd4a45a057814961e31b6b823f87bdc2dd4017c827967",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "contradictory_payment",
+        "kind": "expert",
+        "source": "logs",
+        "system_sha256": "03688bccc32fbf95ccd9cfd3e38d94e6891b48dc940d3430e8467f8d163b6336",
+        "user_payload_sha256": "922eb556103512ff504bca8fc5cf2c00c30ae5271477384532c17b05a25421ca",
+        "request_body_sha256": "b60feb3f6b6fbb8f22ff602d25d5b3ca7dbcc580f712829f1accc2c2e10908e1",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "contradictory_payment",
+        "kind": "expert",
+        "source": "metrics",
+        "system_sha256": "dfaefe4aabb14855cf89e5a7a8132666cc3ee03fa1564832e7b7ba063687b59b",
+        "user_payload_sha256": "625a6f96e523313033258d55705970ff2bfc0b4208f6b41898dfe0894ef2472c",
+        "request_body_sha256": "7a1614ca44ba6f2cc40021da8acd2758325d5cb7be820dd0e90049aa5a70daec",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "contradictory_payment",
+        "kind": "expert",
+        "source": "traces",
+        "system_sha256": "8d745ae61cc927a65c7d3758157b08f2a6cc9f79b8008482353e54cbf59f0e7c",
+        "user_payload_sha256": "02a7c363085d9361de23429626253d6687706ba68f673d0ba6249fb763684ab8",
+        "request_body_sha256": "49c8115cbe49df00f1fec80ee9965615be8702d85b36c0f8ff16c2e8d817f9bb",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "contradictory_payment",
+        "kind": "single",
+        "source": null,
+        "system_sha256": "6551324a1c998daf97417a36dcb9f54038c93810adf30c5365f74132e0421222",
+        "user_payload_sha256": "d13e9894c5df604ebb89fdd09a6679c2e4502ce18728c10ff146296a0e58f2f8",
+        "request_body_sha256": "268d906d704db0d428e616a56ceab4fdd616052fe89f187bc4652cc0979f0d78",
+        "token_budget": 2048,
+        "max_tokens": 512
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "expert",
+        "source": "deployments",
+        "system_sha256": "3dcd36023b3710a22663b8c4e5dcef11dbe74db22c32a2f32e7dcec21d796dd4",
+        "user_payload_sha256": "3aab548c9e754b651159a2b21147c880239e4453990b780715888dd4ad1f3a17",
+        "request_body_sha256": "876f88b643b2c2e3fffb2d561bdd4b3899796905b90a2af92a8464bd7d4c25f3",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "expert",
+        "source": "logs",
+        "system_sha256": "03688bccc32fbf95ccd9cfd3e38d94e6891b48dc940d3430e8467f8d163b6336",
+        "user_payload_sha256": "749acd1f0eb44dafcf66a8fc054d77a1dcf6a1b19d1eeed12f663391c5007066",
+        "request_body_sha256": "37addce2c1672d345a42f81b601030ae570b85d0d52138203d75995496a326a4",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "expert",
+        "source": "metrics",
+        "system_sha256": "dfaefe4aabb14855cf89e5a7a8132666cc3ee03fa1564832e7b7ba063687b59b",
+        "user_payload_sha256": "e69876122442b03383aa484efcf748987540c01802dad697a9fa823533e8e055",
+        "request_body_sha256": "b3558660fea21b916c12bfadae628a6eaa2623a2a26e7d091ba723ac67aeb308",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "expert",
+        "source": "traces",
+        "system_sha256": "8d745ae61cc927a65c7d3758157b08f2a6cc9f79b8008482353e54cbf59f0e7c",
+        "user_payload_sha256": "7cfbb1d8543a36c5d8d6dd60cdf05049c908dfc43260ffbbffe15c2048611de3",
+        "request_body_sha256": "a232744862bb45a1dfbaa8492b79665e811bb74abf4cfd995c1013436e65ab88",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "single",
+        "source": null,
+        "system_sha256": "6551324a1c998daf97417a36dcb9f54038c93810adf30c5365f74132e0421222",
+        "user_payload_sha256": "9f2f9892770847a5413cf3d6a79678bdcd9267444bad99e8b97cf913f82a2d16",
+        "request_body_sha256": "e65a2434e06ec6272ea5ac7a28e7e290f1f586c90df6bf6bfc0ab21b93331632",
+        "token_budget": 2048,
+        "max_tokens": 512
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "expert",
+        "source": "deployments",
+        "system_sha256": "3dcd36023b3710a22663b8c4e5dcef11dbe74db22c32a2f32e7dcec21d796dd4",
+        "user_payload_sha256": "023ee9916c225a11dbec49d1bc5cadae0bf3eabb38f2fb9e1137916186fafb2e",
+        "request_body_sha256": "2dcaa4d36589004a58ba91f54553e8a5b31c7341f3fd1b22709e81e99a75dd41",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "expert",
+        "source": "logs",
+        "system_sha256": "03688bccc32fbf95ccd9cfd3e38d94e6891b48dc940d3430e8467f8d163b6336",
+        "user_payload_sha256": "3e10a2004966945387c2ae045220916b28ed184ee14f091f31dc4a2772b6f66a",
+        "request_body_sha256": "a3d5335969253c2d4ee870e06724b74eec2d11b12437aea60b22fdfb82da4ba8",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "expert",
+        "source": "metrics",
+        "system_sha256": "dfaefe4aabb14855cf89e5a7a8132666cc3ee03fa1564832e7b7ba063687b59b",
+        "user_payload_sha256": "a7dc2499dbc73db463abe0f735f265efc94bef3e79992bc4841b3f03290861d0",
+        "request_body_sha256": "37c6d67f9d006ab711ff0089bf263e856b96a2f08296d91052a6e4825205385d",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "expert",
+        "source": "traces",
+        "system_sha256": "8d745ae61cc927a65c7d3758157b08f2a6cc9f79b8008482353e54cbf59f0e7c",
+        "user_payload_sha256": "1e3f5074193f28ad971866663ef7729868384c448fdc153de316745ba7268bc1",
+        "request_body_sha256": "84f16e98f7e347c6d707c21c43f5b98291acd82e9e51e819c5bb5594b7d80346",
+        "token_budget": 320,
+        "max_tokens": 320
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "single",
+        "source": null,
+        "system_sha256": "6551324a1c998daf97417a36dcb9f54038c93810adf30c5365f74132e0421222",
+        "user_payload_sha256": "9893c455c7be8e4dd0d3481bca39f39790c47ef2c3fefa8191132800fb2f941a",
+        "request_body_sha256": "e7f7ad5c417373be21da6cdab52161bcc76a78386f293f9c6e5fc768735e2cbe",
+        "token_budget": 2048,
+        "max_tokens": 512
+      }
+    ],
+    "dynamic_adjudicator_count": 3,
+    "dynamic_templates": [
+      {
+        "case_id": "contradictory_payment",
+        "kind": "adjudicator",
+        "system_sha256": "322b9c94da201e1717368e520304be0f0d4dd51e72bf030688651e5cd73cc916",
+        "token_budget": 512,
+        "max_tokens": 512
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "kind": "adjudicator",
+        "system_sha256": "322b9c94da201e1717368e520304be0f0d4dd51e72bf030688651e5cd73cc916",
+        "token_budget": 512,
+        "max_tokens": 512
+      },
+      {
+        "case_id": "normal_slow_sql",
+        "kind": "adjudicator",
+        "system_sha256": "322b9c94da201e1717368e520304be0f0d4dd51e72bf030688651e5cd73cc916",
+        "token_budget": 512,
+        "max_tokens": 512
+      }
+    ],
+    "dynamic_hash_policy": "hash sanitized expert outputs immediately before each request; response-dependent user payload cannot be frozen earlier",
+    "review_artifact_sha256": "e15e88d9a45a0b147cd8abb5cde64d8c305a181338e7c1b06ac0405bf6f2cab0"
+  },
+  "preflight": {
+    "required": true,
+    "run_id": "4f584352-0deb-4c79-9c7a-706f1fa57fc5",
+    "plan_sha256": "host wrapper binds exact file hash",
+    "inference_calls": 0,
+    "evidence": "fresh host balance, model-list, snapshot and reserve check"
+  },
+  "execution_gate": {
+    "passed": false,
+    "blockers": [
+      "fresh host preflight evidence not yet bound",
+      "user confirmation of this plan SHA required"
+    ]
+  },
+  "validation": {
+    "provider_requests": 0,
+    "gold_in_payload": false,
+    "credentials_in_payload": false,
+    "real_customer_data_in_payload": false
+  }
+}

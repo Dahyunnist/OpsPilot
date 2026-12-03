@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_paid_run_draft",
+  "status": "blocked_pending_preflight_artifact_and_user_sha_confirmation",
+  "executable": false,
+  "created_at": "2026-12-03T03:32:24.258109+00:00",
+  "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+  "source_authorization_plan": {
+    "path": "reports/op3-multiagent-authorized-replay-plan-9d8dbf6b-ddb5-4c7f-9d9d-bcabe122d5ad.json",
+    "sha256": "6f11271d6ccc4cfe1b9ee50c674aab60b1e35da99b618000168b5068b39f6c1a",
+    "scope_reused": true
+  },
+  "scope": {
+    "dataset_spec_sha256": "5016c47f8247bf4e22ae219e51cec4cdf1909a9d3d4f1d3b4de97278ce591741",
+    "case_ids": [
+      "normal_slow_sql",
+      "missing_pool_evidence",
+      "contradictory_payment"
+    ],
+    "snapshot_sha256": {
+      "normal_slow_sql": "d450db5fc6851dabf7d732cd07ea7e229a872c76e29cfc39a3add2466749c9d8",
+      "missing_pool_evidence": "d244e00980dfb160831df77ae187208c186a4ba0489831d1b4bda81ef68bbbe7",
+      "contradictory_payment": "de76add2b1dc15e4da2207632d44e5cfa4c849abe9a82604a34cfc49423ba813"
+    },
+    "strategies": [
+      "rules",
+      "single",
+      "multi",
+      "auto"
+    ],
+    "max_completion_tokens": 512,
+    "max_provider_requests": 18,
+    "per_case_request_ceiling": [
+      {
+        "case_id": "normal_slow_sql",
+        "max_provider_requests": 6
+      },
+      {
+        "case_id": "missing_pool_evidence",
+        "max_provider_requests": 6
+      },
+      {
+        "case_id": "contradictory_payment",
+        "max_provider_requests": 6
+      }
+    ]
+  },
+  "budget": {
+    "reserve_ceiling_usd": 0.0230226,
+    "project_cap_usd": 0.6,
+    "cap_gate_last_checked": "passed_before_host_preflight",
+    "account_balance": "not_recorded",
+    "cumulative_spend": "not_recorded"
+  },
+  "provider_preflight_attestation": {
+    "run_id": "a977d04e-0ed0-4d49-9e8b-ef65bbd45d07",
+    "source": "user-provided host preflight summary",
+    "status": "reported_passed_unverified",
+    "balance_available": true,
+    "cny_available": true,
+    "model_list_ok": true,
+    "freshness_reported": true,
+    "snapshot_hashes_reported_verified": true,
+    "case_count_reported": 3,
+    "inference_calls": 0,
+    "observed_at": null,
+    "source_artifact_sha256": null,
+    "execution_grade": false
+  },
+  "deduplication": {
+    "reuse_valid_checkpoints": true,
+    "never_resend_ledger_settled_unapproved_payloads": true,
+    "retries_enabled": false,
+    "prior_paid_payload_scope": "existing_plan_allowlist_only"
+  },
+  "execution_gate": {
+    "passed": false,
+    "blockers": [
+      "host preflight summary has no machine-readable timestamped artifact or SHA-256",
+      "existing plan evidence source is missing: reports/op3-multiagent-final-6b03e236-6a28-4f40-b752-a6325f522cb3.json",
+      "user must review and confirm this new plan SHA before any inference request"
+    ]
+  }
+}

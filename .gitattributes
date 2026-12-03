@@ -1,0 +1,12 @@
+/scripts/evaluate_s15_mock_ablation.py text eol=lf
+/opspilot/cli.py text eol=lf
+/opspilot/routing.py text eol=lf
+/opspilot/investigator.py text eol=lf
+/opspilot/run_manifest.py text eol=lf
+/data/causal-benchmark/** text eol=lf
+/data/benchmark/** text eol=lf
+/lab/scenarios/truth.json text eol=lf
+/reports/op1-host-matrix.json text eol=lf
+/reports/op1-host-matrix-run-manifest.json text eol=lf
+/reports/op1-host-matrix-public-manifest.json text eol=lf
+/scripts/normalize_public_host_manifest.py text eol=lf

@@ -73,3 +73,11 @@ These nine tests bind local loopback sockets or create asyncio socketpairs. Thei
 ## Codex 静态验收记录（2026-11-15）
 
 新 PowerShell 脚本通过 Windows PowerShell 与 PowerShell 7 parser。脚本静态测试、协议源码契约、UTC 时间窗、OP-3 与 OP-4 离线测试共 `122 passed`、`13 subtests passed`。全套排除 9 个受 socket 环境阻塞的用例后为 `292 passed`、`76 subtests passed`、`9 deselected`。Codex 没有运行此宿主脚本；Docker Desktop pipe 权限仍需用户宿主联调。上述测试不证明现场 Docker、A2A 或 MCP runtime 互通。
+
+## 2026-12-02 发布证据与 MCP 离线回归
+
+当前安全分支 HEAD 已跟踪慢 SQL recheck 报告及两份 `op4-bad-release-host` 报告。三份报告记录 synthetic-only 通过结果；慢 SQL 报告有故障、恢复、trace 相关和容器清空字段，bad-release 报告有 HTTP 502、orders/v2 deployment 与匹配日志。报告本身均不含源码 revision/SHA；它们只能证明报告中记录的宿主结果，不能绑定到当前源码。另一个来自主工作区的 OP-2 MCP 报告不在此分支，也未复制或作为已发布证据引用。
+
+新增 `tests/test_op4_mcp_bad_release_window.py`：通过当前注册的 MCP handler 读取 logs、traces、deployments，并将相同 UTC 半开时间窗传给调查器。合成 DNS 错误、v2 deployment 与同 trace/order spans 可生成带 deployment/log/trace link 的调查结论；缺 deployment 时调查器弃答。窗口前及 `end` 边界的记录被排除。实际 `LabTelemetry` 时间窗边界另由 `tests/test_live_telemetry.py` 覆盖。
+
+Windows 隔离执行中的 MCP stdio/Client 互通受宿主 loopback 策略阻塞。bounded worker 的 faulthandler 定位到 `asyncio.new_event_loop` → `selector_events._make_self_pipe` → `socket._fallback_socketpair`，最终卡在本地 `socket.accept`；worker 未进入 Client，也未创建 MCP server 子进程。这是宿主 socketpair/loopback 启动限制，非 MCP 工具处理代码。新增独立 worker 回归：标准 MCP `Client` 通过 stdio 子进程调用只读 logs 工具；Client 内限时 5 秒，worker 外限时 8 秒，超时后终止并等待 worker，若已记录 server PID 则终止并核验退出。隔离执行结果为 1 skipped，worker 在 8 秒后退出。用户随后报告允许的本机执行同一测试为 1 passed；这是该宿主单次互通证据，不代表其他 Windows 环境普遍通过。命令：`python -m pytest tests/test_mcp_stdio_bounded.py -q -p no:cacheprovider`。已注册 handler 的离线测试只证明工具逻辑，不证明 stdio 互通。未启动 Docker、模型或真实 IdP。

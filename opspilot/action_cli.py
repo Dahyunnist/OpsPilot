@@ -9,7 +9,9 @@ import sys
 from typing import Any
 
 from .action_safety import (ActionRejected, approval_binding, execute_dry_run, issue_approval,
-    load_or_create_key, revoke_approval)
+    load_or_create_key, record_cli_arguments_rejected, revoke_approval,
+    record_approval_issue_rejected, record_approval_revoke_rejected,
+    record_identity_resolution_rejected)
 from .identity import LocalTestActorResolver, resolve_principal
 
 
@@ -42,16 +44,42 @@ def main(argv: list[str] | None = None) -> int:
     revoke.add_argument("--approval-file", type=Path, required=True)
     revoke.add_argument("--identity-mode", choices=("local-test",))
     revoke.add_argument("--actor-id")
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        args = parser.parse_args(raw_argv)
+    except SystemExit as exc:
+        if exc.code != 0:
+            known = {"approve", "dry-run", "revoke"}
+            if not raw_argv:
+                command, reason = "missing", "missing_root_command"
+            elif raw_argv[0] not in known:
+                command, reason = "unknown", "unknown_root_command"
+            else:
+                command, reason = raw_argv[0], "cli_arguments_invalid"
+            record_cli_arguments_rejected(command, ledger_path=AUDIT_PATH, reason=reason)
+        raise
     try:
         resolver = LocalTestActorResolver() if args.identity_mode == "local-test" else None
-        principal = resolve_principal(resolver, args.actor_id)
+        try:
+            principal = resolve_principal(resolver, args.actor_id)
+        except ValueError as exc:
+            reason = str(exc)
+            if reason in {"actor_resolver_unconfigured", "actor_identity_required",
+                          "actor_identity_unverified"}:
+                record_identity_resolution_rejected(args.command, ledger_path=AUDIT_PATH,
+                    reason=reason)
+            raise
         key = load_or_create_key(KEY_PATH)
         if args.command == "revoke":
             approval: Any = json.loads(args.approval_file.read_text(encoding="utf-8"))
             if not isinstance(approval, dict):
                 raise ActionRejected("approval_payload_invalid")
-            confirmation = input(f"Type REVOKE {approval.get('approval_id', '')} to revoke this approval: ").strip()
+            try:
+                confirmation = input(f"Type REVOKE {approval.get('approval_id', '')} to revoke this approval: ").strip()
+            except EOFError:
+                record_approval_revoke_rejected(approval, ledger_path=AUDIT_PATH,
+                    reason="human_revocation_confirmation_mismatch")
+                raise ActionRejected("human_revocation_confirmation_mismatch") from None
             if confirmation != f"REVOKE {approval.get('approval_id', '')}":
                 raise ActionRejected("human_revocation_confirmation_mismatch")
             result = revoke_approval(approval, key=key, ledger_path=AUDIT_PATH, principal=principal)
@@ -63,7 +91,13 @@ def main(argv: list[str] | None = None) -> int:
                 target=args.target, environment=args.environment)
             if binding["case_id"] != args.case_id:
                 raise ActionRejected("investigation_case_mismatch")
-            confirmation = input(f"Type APPROVE {args.case_id} to create a test-only dry-run token: ").strip()
+            try:
+                confirmation = input(f"Type APPROVE {args.case_id} to create a test-only dry-run token: ").strip()
+            except EOFError:
+                record_approval_issue_rejected(ledger_path=AUDIT_PATH, case_id=args.case_id,
+                    action=args.action, target=args.target, environment=args.environment,
+                    reason="human_confirmation_mismatch")
+                raise ActionRejected("human_confirmation_mismatch") from None
             if confirmation != f"APPROVE {args.case_id}":
                 raise ActionRejected("human_confirmation_mismatch")
             approval = issue_approval(case_id=args.case_id, action=args.action, target=args.target,

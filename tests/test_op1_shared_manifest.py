@@ -2,17 +2,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from opspilot.run_manifest import validate_op_run_artifact
 from scripts.audit_op1_host_manifests import build_coverage_report
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _manifest_writer_environment() -> dict[str, str]:
+    return {key: value for key, value in os.environ.items()
+            if not key.startswith("GIT_CONFIG_")}
 
 
 class Op1SharedManifestTests(unittest.TestCase):
@@ -35,6 +42,12 @@ class Op1SharedManifestTests(unittest.TestCase):
         self.assertTrue(all(item["report_sha256"] == item["audit_manifest"]["result_fingerprint_sha256"]
             for item in report["historical_reports"]))
 
+    def test_manifest_writer_environment_excludes_inherited_git_overrides(self):
+        with patch.dict(os.environ, {
+                "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name"}, clear=False):
+            environment = _manifest_writer_environment()
+        self.assertFalse(any(key.startswith("GIT_CONFIG_") for key in environment))
+
     def test_preflight_failure_and_final_failure_reports_get_linked_manifests(self):
         powershell = shutil.which("pwsh") or shutil.which("powershell")
         if not powershell:
@@ -55,7 +68,8 @@ class Op1SharedManifestTests(unittest.TestCase):
                     f"-LabStarted {lab_started} -CleanupEmpty $true"
                 )
                 subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", command],
-                    check=True, capture_output=True, text=True, timeout=15)
+                    check=True, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=15, env=_manifest_writer_environment())
                 artifact = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
                 self.assertEqual([], validate_op_run_artifact(artifact, is_new_run=True))
                 self.assertEqual(hashlib.sha256(report.read_bytes()).hexdigest(), artifact["report_sha256"])

@@ -127,3 +127,130 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/checkout -ContentType
 矩阵报告只投影必要日志字段；不输出完整 `error_reason`。trace 标签只保留订单 ID 和 HTTP 状态，不保留请求头或 SQL 内容。finally 期间保留随机 `COMPOSE_PROJECT_NAME`，只停止并检查该项目；检查完成后才恢复调用者环境变量。Compose stop 不删 PostgreSQL/Redis 卷。
 
 `tests/test_op1_truth_isolation.py tests/test_action_safety.py tests/test_action_cli.py tests/test_s3.py`：54 项和 11 子测试通过。未启动 Docker、未调用 Agent/模型。
+
+
+## 2026-11-30 慢 SQL 宿主复核摘要
+
+指定宿主报告的白名单字段确认：故障请求 HTTP 200、耗时 1586.8 ms；恢复请求 HTTP 200、耗时 43.7 ms；遥测关联通过。较早的 trace 关联失败仍保留，不由本次成功覆盖。摘要见 [OP-1/OP-2 合成宿主证据](../../reports/op1-op2-synthetic-host-evidence-summary.json)。该结果只代表本机合成环境。
+
+
+## 2026-11-30 内容寻址文件跨平台换行
+
+Windows `core.autocrlf=true` 会让按原始字节校验的冻结数据、OP-1 manifest、报告与 normalizer 出现哈希差异。为 OP-1 和两套冻结 benchmark 的哈希输入设置 LF 检出规则；不改既有期望哈希，也不改 truth/gold 文件内容。回归检查 LF 属性，并只对冻结样本与真值做 SHA-256；不解析、显示或改写真值内容。S15 manifest 保留既有锁定值，以 CRLF 规范化方式兼容其历史记录；OP-1 报告按已有 LF/CRLF 哈希匹配，内容变更仍 fail closed。normalizer 源码哈希固定按 LF 计算。
+
+
+## 2026-11-30 Windows 哈希与离线套件复核
+
+干净稀疏检出启用 `core.autocrlf=true`；ledger/CSV 路径未进入检出树。内容寻址回归、OP-1 public manifest 与 run manifest 定向检查共 45 项、23 个子测试通过。真值与冻结标签只做 SHA-256；未显示或改写内容。
+
+此前安全离线套件排除会读取账单、CSV 或执行 gold 评测的用例，不启动 Docker、不调用外部模型或真实身份。结果为 269 项通过、1 项跳过；当时 PowerShell manifest 子进程有 3 个套件内子场景失败。相同测试文件独立运行通过，三种合成调用直接执行也均返回 0；后续已定位并修复为继承的 Git 环境覆盖问题，见下节。
+
+
+## 2026-11-30 PowerShell manifest 测试隔离
+
+复合运行 `test_lab_checkout_e2e.py` 后，OP-1 PowerShell manifest 三个子场景失败；manifest 测试文件独立运行则通过。最小复现确认 `lab` 测试未修改进程环境或工作目录。失败进程继承了不完整的 `GIT_CONFIG_*` 覆盖项，PowerShell 调用 Git 时报告 `missing config value GIT_CONFIG_VALUE_0`，随后 Git revision 为空；不是 manifest 数据或测试顺序造成的产品缺陷。
+
+manifest 子进程现在移除继承的 `GIT_CONFIG_*` 环境覆盖，并新增隔离断言。污染环境下，复合命令 `python -m pytest tests/test_lab_checkout_e2e.py tests/test_op1_shared_manifest.py -q -p no:cacheprovider` 通过：6 项及 3 子场景。该修复只影响测试子进程环境，不更改生产脚本或调用者环境。
+
+完整安全离线套件未能验收：清除进程级 Git 配置覆盖后，首先失败的是 `tests/test_agents.py::AgentTests::test_a2a_card_message_task_poll_and_message_idempotency`，最小单测复现为本机 loopback bind/connect 被系统拒绝（`PermissionError: [WinError 10013]`），与本次 manifest 改动无关。套件随后停在 `tests/test_mcp.py::MCPInteroperabilityTests::test_live_mcp_exposes_only_read_tools`；该单测独立运行超过 30 秒仍无测试结果。套件运行超过 60 秒无进展后已停止，只停止本次 pytest。两项环境限制均保留为未解决验收项，不通过修改断言掩盖。
+
+## 2026-11-30 连接池耗尽独立 Compose 复现
+
+既有宿主矩阵已覆盖连接池耗尽；本次补充单机制独立运行入口，不把旧矩阵证据说成新复现。`lab/run-op1-pool-exhaustion-isolated.ps1` 为每次运行生成独立 Compose project，依次测健康基线、连接池耗尽、恢复，并用 `finally` 只停止该 project，不删除卷。运行器只读取无 oracle 的 `injection-db-pool-exhaustion.json`；冻结的遥测快照不含真值，评分器继续独立读取垂直场景 oracle。
+
+公开摘要只含三阶段 HTTP 状态与耗时、遥测来源计数、快照 SHA-256、状态及清理结果；原始订单 ID 不进入摘要。摘要与 truth-free 遥测快照分开保存。新增静态回归覆盖随机 project、失败清理、卷保留及 injection/oracle 隔离；相关 4 项测试通过，两个 PowerShell 脚本解析通过。独立宿主运行被本机 Docker Engine 命名管道权限拒绝（`permission denied while trying to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine`）。预检先于 Compose 启动，故未启动容器；清理命令也无法访问 Engine，报告如实保留 `services_empty=false`，不声称清理已验收。失败摘要留在 Git 忽略的 `.tmp/op1-pool-exhaustion-docker-preflight-2.json`。宿主可用时运行：
+
+```powershell
+.\lab\run-op1-pool-exhaustion-isolated.ps1 -OutputFile .tmp\op1-pool-exhaustion-host.json
+```
+## 2026-12-01 26 案清单离线校验器
+
+新增 `scripts/op1_case_catalog.py`，要求清单恰有 20 个可判定案和 6 个证据不足案。每案必须给唯一 ID、机制、注入服务/操作/fault、预期证据、1–300 秒窗口和回归 ID；证据不足案必须说明缺失原因，可判定案必须列 root cause。机制或注入重复、字段缺失、数量错误均阻断摘要生成。摘要计数 `compose_status=pending` 的案例，避免把静态定义算作运行验收。
+
+生成目录 `lab/scenarios/op1-case-catalog.json` 含 20 判定案和 6 证据不足案；审计摘要为 26/26 唯一机制签名、26/26 唯一注入签名、8 个高重复风险参数变体、12 个基础案映射到现有 fault injector、26 项 Compose 重放待验。12 条基础案逐项映射 `truth.json` 的 fault/must-observe 信号和 `run-scenario.ps1` 的 `ValidateSet`；8 个参数变体没有冒充现有 injector 支持的参数改变；6 条证据不足案是离线合同，不是 Compose 注入器。目录是审阅计划，不是实跑成绩。新增 `scripts/run_op1_catalog_case.py`：默认 dry-run；未映射、未 Compose 验收或无执行适配器时写原子 `blocked` 结果。两个已有故障适配只检查本地基础镜像；业务镜像缺失时 `run-op1-case.ps1` 用 `docker compose build --pull=false` 构建。运行采用随机 Compose project，finally cleanup 不删卷。审计摘要见 `reports/op1-case-catalog-audit.json`。
+
+单案 runner 的已审执行适配覆盖 pool、timeout、retry 三类；其他基础案虽有 truth-to-injector 映射，单案执行仍会 blocked，直到适配通过审查。宿主矩阵脚本可循环 truth 中 12 类基础场景。离线回归验证未知案、未映射案、路径越界、原子输出和无 pull 镜像预检。
+
+为 retry storm 新增垂直 case 与 runner 适配。一次 fault checkout 使用唯一 order ID；冻结快照必须有至少三条同订单 `payment attempt failed` 日志，否则该案失败；随后关闭注入并要求恢复 checkout 成功。finally cleanup 复用只停止当前 Compose project 的包装器，不删卷。新增单测验证请求关联、重试证据门槛、恢复顺序和清理边界。Docker 当前受 npipe ACL 阻塞；本次仅离线测试，catalog 仍保持 pending，未计入宿主通过数。
+
+## 2026-12-01 Compose 项目名隔离修正
+
+Compose 文件 top-level `name: opspilot-lab` 会覆盖 `COMPOSE_PROJECT_NAME`。此前 pool/timeout 运行虽记录随机环境变量，但没有记录容器 `com.docker.compose.project` 标签，不能据此证明用了随机 project。撤销这两案的 catalog `verified` 状态，恢复 `pending`；旧报告和快照保留，不据此声称项目隔离。Runner 现在要求 `OP1_COMPOSE_PROJECT` 符合固定随机名前缀校验，并在每个 Compose 命令显式传 `-p`。cleanup 验证只剩该标签的项目容器，并比较运行前后全部容器 ID；stop 不删除卷。Docker 本轮未运行；需未来宿主重放确认。
+
+
+## 2026-12-01 本机连接池与依赖超时 Compose 复验
+
+在随机 Compose project 下运行 pool exhaustion 与 dependency timeout。运行前七个映射端口空闲；固定的九个既有用户容器前后名称一致（9/9，无缺失、无新增）。业务镜像从本地 python:3.12-slim 用 docker compose build --pull=false 构建；未拉取镜像。两案 baseline 均 HTTP 200；故障均 HTTP 502；恢复均 HTTP 200。Pool 故障/恢复耗时 117.6/54.8 ms；dependency timeout 为 494.5/43.3 ms。两案快照均同时含预期故障日志和 trace（各 1 项）。finally 清理各自 project 容器与网络，未删卷。原报告和快照保存在 Git 忽略的 .tmp/op1-pool-* 与 .tmp/op1-timeout-* 文件；catalog 仅把对应两项标记 verified，其余 24 项仍 pending。该结果仅为本机合成 Compose 复验。
+
+
+## 2026-12-01 truth 到目录注入映射与隔离回归
+
+目录 12 个基础案例现在全部显式映射 `run-scenario.ps1`。新增回归逐个比对 catalog fault、truth must-observe 和 PowerShell ValidateSet；8 个参数变体与 6 个证据不足合同没有 executor 映射。宿主矩阵为每轮产生 `opspilot-op1-matrix-*` 项目名，并传给 `OP1_COMPOSE_PROJECT`；`run-scenario.ps1`、`stop.ps1` 校验名字并显式使用 `docker compose -p`，不依赖会被 Compose top-level `name` 覆盖的环境变量。
+
+本轮只做静态/离线验证，未运行 Docker。此前未记录容器 project 标签的矩阵结果不能证明隔离；当前宿主证据仍为 2/26，其他 24 案 pending。单案执行适配仍仅 pool、timeout、retry；catalog 映射仅证明 injector 入口存在，不代表该案已重放或 adapter 已验收。
+
+## 2026-12-02 26 案执行就绪分组
+
+新增 `scripts/classify_op1_case_readiness.py` 与 `reports/op1-case-execution-readiness.json`。分组为 12 个已有 fault 注入、8 个参数化候选、6 个证据不足合同。8 个候选仍只有目录中的 `threshold-*` 标签，没有应用层或 Compose 参数合同；因此不算可执行，也不提升 Compose 状态。6 个证据不足案仅有离线 source-failure 模拟，不伪装成宿主故障。
+
+本轮 Docker 只读预检因本机 Docker Desktop 命名管道权限失败；没有启动 Compose。当前仅 2/26 有宿主证据。真实 `single/multi/auto` 尚未运行：冻结评测入口读取跟踪成本账本，且没有新鲜供应商余额预检证据；未读取账本内容、未调用供应商或模型。安全付费评测还需改用私有 fail-closed 账本并完成独立余额预检。分组结果不是运行成绩。
+
+
+## 2026-12-02 参数化宿主复验
+
+修复 catalog runner 对 `run-op1-case.ps1` 的 bad_release/参数变体适配；此前 `no_reviewed_isolated_adapter` 结论不再适用于这些已显式映射案例。运行器依赖每案随机 Compose project，并通过 `-p` 固定所有 Compose 操作；本轮未拉取镜像、未删除卷。
+
+八个 case 的宿主复跑均通过基线/故障/恢复状态检查，故障订单均有相关日志和 trace，部署版本符合注入预期。涵盖连接池压力、bad_release、retry storm、inventory latency、dependency timeout、slow SQL 参数变体及 inventory latency/retry storm 参数变体。bad_release/dependency timeout 为 HTTP 502；延迟/重试场景均保持 HTTP 200，并由相应注入信号及耗时/重试证据判定。容器集合运行前后相同。详细脱敏指标见 [参数化宿主摘要](../../reports/op1-parameterized-host-matrix-summary.json)。
+
+目录共 26 案：20 可判定、6 证据不足。现在 9 个 case 有宿主 Compose 证据（含既有 slow SQL 与 bad_release）；17 个仍 pending。参数变体属于已有机制的变体，不增加独立机制数。离线 rules 合同分仍只是合同夹具指标，不能代替单/多 Agent 实测。模型四模式未运行，生产泛化和其余案例的宿主覆盖未证明。完整冻结目录与运行就绪审计需在生成后复核哈希。
+
+
+## 2026-12-02 剩余基础故障宿主复验
+
+新增 `-Faults` 筛选，避免重跑已有通过场景。矩阵只选未验证的七类基础故障；每轮使用唯一 Compose project，构建参数固定 `--pull=false`，服务启动使用 `--no-build`。七案包括连接池压力、双根因、支付拒绝、陈旧库存、重复投递、Redis 不可用和库存耗尽。
+
+首轮故障证据七案全通过；其中三案的恢复日志未进入首次查询窗口，整轮如实判失败并保留原始报告。加入最多六次、每秒一次的恢复遥测轮询后，只重跑这三案，恢复 HTTP 200、订单日志及 v1 部署证据均通过。脱敏结果与失败沿革见 [筛选宿主矩阵摘要](../../reports/op1-pending-host-matrix-summary.json)。容器集合前后相同；隔离 project 清理完成；未拉镜像、未删卷。
+
+宿主证据现覆盖 16/26 个目录 case；另 10 案保持 pending：4 个参数变体缺运行时合同，6 个证据不足案只有离线来源故障合同。证据不足合同不是 Compose 注入结果。模型四模式仍因账本及新鲜余额预检条件不满足而 blocked。
+
+
+## 2026-12-02 剩余 10 案的阻塞审计
+
+本轮未新增故障注入器。4 个 pending 变体目前会重复既有机制，或目录参数没有被服务消费：
+
+| 案例 | 当前阻塞 | 需要的合成合同 |
+|---|---|---|
+| `op1-variant-01` pool | 注入器没有区别于基础案的阈值参数 | 有界连接数/并发参数，并证明信号与基础案的区别 |
+| `op1-variant-06` bad release | 固定错误主机与已验证基础案重复 | 明确 allowlist 的主机/版本组合，并关联 DNS 日志和部署记录 |
+| `op1-variant-07` Redis | 目前是固定合成异常，目录参数没有运行时合同 | 隔离 Redis 地址/故障模式，验证连接拒绝日志和恢复 |
+| `op1-variant-08` payment | 拒绝状态硬编码，参数未被服务读取 | 有界状态 allowlist，关联支付日志、checkout 结果和恢复 |
+
+6 个证据不足案的 Python 合同夹具覆盖 `logs error`、空 trace、`metrics error`、部署窗口空缺、日志截断和孤立 trace。它们没有 Compose 来源故障注入器。宿主验收需要独立的本地来源 shim；每个 shim 必须保留错误/空/截断状态、验证有界时间窗与弃答，并证明隔离清理。当前规则合同夹具只验证分类结果，不算宿主遥测。
+
+## 2026-12-02 参数变体运行合同与真实来源故障
+
+`op1-variant-01/06/07/08` 已接通 `run-op1-case.ps1`：pool hold 时长限定 1–20 秒；bad release 只接受受控的 v2/v3 与对应无效 inventory host，并要求部署记录、订单关联 DNS 错误和 502/504；Redis 变体实际查询未解析的 `redis-unavailable` 主机；payment reject 只接受 429/503，并核对支付日志状态及 checkout 失败。服务、Compose 环境和注入脚本均读取这些参数。随后四案均通过隔离 Compose 复验。
+
+新增 `scripts/op1_source_fault_harness.py`。六个证据不足用例通过真实 loopback HTTP 请求 `LabTelemetry`：logs 503、trace 先空后恢复、Prometheus 错误、deployment 空窗、日志结果截断、无订单关联的孤立 trace 并弃答。结果见 `reports/op1-source-fault-harness.json`。测试断言源状态、实际请求数、恢复/截断/弃答事实；`model_calls=0` 且 `compose_status=pending`。这些是本机 HTTP 来源故障证据，不标成 Compose 复验。首次受限测试因 Windows loopback 权限报 `WinError 10013`；在授权的本机运行上下文重跑后通过。
+
+## 2026-12-02 六个证据不足案 Compose 宿主复验
+
+新增 `lab/source_fault_service.py`、`lab/source-fault-compose.yaml` 与 `scripts/run_op1_insufficient_compose.py`。runner 从目录读取六个合成来源故障，只用本地 `python:3.12-slim` 镜像、显式随机 Compose project 和随机 loopback 端口；镜像预检通过，未 pull。Compose 注入覆盖 logs 503、trace 首轮空/后续恢复、Prometheus error、deployment 空窗、logs limit 截断和缺少 parent/order 关联的 orphan trace。每案用 `[start,end)` 30 秒窗口调用真实只读 `investigate_live`，断言来源状态、0 个根因和 `abstain`。
+
+宿主报告 `reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json` 显示 6/6 通过。六案 model calls 均为 0；logs/metrics 错误、trace 延迟、deployment 空窗、截断与孤立 trace 的证据状态逐案保留。报告只保存 case/fault、状态、计数与清理结果，不保存原始遥测 ID 或日志正文。Catalog 六案现在标记 `compose_status=verified` 并绑定该报告；验收器拒绝无报告引用的 verified insufficient case。
+
+runner 仅执行本随机 project 的 `compose down --remove-orphans`，不传 `--volumes`。报告确认本轮容器和网络清理、Docker volumes 前后相同，已有 9 个容器 ID/名称不变。
+
+两份早期失败报告继续保留为本地诊断：第一次在 `docker ps` 预检命令处失败且未启动 Compose；第二次在 loopback harness 属性调用失败，且首次自动 down 因缺少 Compose 插值变量失败。随后按该次唯一 project 手工 down，只移除其容器/网络，并复核现有 9 个容器和 volumes 未变。中间有一轮六案源信号通过，但 harness 使用了 60 秒而目录要求 30 秒；该报告也保留，不计入最终通过数。最终通过数只来自上述 30 秒窗口报告。
+
+这些 Compose 来源故障报告不是供 rules/single/multi/auto 重放的完整冻结遥测快照。OP-2 26 案矩阵仍为 0/26 case-bound snapshot；不得把六案 Compose 拒答结果计作 Agent 评测。
+
+## 2026-12-02 slow SQL 宿主复核报告
+
+将指定 `reports/op1-slow-sql-recheck-2b82dfd9d35349e7b4c33d76bd0c741a.json` 原样纳入安全分支。报告白名单复核确认：基线、故障和恢复请求均 HTTP 200；故障耗时 1586.8 ms、恢复耗时 43.7 ms；trace/log correlation 与 telemetry evidence complete 均通过；容器清理完成且 `volumes_deleted=false`。内容仅用于该 slow SQL 运行的复核，不增加目录案例或宿主覆盖计数。
+
+报告含合成 Jaeger/日志证据；扫描未发现账户/账本元数据、密钥、用户路径、个人标识或其他现存容器名。新增 `tests/test_op_host_evidence_reports.py` 锁定两份宿主报告的结果、清理和公开字段边界；未纳入 internal、snapshot、账本或其他报告。
+
+4 个参数变体均有实际运行参数合同和 Compose 宿主证据。pool、v3 bad release、Redis unresolved host、payment 429 均通过；目录现为 20/26 Compose verified。支付报告只发布脱敏合同结果：payment HTTP 429 已核对、orders 错误类别记为 `http_error`、checkout 502、恢复 200、清理通过；原始错误对象与订单标识不进入摘要。pool 首次失败报告保留：Compose 项目名含下划线，违反 PowerShell 项目名白名单；修正 slug 规则后重跑通过。Redis 首次失败报告保留：应用日志没有输出目标依赖主机；现在写入合成 `dependency_host` 并要求请求关联 DNS 故障日志，重跑通过。每轮 finally 清理只匹配随机项目的容器和网络，保留卷；九个既有容器前后相同。证据引用位于 catalog `compose_evidence_ref`。六案仍 Compose pending，但 loopback harness 有独立来源故障证据。模型调用未发生。
+
+`execution_blocker`、`required_fixture` 和离线夹具引用已写入目录及就绪审计；10 案维持 pending。没有可安全区分基础案的参数化效果，因此本轮不把目录变体包装成新宿主成绩。

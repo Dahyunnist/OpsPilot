@@ -27,6 +27,12 @@ Dry-run 只在本地模拟并写本地审计；不会对业务系统执行写入
 
 状态链为：调查报告提供 run ID、证据引用和建议；按 `ACTION_SCOPES` 检查角色；操作者输入精确确认语后签发绑定 case/action/target/role/environment/expiry、run ID、证据摘要、建议摘要的票据；执行器校验签名、时限、环境、权限、nonce 和当前报告摘要；通过后只写 `dry_run_completed` 的本地模拟记录。rollback 输出 `simulated_execution` 与 `rollback_verification.status=simulated_pass`，并固定 `real_environment_verified=false`、外部调用/写入为 0。
 
+## 2026-12-03 合成 rollback 演示
+
+使用 `scripts/run_op4_synthetic_demo.ps1` 运行本地演示。每次运行创建唯一 `.tmp/op4-demo-<uuid>/state/`，调查报告、签名 key、approval ticket 和 audit ledger 全留在该目录。演示在同一进程调用现有 CLI，并临时注入这些路径；不探测、不读写共享 `var/`。默认 case ID 固定为 `op4-demo-retest-01`，每次 run ID 与证据 ID 仍随机。操作者必须原样输入完整 `APPROVE op4-demo-retest-01`；只输入 `APPROVE` 会安全拒绝且不签票。成功后只调用 `dry-run`，并核对 `dry_run_completed`、`simulated_execution`、`simulated_pass`、`real_environment_verified=false`、外部调用/写入为 0。
+
+运行命令：`powershell -ExecutionPolicy Bypass -File scripts/run_op4_synthetic_demo.ps1 -CaseId op4-demo-retest-01`。看到提示后，原样复制输入 `APPROVE op4-demo-retest-01`，不要只输入 `APPROVE`。先运行 `python -m pytest tests/test_op4_synthetic_demo.py tests/test_action_cli.py -q -p no:cacheprovider`。自动测试使用隔离临时票据/账本和已知 synthetic token mock 输入，不等同于操作者实际运行。该演示不连接 Docker、网络、IdP 或业务服务，不是真实身份、审批或回滚证据；代码测试不会代替用户输入确认。
+
 新增负例覆盖票据恰好到期、重放、生产环境声明/执行、production/agent 声明篡改、四种越权 role/action 组合。所有执行拒绝都写 `dry_run_rejected`，外部调用为 0；过期边界按 `expires_at <= now` 拒绝。AST 回归继续确认执行器不依赖网络、子进程、Docker 或业务客户端。
 
 `simulated_pass` 只表示模拟检查通过；没有独立的人类复核状态，也没有真实回滚或复核证据。本地 resolver 只提供固定合成主体，未接身份提供者。本阶段仅做离线测试与文档审计。
@@ -79,3 +85,22 @@ OP-4 复核确认过期/恰好到期、重复消费、错误环境、越权角�
 ## 2026-11-15 审批拒绝审计字段补齐
 
 过期、签名拒绝、已撤销和重复消费路径原有 `external_system_calls=0`，但 dry-run rejection 事件未一致写 `external_writes`。统一补为 0；新增断言锁定过期、重放、错环境/篡改/越权审计都无调用、无写入。原有 8 线程与 6 进程消费竞态测试继续验证单次消费。定向 OP-4 测试随 OP-1/OP-2 合并运行；没有真实审批执行或修复。
+
+## 2026-11-30 根命令与确认中断拒绝审计
+
+缺失/未知根命令现在以非零状态拒绝，并写入固定分类事件；事件不保存原始参数或身份内容。已知子命令参数错误保持原有 argparse 行为。审批/撤销确认输入遇 EOF 时写固定拒绝事件，且不创建或撤销票据。合成 CLI 测试覆盖缺失、未知、审批 EOF 与原有审批流程；本地 `tests.test_action_cli` 11 项通过。未接入真实身份系统或外部审批。
+
+
+## 2026-11-30 已知命令参数拒绝审计
+
+已知根命令的参数缺失、未知选项或非法值现在统一写入 `cli_arguments_rejected` 固定事件，原因码为 `cli_arguments_invalid`。事件只记录白名单命令名，不记录原始参数；拒绝路径的外部调用和写入均为 0。回归覆盖无效 `approve` 参数与缺少 `dry-run` 确认开关，原有拒绝退出状态保持不变。仅使用隔离临时审计文件；无模型、Docker 或外部身份调用。
+
+
+## 2026-11-30 身份解析拒绝审计
+
+身份 resolver 缺失、主体标识缺失或主体无法验证时，现在写入 `identity_resolution_rejected` 固定事件。事件只含白名单命令、固定原因码和零外部调用/写入计数；不保存主体标识、角色、issuer 或原始参数。合成回归覆盖 resolver 缺失、主体标识缺失和未验证主体；请求仍在签发/执行前 fail closed。未接入真实 IdP。
+
+
+## 2026-11-30 审批拒绝路径的无执行回归
+
+审阅确认票据过期、错环境与 nonce 重放均已有 fail-closed 校验；未发现需改业务逻辑的缺口。旧重放测试先调用一次有效 dry-run 来制造消费记录，故会执行模拟分支。新增纯单测改用内存合成的已消费记录，并 mock 审计追加；重复票据只允许产生 `dry_run_rejected`，外部调用/写入均为 0，且不落地任何模拟完成事件。过期与错环境测试也明确断言仅拒绝事件。未执行真实或模拟修复，不访问账单/gold，不调用模型。

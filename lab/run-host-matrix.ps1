@@ -1,15 +1,20 @@
-param([string]$OutputFile = (Join-Path (Split-Path -Parent $PSScriptRoot) ".tmp/op1-host-matrix-host.json"))
+param(
+    [string]$OutputFile = (Join-Path (Split-Path -Parent $PSScriptRoot) ".tmp/op1-host-matrix-host.json"),
+    [string[]]$Faults = @()
+)
 
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "op1-matrix-contract.ps1")
 . (Join-Path $PSScriptRoot "op1-run-manifest.ps1")
 $runStartedAt = [DateTime]::UtcNow.ToString("o")
-$runId = "opspilot-matrix-$([guid]::NewGuid().ToString('N').Substring(0,8))"
+$runId = "opspilot-op1-matrix-$([guid]::NewGuid().ToString('N').Substring(0,12))"
 $traceId = [guid]::NewGuid().ToString("N")
 $manifestPath = [IO.Path]::ChangeExtension($OutputFile, ".run-manifest.json")
 $compose = Join-Path $PSScriptRoot "compose.yaml"
 $truth = Get-Content (Join-Path $PSScriptRoot "scenarios/truth.json") -Raw | ConvertFrom-Json
-$composeFiles = @("-f", $compose)
+$selectedCases = @(Select-Op1MatrixCases $truth.cases $Faults)
+if (-not $selectedCases.Count) { throw "At least one OP-1 fault must be selected." }
+$composeFiles = @("-p", $runId, "-f", $compose)
 if ($env:OPSPILOT_COMPOSE_OVERRIDE) { $composeFiles += @("-f", $env:OPSPILOT_COMPOSE_OVERRIDE) }
 $preflightError = $null
 try {
@@ -58,15 +63,21 @@ if ($preflightError) {
     exit 1
 }
 $priorProject = $env:COMPOSE_PROJECT_NAME
+$priorOp1Project = $env:OP1_COMPOSE_PROJECT
+$priorOp1NoBuild = $env:OP1_NO_BUILD
 $priorLabFault = $env:LAB_FAULT
 $priorOrdersVersion = $env:LAB_ORDERS_VERSION
 $priorInventoryUrl = $env:LAB_INVENTORY_URL
+$env:OP1_COMPOSE_PROJECT = $runId
+$env:OP1_NO_BUILD = "1"
 $env:COMPOSE_PROJECT_NAME = $runId
-$projectName = $env:COMPOSE_PROJECT_NAME
+$projectName = $runId
 $runScript = Join-Path $PSScriptRoot "run-scenario.ps1"
 $rows = @()
 $normalControl = $null
 try {
+    docker compose @composeFiles build --pull=false gateway orders inventory payment
+    if ($LASTEXITCODE -ne 0) { throw "Local image build failed; pull is disabled." }
     $controlStart = [DateTime]::UtcNow.ToString("o")
     $controlStatus = $null; $controlError = $null; $controlDeploymentRecords = @()
     $controlLogs=@{records=@();count=0}; $controlEnd=$controlStart
@@ -85,7 +96,7 @@ try {
     $controlVersionObserved=@($controlDeploymentRecords | Where-Object { $_.service -eq "orders" -and $_.version -eq "v1" }).Count -gt 0
     $normalControl=[pscustomobject]@{run_id=$runId;scenario="none";start=$controlStart;end=$controlEnd;http_status=$controlStatus;error=$controlError;log_count=$controlLogs.count;deployment_count=$controlDeploymentRecords.Count;deployment_records=$controlDeploymentRecords;expected_deployment_version="v1";expected_deployment_observed=$controlVersionObserved;passed=($controlStatus -eq 200 -and $controlLogs.count -gt 0 -and $controlVersionObserved)}
     if ($normalControl.passed) {
-      foreach ($case in $truth.cases) {
+      foreach ($case in $selectedCases) {
         $id = "matrix-$($case.fault)-$([guid]::NewGuid())"
         $start = [DateTime]::UtcNow.ToString("o")
         $status = $null; $message = $null; $logs = @(); $ordersLogs = @{records=@();count=0}; $deploymentRecords = @(); $traceData = @(); $dnsObserved = $false; $end = $start
@@ -161,15 +172,21 @@ try {
                 else { throw }
             } finally { $recoveryWatch.Stop() }
             $recovery.duration_ms = $recoveryWatch.ElapsedMilliseconds
-            $recovery.end = [DateTime]::UtcNow.ToString("o")
-            $recoveryFrom = [uri]::EscapeDataString($recovery.start)
-            $recoveryTo = [uri]::EscapeDataString($recovery.end)
-            $recoveryLogs = Invoke-RestMethod "http://127.0.0.1:18081/logs?start=$recoveryFrom&end=$recoveryTo&limit=100"
-            $recoveryOrderLogs = @($recoveryLogs.records | Where-Object { $_.order_id -eq $recoveryOrderId })
-            $recovery.log_count = $recoveryOrderLogs.Count
-            $recovery.logs_observed = $recoveryOrderLogs.Count -gt 0
-            $recoveryDeployments = Invoke-RestMethod "http://127.0.0.1:18080/deployments?start=$recoveryFrom&end=$recoveryTo&limit=100"
-            $recovery.deployment_version_observed = @($recoveryDeployments.records | Where-Object { $_.service -eq "orders" -and $_.version -eq "v1" }).Count -gt 0
+            $recoveryLogs = @{records=@()}
+            $recoveryDeployments = @{records=@()}
+            for ($recoveryAttempt=0; $recoveryAttempt -le 5; $recoveryAttempt++) {
+                $recovery.end = [DateTime]::UtcNow.ToString("o")
+                $recoveryFrom = [uri]::EscapeDataString($recovery.start)
+                $recoveryTo = [uri]::EscapeDataString($recovery.end)
+                $recoveryLogs = Invoke-RestMethod "http://127.0.0.1:18081/logs?start=$recoveryFrom&end=$recoveryTo&limit=100"
+                $recoveryOrderLogs = @($recoveryLogs.records | Where-Object { $_.order_id -eq $recoveryOrderId })
+                $recovery.log_count = $recoveryOrderLogs.Count
+                $recovery.logs_observed = $recoveryOrderLogs.Count -gt 0
+                $recoveryDeployments = Invoke-RestMethod "http://127.0.0.1:18080/deployments?start=$recoveryFrom&end=$recoveryTo&limit=100"
+                $recovery.deployment_version_observed = @($recoveryDeployments.records | Where-Object { $_.service -eq "orders" -and $_.version -eq "v1" }).Count -gt 0
+                if ($recovery.logs_observed -and $recovery.deployment_version_observed) { break }
+                if ($recoveryAttempt -lt 5) { Start-Sleep -Seconds 1 }
+            }
             $recovery.passed = ($recovery.http_status -eq 200 -and $null -ne $recovery.duration_ms -and $recovery.logs_observed -and $recovery.deployment_version_observed)
         } catch { $recovery.error = $_.Exception.Message; $recovery.end = [DateTime]::UtcNow.ToString("o") }
         $rows += [pscustomobject]@{run_id=$runId;case_id=$case.case_id;scenario=$case.fault;order_id=$id;start=$start;end=$end;http_status=$status;expected_http_statuses=$expectedStatuses;error=$message;log_count=$logs.Count;logs_observed=$logsObserved;window_log_records=$safeLogs;deployment_count=$deploymentRecords.Count;deployment_records=$deploymentRecords;expected_deployment_version=$expectedVersion;expected_deployment_observed=$versionObserved;expected_failure=$expectedFailure;expected_status_observed=$expectedStatusObserved;dns_failure_observed=$dnsObserved;trace_count=$windowSpans.Count;traces_observed=$tracesObserved;window_trace_spans=$safeSpans;telemetry_observed=$telemetryObserved;expected_signals=$case.must_observe;signal_results=$signals;missing_signals=$missingSignals;scenario_passed=$scenarioPassed;recovery=$recovery;live_run=($null -ne $status)}
@@ -182,10 +199,12 @@ try {
         $stopCode=$LASTEXITCODE
     } catch { $stopError=$_.Exception.Message }
     try {
-        $remaining=docker compose -p $env:COMPOSE_PROJECT_NAME @composeFiles ps --all --format json
+        $remaining=docker compose @composeFiles ps --all --format json
         $clean=($LASTEXITCODE -eq 0 -and -not $remaining)
     } catch { $remainingError=$_.Exception.Message }
     if ($null -eq $priorProject) { Remove-Item Env:COMPOSE_PROJECT_NAME -ErrorAction SilentlyContinue } else { $env:COMPOSE_PROJECT_NAME=$priorProject }
+    if ($null -eq $priorOp1Project) { Remove-Item Env:OP1_COMPOSE_PROJECT -ErrorAction SilentlyContinue } else { $env:OP1_COMPOSE_PROJECT=$priorOp1Project }
+    if ($null -eq $priorOp1NoBuild) { Remove-Item Env:OP1_NO_BUILD -ErrorAction SilentlyContinue } else { $env:OP1_NO_BUILD=$priorOp1NoBuild }
     if ($null -eq $priorLabFault) { Remove-Item Env:LAB_FAULT -ErrorAction SilentlyContinue } else { $env:LAB_FAULT=$priorLabFault }
     if ($null -eq $priorOrdersVersion) { Remove-Item Env:LAB_ORDERS_VERSION -ErrorAction SilentlyContinue } else { $env:LAB_ORDERS_VERSION=$priorOrdersVersion }
     if ($null -eq $priorInventoryUrl) { Remove-Item Env:LAB_INVENTORY_URL -ErrorAction SilentlyContinue } else { $env:LAB_INVENTORY_URL=$priorInventoryUrl }

@@ -102,10 +102,15 @@ def _usage_int(usage: dict[str, Any], field: str) -> int:
 
 
 def _rules_prediction(live_report: dict[str, Any]) -> dict[str, Any]:
-    return {"root_causes": live_report["root_causes"],
-        "evidence_by_root": {item["id"]: [row["record_id"] for row in item.get("support", [])]
-            for item in live_report["hypotheses"] if item["id"] in live_report["root_causes"]},
-        "evidence_ids": [ref["record_id"] for ref in live_report["evidence_refs"]],
+    roots = live_report["root_causes"]
+    evidence_by_root = {item["id"]: list(dict.fromkeys(row["record_id"]
+            for row in item.get("support", []) if isinstance(row.get("record_id"), str)))[:8]
+        for item in live_report["hypotheses"] if item["id"] in roots}
+    evidence_ids = list(dict.fromkeys(ref for cause in roots
+        for ref in evidence_by_root.get(cause, [])))[:16]
+    return {"root_causes": roots,
+        "evidence_by_root": evidence_by_root,
+        "evidence_ids": evidence_ids,
         "withheld_claims": [], "status": live_report["status"]}
 
 
@@ -152,9 +157,9 @@ def _model_complete(model: ChatModel, call_gate: Callable[..., dict[str, Any]],
     except ModelError as exc:
         # One bounded retry only for a provider-confirmed length truncation.
         # Each attempt passes through call_gate, so the ledger reserves it separately.
-        if not retry_truncated or exc.code != "truncated_json" or not exc.retryable or token_budget >= 512:
+        if not retry_truncated or exc.code != "truncated_json" or not exc.retryable or token_budget >= 1024:
             raise
-        retry_budget = min(512, max(token_budget + 64, token_budget * 2), model.max_tokens)
+        retry_budget = min(1024, max(token_budget + 64, token_budget * 2), model.max_tokens)
         if retry_budget <= token_budget:
             raise
         return call_gate(operation, model, system, user, retry_budget)
@@ -204,7 +209,7 @@ def _multi(live_report: dict[str, Any], records_by_source: dict[str, list[dict[s
            model: ChatModel, call_gate: Callable[..., dict[str, Any]], token_budget: int,
            retry_truncated: bool = True
            ) -> tuple[dict[str, Any], dict[str, int], list[str], list[dict[str, Any]]]:
-    specialist_budget = max(128, min(320, token_budget // 5))
+    specialist_budget = max(256, min(512, token_budget // 4))
     findings = []
     error_traces: list[dict[str, Any]] = []
     usage_totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
@@ -229,17 +234,49 @@ def _multi(live_report: dict[str, Any], records_by_source: dict[str, list[dict[s
             "withheld_claims": [], "status": "incomplete"}, usage_totals, ["NoEvidenceSources"],
             [{"category": "input", "code": "no_evidence_sources", "retryable": False}])
     findings.sort(key=lambda item: item["source"])
-    evidence_by_id = {row["record_id"]: row["source"] for rows in records_by_source.values() for row in rows}
+    cited_ids = {
+        record_id
+        for finding in findings
+        for hypothesis in finding.get("hypotheses", [])
+        for record_id in hypothesis.get("evidence_ids", [])
+    }
+    support_map = _support_map(live_report)
+    hypotheses_by_id = {item["id"]: item for item in live_report.get("hypotheses", [])}
+    cause_titles = dict(CAUSES)
+    admissible_candidates = [
+        {"id": cause_id, "title": cause_titles[cause_id],
+         "supporting_record_ids": sorted(support_map.get(cause_id, {}))}
+        for cause_id in live_report.get("root_causes", [])
+        if cause_id in CAUSE_IDS
+        and hypotheses_by_id.get(cause_id, {}).get("confidence") == "high"
+        and not hypotheses_by_id.get(cause_id, {}).get("against")
+    ]
+    candidate_evidence_ids = {
+        record_id
+        for candidate in admissible_candidates
+        for record_id in candidate["supporting_record_ids"]
+    }
+    catalog_ids = cited_ids | candidate_evidence_ids
+    evidence_catalog = [
+        {key: row.get(key) for key in
+         ("source", "record_id", "timestamp", "service", "trace_id", "attributes", "raw")}
+        for rows in records_by_source.values()
+        for row in rows
+        if row.get("record_id") in catalog_ids
+    ][:64]
     cross_exam = {
+        "admissible_candidates": admissible_candidates,
         "experts": findings,
-        "all_evidence_ids": sorted(evidence_by_id)[:1000],
+        "evidence_catalog": evidence_catalog,
     }
     result = _model_complete(model, call_gate,
         "You are an adversarial incident adjudicator. Reconcile source-isolated experts using only cited live records. "
+        "Choose cause IDs only from admissible_candidates. Use evidence_catalog to verify each citation. "
         "Do not resolve by majority. Return every independently supported root cause, or abstain. "
-        "For each cause cite at least two independent source IDs. Return JSON: {\"root_causes\":[],"
+        "For each cause cite at least two independent source IDs; if none qualify, return empty root_causes. "
+        "Return JSON: {\"root_causes\":[],"
         "\"evidence_by_root\":{\"cause_id\":[\"record_id\"]},\"uncertainty\":\"\"}.",
-        cross_exam, max(256, min(512, token_budget - specialist_budget * 4)), retry_truncated)
+        cross_exam, 512, retry_truncated)
     for key in usage_totals:
         usage_totals[key] += _usage_int(result.get("usage", {}), key)
     return _ground_prediction(result["data"], live_report), usage_totals, errors, error_traces
@@ -328,7 +365,7 @@ def evaluate_snapshot(case_id: str, start: str, end: str,
 
     for strategy in strategies:
         active_strategy = strategy
-        started = time.perf_counter()
+        started_ns = time.perf_counter_ns()
         calls = 0
         errors: list[str] = []
         error_trace: list[dict[str, Any]] = []
@@ -362,7 +399,8 @@ def evaluate_snapshot(case_id: str, start: str, end: str,
                 fallback_route = "rules"
         evaluated[strategy] = {"strategy": strategy, "selected_route": selected,
             "fallback_route": fallback_route, "evaluation_status": "failed" if errors else "complete",
-            "prediction": prediction, "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            "prediction": prediction,
+            "duration_ms": round((time.perf_counter_ns() - started_ns) / 1_000_000, 6),
             "model_calls": tracker[strategy]["calls"], "provider_rate_estimate_usd": round(tracker[strategy]["cost"], 8),
             "usage": usage, "failures": errors, "error_trace": error_trace,
             "failure_outcomes": failure_outcome_counts(error_trace)}

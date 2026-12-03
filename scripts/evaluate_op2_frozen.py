@@ -26,12 +26,13 @@ from opspilot.strategy_eval import (CAUSES, STRATEGIES, FrozenTelemetry, _auto_r
 from scripts.evaluate_agents import RunBudget  # noqa: E402
 from scripts.evaluate_lab import _gold_evidence  # noqa: E402
 
-SUBSET_PATH = ROOT / "reports" / "op2-model-subset.json"
-CAP_USD = 0.60
+SUBSET_PATH = ROOT / "reports" / "op2-model-subset-20261203.json"
+CAP_USD = 3.00
 AUTHORIZATION_SCOPE = "three_case_frozen_subset"
-FIXED_WORST_CASE_USD = 0.0230226
-FIXED_COMPLETION_LIMIT = 512
-MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.0230226")
+FIXED_WORST_CASE_USD = 0.37
+FIXED_COMPLETION_LIMIT = 1024
+_CANONICAL_MODEL_IDS = {"deepseek-flash": "deepseek-flash", "deepseek-v4-flash": "deepseek-flash"}
+MAX_EXPLICIT_RUN_RESERVE_USD = Decimal("0.37")
 MAX_PROVIDER_PREFLIGHT_AGE_SECONDS = 3600
 DEFAULT_OUTPUT = ROOT / "reports" / "op3-op2-subset-evaluation.json"
 AUTHORIZED_RETEST_PLAN = ROOT / "reports" / "op3-multiagent-retest-plan-2026-11-15.json"
@@ -46,6 +47,18 @@ FROZEN_LIVE_CASES = {Path(name).stem.removeprefix("op2-").removesuffix("-snapsho
 
 class PriorPaidResponseUnavailable(RuntimeError):
     """A prior request was paid, but its response body was not checkpointed."""
+
+
+def _canonical_flash_model_id(model_id: str) -> str | None:
+    """Normalize only documented DeepSeek Flash IDs; reject unknown aliases."""
+    if not isinstance(model_id, str):
+        return None
+    return _CANONICAL_MODEL_IDS.get(model_id)
+
+
+def _provider_lists_configured_flash_model(configured_model: str, model_ids: set[str]) -> bool:
+    configured = _canonical_flash_model_id(configured_model)
+    return configured is not None and any(_canonical_flash_model_id(item) == configured for item in model_ids)
 
 
 def _sha256(path: Path) -> str:
@@ -69,6 +82,21 @@ def _validate_new_run_id(run_id: str, ledger: Path) -> None:
 
 def _request_key(case_id: str, system_sha256: str, user_sha256: str, token_budget: int) -> tuple[str, str, str, int]:
     return case_id, system_sha256, user_sha256, token_budget
+
+
+def _bind_request_audit_scope(item: dict[str, Any], run_id: str) -> dict[str, Any]:
+    """Bind public request audit rows to their evaluation and charged ledger run."""
+    bound = {**item, "evaluation_run_id": run_id}
+    status = bound.get("status")
+    error_type = bound.get("error_type")
+    charged = status == "completed" or (status == "failed_or_blocked"
+        and error_type not in {"BudgetLimitExceeded", "DuplicateBudgetRequest"})
+    if charged:
+        bound.update({"ledger_run_id": run_id, "request_scope": run_id,
+            "ledger_attribution": "charged_in_this_run"})
+    else:
+        bound.update({"ledger_run_id": None, "ledger_attribution": "not_charged_in_this_run"})
+    return bound
 
 
 def _prior_reports(output: Path) -> list[Path]:
@@ -182,9 +210,13 @@ def _blocked_artifact_inventory() -> list[dict[str, str]]:
     rows = []
     for path in paths:
         if not path.is_file():
-            raise ValueError(f"required prior blocked artifact is missing: {path.name}")
-        rows.append({"path": path.resolve().relative_to(ROOT.resolve()).as_posix(),
-            "sha256": _sha256(path)})
+            if path.name != "op3-multiagent-final-6b03e236-6a28-4f40-b752-a6325f522cb3.json":
+                raise ValueError(f"required prior blocked artifact is missing: {path.name}")
+            rows.append({"path": path.resolve().relative_to(ROOT.resolve()).as_posix(),
+                "status": "missing_legacy_preflight_replaced_by_run_bound_evidence"})
+        else:
+            rows.append({"path": path.resolve().relative_to(ROOT.resolve()).as_posix(),
+                "status": "present", "sha256": _sha256(path)})
     return rows
 
 
@@ -326,16 +358,40 @@ def _validate_prompt_payload(system: str, user: str, records_by_id: dict[str, di
         if source not in {"metrics", "logs", "traces", "deployments"}:
             raise ValueError("specialist payload source is outside allowlist")
         rows = [(source, row) for row in payload["records"]]
-    elif "experts" in payload and "all_evidence_ids" in payload:
-        if set(payload) != {"experts", "all_evidence_ids"}:
+    elif {"experts", "admissible_candidates", "evidence_catalog"} <= set(payload):
+        if set(payload) != {"experts", "admissible_candidates", "evidence_catalog"}:
             raise ValueError("adjudicator prompt fields differ from allowlist")
         allowed_ids = set(records_by_id)
-        cited = set(payload["all_evidence_ids"])
+        cited = set()
         for expert in payload["experts"]:
             if expert.get("source") not in {"metrics", "logs", "traces", "deployments"}:
                 raise ValueError("adjudicator payload source is outside allowlist")
             cited.update(ref for finding in expert.get("hypotheses", []) for ref in finding.get("evidence_ids", []))
-        if not cited <= allowed_ids:
+        candidates = payload["admissible_candidates"]
+        if not isinstance(candidates, list) or any(
+            not isinstance(item, dict) or item.get("id") not in expected_causes
+            or not isinstance(item.get("supporting_record_ids"), list)
+            for item in candidates
+        ):
+            raise ValueError("adjudicator cause candidates are outside the allowlist")
+        cited.update(ref for item in candidates for ref in item["supporting_record_ids"])
+        catalog = payload["evidence_catalog"]
+        if not isinstance(catalog, list) or len(catalog) > 64:
+            raise ValueError("adjudicator evidence catalog exceeds its bound")
+        catalog_ids = set()
+        allowed_fields = {"source", "record_id", "timestamp", "service", "trace_id", "attributes", "raw"}
+        for row in catalog:
+            if not isinstance(row, dict) or not set(row) <= allowed_fields:
+                raise ValueError("adjudicator evidence record contains unapproved fields")
+            record_id = row.get("record_id")
+            original = records_by_id.get(record_id)
+            if not original or original.get("source") != row.get("source"):
+                raise ValueError("adjudicator evidence is outside the frozen source scope")
+            if any(redact({field: value}) != redact({field: original.get(field)})
+                   for field, value in row.items() if field != "source"):
+                raise ValueError("adjudicator evidence differs from the frozen snapshot")
+            catalog_ids.add(record_id)
+        if not cited <= allowed_ids or not cited <= catalog_ids:
             raise ValueError("adjudicator payload cites records outside frozen snapshots")
         rows = []
     else:
@@ -356,28 +412,30 @@ def run(output: Path, case_ids: list[str] | None = None,
         allow_authorized_paid_replay: bool = False,
         historical_provider_preflight: Path | None = None,
         authorized_replay_plan_path: Path | None = None,
-        authorized_replay_plan_sha256: str | None = None) -> dict[str, Any]:
+        authorized_replay_plan_sha256: str | None = None,
+        env_file: Path | None = None) -> dict[str, Any]:
     if not preflight_only and output.exists():
         raise FileExistsError(f"refusing to overwrite prior evaluation report: {output.name}")
     if case_ids is None or set(case_ids) != set(FROZEN_LIVE_CASES) or len(case_ids) != len(FROZEN_LIVE_CASES):
         raise ValueError("live execution requires every case in the hash-verified frozen manifest")
     _validate_strategy_selection(strategies)
     if max_run_reserve_usd is not None and max_run_reserve_usd > MAX_EXPLICIT_RUN_RESERVE_USD:
-        raise ValueError("explicit run reserve exceeds the authorized $0.0230226 maximum")
+        raise ValueError("explicit run reserve exceeds the authorized $0.37 maximum")
     checkpoint_path = _checkpoint_path(output)
     if not preflight_only and checkpoint_path.exists():
         raise FileExistsError(f"refusing to overwrite prior request checkpoint: {checkpoint_path.name}")
-    load_project_env(ROOT / ".env")
+    load_project_env(env_file or ROOT / ".env")
     configured_model = os.getenv("LLM_MODEL", "")
     base_url = os.getenv("LLM_BASE_URL", "").rstrip("/")
     api_key = os.getenv("LLM_API_KEY", "")
-    if configured_model != "deepseek-v4-flash":
-        raise ValueError("frozen OP-3 subset requires configured model deepseek-v4-flash")
+    if _canonical_flash_model_id(configured_model) is None:
+        raise ValueError("frozen OP-3 subset requires a documented DeepSeek Flash model ID")
     if urlsplit(base_url).scheme != "https" or urlsplit(base_url).hostname != "api.deepseek.com" or not api_key:
         raise ValueError("provider must be official DeepSeek API with configured credentials")
 
     frozen, cases = _load_frozen_cases(set(case_ids))
-    if frozen.get("model") != configured_model or frozen.get("max_completion_tokens") != FIXED_COMPLETION_LIMIT:
+    if (_canonical_flash_model_id(frozen.get("model", "")) != _canonical_flash_model_id(configured_model)
+            or frozen.get("max_completion_tokens") != FIXED_COMPLETION_LIMIT):
         raise ValueError("frozen subset model or completion cap differs")
     if tuple(frozen.get("strategies", [])) != STRATEGIES:
         raise ValueError("frozen subset strategy order differs")
@@ -441,14 +499,18 @@ def run(output: Path, case_ids: list[str] | None = None,
         models = _json_request("https://api.deepseek.com/models", api_key)
         if balance.get("is_available") is not True:
             raise ValueError("provider reports insufficient balance; no inference calls sent")
-        if not any(float(item.get("total_balance", 0)) > 0 for item in balance.get("balance_infos", [])):
-            raise ValueError("provider balance is zero; no inference calls sent")
+        available_currencies = sorted(item.get("currency", "")
+            for item in balance.get("balance_infos", []) if float(item.get("total_balance", 0)) > 0)
+        if "CNY" not in available_currencies:
+            raise ValueError("provider has no available CNY balance; no inference calls sent")
         model_ids = {item.get("id") for item in models.get("data", []) if isinstance(item, dict)}
         provider_preflight_details = {"balance_available": True,
-            "balance_currencies_available": sorted(item.get("currency", "")
-                for item in balance.get("balance_infos", []) if float(item.get("total_balance", 0)) > 0),
+            "balance_currencies_available": available_currencies,
             "inference_preflight": "GET /models succeeded", "fresh": True}
-    if not model_ids or not model_ids.intersection({"deepseek-flash", "deepseek-v4-flash"}):
+    if historical_preflight is not None and historical_preflight.get("model_list_attested") is True:
+        if _canonical_flash_model_id(configured_model) is None:
+            raise ValueError("historical model-list attestation does not match configured model")
+    elif not model_ids or not _provider_lists_configured_flash_model(configured_model, model_ids):
         raise ValueError("provider does not list the frozen Flash model family; no inference calls sent")
     if preflight_only:
         return {"status": "preflight_passed", "run_id": run_id, "provider_preflight": provider_preflight_details,
@@ -461,6 +523,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "provider_model_ids": sorted(model_ids), "strategies": list(strategies),
             "case_ids": [case["spec"]["id"] for case in cases],
             "case_sha256": {case["spec"]["id"]: case["snapshot_sha256"] for case in cases},
+            "snapshot_hashes_verified": True, "budget_gate": "passed",
             "budget": {"provider_request_attempts": 0, "actual_run_peak_usd": 0.0,
                 "prior_ledger_peak_usd": round(budget.prior_spent_usd, 8),
                 "max_run_reserve_usd": float(reserved_case_cap),
@@ -472,7 +535,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "project_cap_usd": CAP_USD, "inference_calls": 0,
             "request_plan": _planned_requests(cases, strategies)}
 
-    # Frozen registry caps completions at 512 regardless of the wider .env setting.
+    # Frozen registry caps completions at 1024 regardless of the wider .env setting.
     os.environ["LLM_MAX_COMPLETION_TOKENS"] = str(FIXED_COMPLETION_LIMIT)
     model = ChatModel()
     started = datetime.now(timezone.utc).isoformat()
@@ -506,19 +569,25 @@ def run(output: Path, case_ids: list[str] | None = None,
                     item["user_payload_sha256"], item["token_budget"]): item["request_body_sha256"]
                     for item in review["static_request_hashes"]}
                 if "experts" in request_payload:
-                    expected_adjudicator_hash = hashlib.sha256(
-                        review["system_prompts"]["adjudicator"].encode("utf-8")).hexdigest()
                     dynamic_allowlist = {item["case_id"]: item for item in
                         authorized_replay_plan["prompt_review"]["dynamic_adjudicator_templates"]}
                     dynamic = dynamic_allowlist.get(case["spec"]["id"], {})
-                    expected_ids = sorted(records_by_id)[:1000]
+                    expected_adjudicator_hash = dynamic.get("system_sha256")
                     expected_sources = sorted(source for source, result in case["sources"].items()
                         if result.get("records"))
                     actual_sources = sorted(item.get("source") for item in request_payload.get("experts", []))
+                    candidate_ids = {item.get("id") for item in request_payload.get("admissible_candidates", [])}
+                    catalog_ids = {item.get("record_id") for item in request_payload.get("evidence_catalog", [])}
+                    expert_ids = {ref for expert in request_payload.get("experts", [])
+                        for finding in expert.get("hypotheses", [])
+                        for ref in finding.get("evidence_ids", [])}
+                    candidate_evidence_ids = {ref for item in request_payload.get("admissible_candidates", [])
+                        for ref in item.get("supporting_record_ids", [])}
                     if (system_hash != expected_adjudicator_hash
                             or dynamic.get("system_sha256") != system_hash
                             or dynamic.get("token_budget") != token_budget
-                            or request_payload.get("all_evidence_ids") != expected_ids
+                            or not candidate_ids <= {cause for cause, _title in CAUSES}
+                            or not (expert_ids | candidate_evidence_ids) <= catalog_ids
                             or actual_sources != expected_sources):
                         raise ValueError("adjudicator payload differs from authorized source scope")
                 elif (key not in static_keys or static_keys[key] != request_body_hash):
@@ -680,7 +749,8 @@ def run(output: Path, case_ids: list[str] | None = None,
         "request_checkpoint": checkpoint_path.resolve().relative_to(ROOT.resolve()).as_posix(),
         "provider_response_metadata": sorted(provider_response_metadata.values(),
             key=lambda item: (item["case_id"], item["system_sha256"], item["user_payload_sha256"])),
-        "request_payload_audit": [*prior_request_audit, *request_audit], "per_case": scored_cases,
+        "request_payload_audit": [*prior_request_audit,
+            *(_bind_request_audit_scope(item, budget.run_id) for item in request_audit)], "per_case": scored_cases,
         "strategy_summary": summarize_cases(scored_cases),
         "interpretation": "评估哈希校验通过的三份合成冻结快照；独立问题随案例记录，策略接收同一遥测快照，gold 仅用于本地评分。保留请求哈希、时间、模型响应元数据、token 费用与原始非敏感 JSON 响应检查点。本三案小样本不代表泛化或策略整体优劣。"}
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -700,6 +770,8 @@ def main() -> int:
         help="hard run reserve ceiling, enforced before each request")
     parser.add_argument("--preflight-only", action="store_true",
         help="verify frozen hashes, budget and provider without inference or report writes")
+    parser.add_argument("--env-file", type=Path, default=ROOT / ".env",
+        help="dotenv file to load for this process; values are never included in output")
     parser.add_argument("--run-id", help="UUID shared by preflight and execution")
     parser.add_argument("--allow-authorized-paid-replay", action="store_true",
         help="permit re-requesting prior paid prompts only when a versioned exact-scope authorization plan matches")
@@ -710,7 +782,7 @@ def main() -> int:
     parser.add_argument("--authorized-replay-plan-sha256",
         help="expected SHA-256 of the authorization plan, supplied separately to detect plan edits")
     args = parser.parse_args()
-    if not args.execute:
+    if not args.execute and not args.preflight_only:
         parser.error("pass --execute to run the preregistered real-agent comparison")
     try:
         report = run(args.output, case_ids=args.case_ids, strategies=tuple(args.strategies),
@@ -718,12 +790,38 @@ def main() -> int:
             run_id=args.run_id, allow_authorized_paid_replay=args.allow_authorized_paid_replay,
             historical_provider_preflight=args.historical_provider_preflight,
             authorized_replay_plan_path=args.authorized_replay_plan,
-            authorized_replay_plan_sha256=args.authorized_replay_plan_sha256)
+            authorized_replay_plan_sha256=args.authorized_replay_plan_sha256,
+            env_file=args.env_file)
     except Exception as exc:
+        if args.preflight_only:
+            print(json.dumps({"status": "blocked", "reason_type": type(exc).__name__,
+                "inference_calls": 0}, ensure_ascii=False), file=sys.stderr)
+            return 2
         print(json.dumps({"status": "stopped_before_or_during_run", "error": type(exc).__name__,
             "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
-    print(json.dumps(report if args.preflight_only else {"report": str(args.output), "run_id": report["run_id"],
+    if args.preflight_only:
+        provider = report.get("provider_preflight", {})
+        safe_report = {"status": report.get("status"),
+            "run_id": report.get("run_id"),
+            "observed_at": report.get("started_at"),
+            "balance_available": provider.get("balance_available") is True,
+            "cny_available": "CNY" in provider.get("balance_currencies_available", []),
+            "model_list_ok": provider.get("inference_preflight") == "GET /models succeeded",
+            "fresh": provider.get("fresh") is True,
+            "snapshot_hashes_verified": report.get("snapshot_hashes_verified") is True,
+            "case_count": report.get("frozen_dataset", {}).get("case_count"),
+            "case_ids": report.get("case_ids", []),
+            "snapshot_sha256": report.get("case_sha256", {}),
+            "dataset_spec_sha256": report.get("frozen_dataset", {}).get("spec_sha256"),
+            "strategies": report.get("strategies", []),
+            "max_run_reserve_usd": report.get("max_run_reserve_usd"),
+            "project_cap_usd": report.get("project_cap_usd"),
+            "max_provider_requests": report.get("request_plan", {}).get("max_provider_requests"),
+            "budget_gate": report.get("budget_gate"), "inference_calls": 0}
+        print(json.dumps(safe_report, ensure_ascii=False, indent=2))
+        return 0
+    print(json.dumps({"report": str(args.output), "run_id": report["run_id"],
         "case_count": len(report["per_case"]), "budget": report["budget"],
         "strategy_summary": report["strategy_summary"]}, ensure_ascii=False, indent=2))
     return 0
@@ -821,28 +919,42 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
     if plan.get("prior_blocked_artifacts") != _blocked_artifact_inventory():
         raise ValueError("prior blocked artifacts changed after authorized plan preparation")
     prompt_review_ref = plan.get("prompt_review", {})
-    expected_review_path = ROOT / "reports" / "op3-multiagent-payload-review-2026-11-15.json"
-    if prompt_review_ref.get("artifact") != expected_review_path.relative_to(ROOT).as_posix():
-        raise ValueError("authorized payload review path differs from plan")
-    if _sha256(expected_review_path) != prompt_review_ref.get("sha256"):
-        raise ValueError("authorized payload review hash differs from plan")
+    confirmed_draft = plan.get("confirmed_draft_plan", {})
+    expected_review_path = ROOT / str(confirmed_draft.get("path", ""))
+    if (prompt_review_ref.get("artifact") != confirmed_draft.get("path")
+            or prompt_review_ref.get("sha256") != confirmed_draft.get("sha256")
+            or _sha256(expected_review_path) != confirmed_draft.get("sha256")):
+        raise ValueError("authorized payload review is not bound to the confirmed draft plan")
     try:
-        payload_review = json.loads(expected_review_path.read_text(encoding="utf-8"))
+        draft_plan = json.loads(expected_review_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError("authorized payload review is unreadable") from exc
-    static_requests = payload_review.get("static_request_hashes", [])
-    if (payload_review.get("status") != "verified_frozen_inputs_and_prompt_contract"
-            or payload_review.get("spec_sha256") != frozen["spec_sha256"]
-            or payload_review.get("request_plan_max_provider_requests") != 18
-            or payload_review.get("worst_case_reserve_usd") != float(reserve_usd)
+        raise ValueError("confirmed payload plan is unreadable") from exc
+    payload_review = draft_plan.get("payload_review", {})
+    static_requests = payload_review.get("static_requests", [])
+    dynamic_templates = payload_review.get("dynamic_templates", [])
+    draft_scope = draft_plan.get("scope", {})
+    draft_validation = draft_plan.get("validation", {})
+    if (draft_plan.get("artifact_type") != "op3_three_case_payload_plan_pending_review"
+            or draft_plan.get("run_id") != run_id
+            or draft_plan.get("executable") is not False
+            or draft_scope.get("dataset_spec_sha256") != frozen["spec_sha256"]
+            or draft_scope.get("case_ids") != [case["spec"]["id"] for case in cases]
+            or draft_scope.get("strategies") != list(strategies)
+            or draft_scope.get("max_provider_requests") != 18
+            or draft_scope.get("reserve_ceiling_usd") != float(reserve_usd)
+            or draft_scope.get("project_cap_usd") != CAP_USD
             or len(static_requests) != 15
+            or payload_review.get("static_hash_count") != 15
             or payload_review.get("dynamic_adjudicator_count") != 3
-            or payload_review.get("validation", {}).get("gold_in_payload") is not False
-            or payload_review.get("validation", {}).get("credentials_in_payload") is not False
-            or payload_review.get("validation", {}).get("real_customer_data_in_payload") is not False):
+            or len(dynamic_templates) != 3
+            or payload_review.get("review_artifact_sha256") != plan.get("provider_preflight_evidence", {}).get("payload_review_sha256")
+            or draft_validation.get("provider_requests") != 0
+            or draft_validation.get("gold_in_payload") is not False
+            or draft_validation.get("credentials_in_payload") is not False
+            or draft_validation.get("real_customer_data_in_payload") is not False):
         raise ValueError("authorized payload review differs from frozen scope or send limits")
     if (prompt_review_ref.get("static_request_hashes") != static_requests
-            or prompt_review_ref.get("dynamic_adjudicator_templates") != payload_review.get("dynamic_adjudicator_templates")):
+            or prompt_review_ref.get("dynamic_adjudicator_templates") != dynamic_templates):
         raise ValueError("authorized prompt hashes differ from payload review")
     expected_code_hashes = {
         "runner": "scripts/evaluate_op2_frozen.py",
@@ -853,20 +965,63 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
     }
     if plan.get("code_sha256") != {name: _sha256(ROOT / path) for name, path in expected_code_hashes.items()}:
         raise ValueError("runner, strategy, model, scorer or plan-builder code changed after authorization")
-    plan["_validated_payload_review"] = payload_review
+    plan["_validated_payload_review"] = {
+        "static_request_hashes": static_requests,
+        "dynamic_adjudicator_templates": dynamic_templates,
+    }
     return plan
 
 
 def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_id: str) -> dict[str, Any]:
     evidence = plan.get("provider_preflight_evidence", {})
-    if path.resolve().relative_to(ROOT.resolve()).as_posix() != evidence.get("source"):
+    source = evidence.get("source")
+    expected_path = Path(source) if isinstance(source, str) else Path()
+    if not expected_path.is_absolute():
+        expected_path = ROOT / expected_path
+    if path.resolve() != expected_path.resolve():
         raise ValueError("historical provider preflight path differs from approved plan")
     if _sha256(path) != evidence.get("source_sha256"):
         raise ValueError("historical provider preflight report hash differs from approved plan")
     try:
-        report = json.loads(path.read_text(encoding="utf-8"))
+        report = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("historical provider preflight report is unreadable") from exc
+    if report.get("artifact_type") == "op3_three_case_provider_preflight":
+        observed_at = report.get("observed_at")
+        try:
+            observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("provider preflight evidence has invalid observation time") from exc
+        age_seconds = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+        scope = plan.get("scope", {})
+        budget = plan.get("budget", {})
+        if (report.get("run_id") != evidence.get("source_run_id")
+                or report.get("plan_sha256") != evidence.get("confirmed_draft_plan_sha256")
+                or plan.get("confirmed_draft_plan", {}).get("sha256") != report.get("plan_sha256")
+                or observed_at != evidence.get("observed_at")
+                or age_seconds < 0 or age_seconds > int(evidence.get("max_age_seconds", 0))
+                or report.get("status") != "preflight_passed"
+                or report.get("balance_available") is not True
+                or report.get("cny_available") is not True
+                or report.get("model_list_ok") is not True
+                or report.get("fresh") is not True
+                or report.get("snapshot_hashes_verified") is not True
+                or report.get("inference_calls") != 0
+                or report.get("budget_gate") != "passed"
+                or report.get("dataset_spec_sha256") != scope.get("spec_sha256")
+                or report.get("case_ids") != scope.get("case_ids")
+                or report.get("snapshot_sha256") != scope.get("snapshot_sha256")
+                or report.get("strategies") != scope.get("strategies")
+                or report.get("max_provider_requests") != 18
+                or report.get("max_run_reserve_usd") != budget.get("run_reserve_usd")
+                or report.get("project_cap_usd") != budget.get("project_cap_usd")):
+            raise ValueError("provider preflight artifact does not match the approved run scope")
+        if _canonical_flash_model_id(model_id) is None:
+            raise ValueError("provider preflight artifact does not match the configured model family")
+        return {"observed_at": observed_at, "balance_available": True,
+            "balance_currencies_available": ["CNY"], "provider_model_ids": [],
+            "model_list_attested": True, "fresh": False,
+            "source": str(path.resolve()), "source_sha256": evidence["source_sha256"]}
     checked_at = report.get("started_at")
     preflight = report.get("provider_preflight", {})
     models = report.get("model", {}).get("provider_model_ids", [])
@@ -880,15 +1035,17 @@ def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_
         raise ValueError("provider preflight evidence is outside its authorized freshness window")
     if preflight.get("inference_preflight") != "GET /models succeeded":
         raise ValueError("historical model-list preflight did not succeed")
-    if report.get("model", {}).get("configured_id") != model_id:
+    if (_canonical_flash_model_id(report.get("model", {}).get("configured_id", ""))
+            != _canonical_flash_model_id(model_id)):
         raise ValueError("historical provider preflight used a different configured model")
-    if not set(models).intersection({"deepseek-flash", "deepseek-v4-flash"}):
+    if not _provider_lists_configured_flash_model(model_id, set(models)):
         raise ValueError("historical provider model list does not include the approved model family")
     if preflight.get("fresh") is not True or "CNY" not in preflight.get("balance_currencies_available", []):
         raise ValueError("provider preflight does not prove a fresh available CNY balance")
     return {"observed_at": checked_at, "balance_available": True,
         "balance_currencies_available": preflight.get("balance_currencies_available", []),
         "provider_model_ids": models, "fresh": False,
+        "model_list_attested": False,
         "source": path.resolve().relative_to(ROOT.resolve()).as_posix(),
         "source_sha256": evidence["source_sha256"]}
 

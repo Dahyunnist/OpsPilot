@@ -17,6 +17,20 @@ function Test-InEvidenceWindow($Timestamp, [string]$Start, [string]$End) {
     } catch { return $false }
 }
 
+function Select-Op1MatrixCases($Cases, [string[]]$Faults) {
+    $requested = @($Faults | Where-Object { $_ })
+    if (-not $requested.Count) { return @($Cases) }
+    if (@($requested | Select-Object -Unique).Count -ne $requested.Count) {
+        throw "Fault filter contains duplicates."
+    }
+    $known = @($Cases | ForEach-Object { $_.fault })
+    $unknown = @($requested | Where-Object { $_ -notin $known })
+    if ($unknown.Count) { throw "Fault filter contains unknown scenarios." }
+    $selected = @($Cases | Where-Object { $_.fault -in $requested })
+    if ($selected.Count -ne $requested.Count) { throw "Fault filter must select each scenario exactly once." }
+    return $selected
+}
+
 function Get-WindowSpans($TraceData, [string]$Start, [string]$End, [string]$OrderId) {
     $epochTicks = [DateTimeOffset]::new(1970,1,1,0,0,0,[TimeSpan]::Zero).UtcDateTime.Ticks
     $fromTicks = ([DateTimeOffset]::Parse($Start)).UtcDateTime.Ticks

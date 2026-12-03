@@ -120,3 +120,20 @@ even though the host normalizer emitted `blocked` for the same provenance gaps.
 Validation now rejects this state; regression test covers it. Focused tests
 and commit recorded with this change. No model, provider, or Docker call was
 needed.
+
+
+## 2026-11-30 横向 trace 字段审计
+
+新运行记录最低字段包括 `project`、`git_sha`、`dataset_id`/`dataset_sha256`、`split`、`model_id`、prompt/tool/runtime/scorer 标识、`gold_source` 与成本估算。OP manifest validator 对未记录的可选 provenance 要求显式 `null` 与 `*_not_recorded`；无模型运行对不适用字段使用 `null`，成本必须为 0。公共 v2 视图对允许为空的 provenance/runtime 字段要求 `field_status`，blocked 项同步列入 `blocked_fields`。OP manifest 的成本状态扩展见下节；公共 v2 投影现在同步保留这一状态。
+
+trace 事件只允许 `timeout`、`retry`、`budget_exceeded`、`unsafe_action_blocked`、`cancel`、`checkpoint_resume`。每事件须以非空字符串绑定 `run_id`、`trace_id`、`span_id`；span evidence 另要求 `service`、`operation`、`order_id` 和整数时间/耗时。此前整数 `span_id` 会被通用 v1 validator 接受。合成回归复现后，validator 改为拒绝非字符串或空身份字段；测试覆盖完整标准事件词汇和事件/span 身份类型。未读取 gold、账单或 CSV；未调用模型。
+
+
+## 2026-11-30 未测成本状态扩展
+
+OP run manifest 允许 `cost_usd_estimate: null`，但仅当同时提供 `cost_status` 为 `unmeasured` 或 `blocked`，并提供小写下划线 `cost_blocker` 原因码。数值成本必须有限且非负；数值 0 不能与未测/blocked 状态并用。`model_id=none` 仍必须记录成本 0。裸 null、缺原因、非法状态、NaN、正负 Infinity 与负值均 fail closed。builder 同步接受并校验新字段。公共 v2 的 `cost_usd` 投影也显式保留 null 状态，详情见下节。
+
+
+## 2026-11-30 公共 v2 成本投影互操作
+
+合成 OP manifest 投影曾因 `cost_usd=null` 被拒绝，且 normalizer 丢弃了 `cost_status/cost_blocker`。现在投影保留成本 null、状态、原因码和 `budget.spent_usd=null`；budget status 必须与成本状态相同。`cost_usd` 与 `budget.spent_usd` 的 `field_status` 标为 `blocked`，`blocked_fields` 同步包含二者，整份记录保持 `conformance_status=blocked`。公共 validator 拒绝缺状态/原因、以 0 冒充未测、非有限或负成本，以及无模型却声明 null 成本。合成回归不读取历史报告、账单或 gold。

@@ -6,6 +6,7 @@ from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 import threading
 import time
@@ -46,6 +47,47 @@ POOL_FAULT_STARTED = False
 POOL_PRESSURE_READY = threading.Event()
 PAYMENT_ATTEMPTS = 0
 PAYMENT_FAILURES_REMAINING = 3
+REDIS_FAILURE_MODE = os.environ.get("LAB_REDIS_FAILURE_MODE", "synthetic_error")
+if REDIS_FAILURE_MODE not in {"synthetic_error", "unresolved_host"}:
+    raise RuntimeError("LAB_REDIS_FAILURE_MODE is unsupported")
+
+
+def bounded_float_env(name: str, default: float, minimum: float, maximum: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be a number") from exc
+    if not math.isfinite(value) or not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} is outside the supported range")
+    return value
+
+
+def bounded_int_env(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer") from exc
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} is outside the supported range")
+    return value
+
+
+SQL_DELAY_SECONDS = bounded_float_env("LAB_SQL_DELAY_SECONDS", 1.5, 0.1, 8.0)
+INVENTORY_DELAY_SECONDS = bounded_float_env("LAB_INVENTORY_DELAY_SECONDS", 0.8, 0.1, 5.0)
+PAYMENT_DELAY_SECONDS = bounded_float_env("LAB_PAYMENT_DELAY_SECONDS", 2.0, 0.1, 8.0)
+PAYMENT_TIMEOUT_SECONDS = bounded_float_env("LAB_PAYMENT_TIMEOUT_SECONDS", 0.4, 0.05, 5.0)
+RETRY_FAILURE_COUNT = bounded_int_env("LAB_RETRY_FAILURES", 3, 1, 8)
+PAYMENT_FAILURES_REMAINING = RETRY_FAILURE_COUNT
+POOL_HOLD_SECONDS = bounded_float_env("LAB_POOL_HOLD_SECONDS", 8.0, 1.0, 20.0)
+PAYMENT_REJECT_STATUS = bounded_int_env("LAB_PAYMENT_REJECT_STATUS", 503, 400, 599)
+if PAYMENT_REJECT_STATUS not in {429, 503}:
+    raise RuntimeError("LAB_PAYMENT_REJECT_STATUS is unsupported")
 
 if OTLP:
     provider = TracerProvider(resource=Resource.create({"service.name": SERVICE, "service.version": VERSION}))
@@ -110,7 +152,7 @@ def start_pool_pressure(order_id: str) -> None:
                 connections.append(db_connect())
             POOL_PRESSURE_READY.set()
             emit("warning", "database sessions remain occupied", occupied_sessions=len(connections), order_id=order_id)
-            time.sleep(8)
+            time.sleep(POOL_HOLD_SECONDS)
         except Exception as exc:
             POOL_PRESSURE_READY.set()
             emit("error", "database session pressure could not be established", error_type=type(exc).__name__)
@@ -255,7 +297,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 span.set_attribute("http.response.status_code", status)
             self.send_json(status, result)
-            emit("info", "request completed", path=urlsplit(self.path).path, status=status)
+            emit("info", "request completed", path=urlsplit(self.path).path, status=status,
+                order_id=payload.get("order_id"))
         except ResponseError as exc:
             status = exc.status
             with LOCK:
@@ -292,16 +335,24 @@ class Handler(BaseHTTPRequestHandler):
                 span.set_attribute("db.system", "postgresql")
                 span.set_attribute("opspilot.order_id", order_id)
                 with db_connect() as connection:
-                    connection.execute("SELECT pg_sleep(1.5)")
+                    connection.execute("SELECT pg_sleep(%s)", (SQL_DELAY_SECONDS,))
         with db_connect() as connection:
             connection.execute("INSERT INTO orders (order_id, sku, quantity) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", (order_id, "demo-1", 1))
         if REDIS_HOST:
             if FAULT == "redis_unavailable":
-                emit("error", "cache connection failed", error_type="ConnectionError", order_id=order_id)
-                raise redis.ConnectionError("synthetic redis unavailable")
+                if REDIS_FAILURE_MODE == "unresolved_host":
+                    try:
+                        redis.Redis(host="redis-unavailable", socket_connect_timeout=0.5).ping()
+                    except Exception as exc:
+                        emit("error", "cache connection failed", error_type=type(exc).__name__,
+                            dependency_host="redis-unavailable", order_id=order_id)
+                        raise redis.ConnectionError("synthetic Redis dependency host unavailable") from exc
+                else:
+                    emit("error", "cache connection failed", error_type="ConnectionError", order_id=order_id)
+                    raise redis.ConnectionError("synthetic redis unavailable")
             redis.Redis(host=REDIS_HOST, socket_connect_timeout=1).set(f"order:{order_id}", "accepted", ex=3600)
         try:
-            inventory_timeout = 1.5 if FAULT == "inventory_latency" else 0.5
+            inventory_timeout = max(1.5, INVENTORY_DELAY_SECONDS + 0.2) if FAULT == "inventory_latency" else 0.5
             inventory = json_call(f"{INVENTORY_URL}/reserve", {"order_id": order_id}, timeout=inventory_timeout)
             if not inventory.get("reserved", False):
                 emit("warning", "inventory reservation rejected", order_id=order_id,
@@ -311,12 +362,12 @@ class Handler(BaseHTTPRequestHandler):
             emit("error", "inventory dependency failed", error_type=type(exc).__name__, order_id=order_id,
                 dependency_host=urlsplit(INVENTORY_URL).hostname, error_reason=str(reason)[:160])
             raise RuntimeError("inventory dependency failed") from exc
-        retries = 4 if FAULT == "retry_storm" else 1
+        retries = RETRY_FAILURE_COUNT + 1 if FAULT == "retry_storm" else 1
         payment: dict[str, Any] = {}
         for attempt in range(retries):
             PAYMENT_ATTEMPTS += 1
             try:
-                payment = json_call(f"{PAYMENT_URL}/charge", {"order_id": order_id}, timeout=0.4 if FAULT in {"dependency_timeout", "double_root"} else 1.0)
+                payment = json_call(f"{PAYMENT_URL}/charge", {"order_id": order_id}, timeout=PAYMENT_TIMEOUT_SECONDS if FAULT in {"dependency_timeout", "double_root"} else 1.0)
                 break
             except Exception as exc:
                 emit("warning", "payment attempt failed", attempt=attempt + 1, error_type=type(exc).__name__, order_id=order_id)
@@ -335,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
             emit("warning", "inventory stale replica response", remaining=20, order_id=payload.get("order_id"))
             return {"reserved": True, "remaining": 20, "replica_stale": True}
         if FAULT == "inventory_latency":
-            time.sleep(0.8)
+            time.sleep(INVENTORY_DELAY_SECONDS)
         sku = str(payload.get("sku", "demo-1"))
         with db_connect() as connection:
             row = connection.execute("UPDATE inventory SET available=available-1 WHERE sku=%s AND available>0 RETURNING available", (sku,)).fetchone()
@@ -344,9 +395,9 @@ class Handler(BaseHTTPRequestHandler):
     def charge(self, payload: dict[str, Any]) -> dict[str, Any]:
         global PAYMENT_FAILURES_REMAINING
         if FAULT == "payment_reject":
-            raise ResponseError(503, "synthetic payment rejection")
+            raise ResponseError(PAYMENT_REJECT_STATUS, "synthetic payment rejection")
         if FAULT in {"dependency_timeout", "double_root"}:
-            time.sleep(2.0)
+            time.sleep(PAYMENT_DELAY_SECONDS)
         if FAULT == "retry_storm":
             with LOCK:
                 if PAYMENT_FAILURES_REMAINING > 0:

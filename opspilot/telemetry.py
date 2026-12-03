@@ -140,7 +140,8 @@ class LabTelemetry:
         records.sort(key=lambda row: (row["timestamp"], row["record_id"]))
         warnings = ["partial_service_unavailable"] if failed_services else []
         return {"source": "logs", "query": {"start": start, "end": end, "limit": limit},
-            "records": records[:limit], "warnings": warnings, "failed_services": failed_services,
+            "records": records[:limit], "truncated": len(records) > limit,
+            "warnings": warnings, "failed_services": failed_services,
             "service_status": service_status}
 
     def deployments(self, start: str, end: str, limit: int = 100) -> dict[str, Any]:

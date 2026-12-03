@@ -143,7 +143,11 @@ class ActionCliTests(unittest.TestCase):
             action_cli.main(["dry-run", "--approval-file", str(self.root / "missing.json"),
                 "--investigation-report", str(self.report_path), "--environment", "test"])
         self.assertEqual(2, raised.exception.code)
-        self.assertFalse(self.ledger.exists())
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("dry-run", "cli_arguments_invalid"),
+            (event["command"], event["reason"]))
+        self.assertEqual(0, event["external_system_calls"])
+        self.assertEqual(0, event["external_writes"])
 
     def test_approval_fails_closed_without_resolver(self) -> None:
         error_output = StringIO()
@@ -152,6 +156,40 @@ class ActionCliTests(unittest.TestCase):
                 if arg not in ("--identity-mode", "local-test", "--actor-id", "local-release-manager")])
         self.assertEqual(2, result)
         self.assertEqual("actor_resolver_unconfigured", json.loads(error_output.getvalue())["reason"])
+        self.assertFalse(self.approvals.exists())
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_resolver_unconfigured"),
+            (event["command"], event["reason"]))
+        self.assertEqual("identity_resolution_rejected", event["event_type"])
+        self.assertNotIn("local-release-manager", json.dumps(event))
+
+    def test_missing_identity_writes_fixed_rejection(self) -> None:
+        error_output = StringIO()
+        args = [item for item in self.approve_args()
+            if item not in ("--actor-id", "local-release-manager")]
+        with redirect_stderr(error_output):
+            result = action_cli.main(args)
+        self.assertEqual(2, result)
+        self.assertEqual("actor_identity_required", json.loads(error_output.getvalue())["reason"])
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_identity_required"),
+            (event["command"], event["reason"]))
+        self.assertEqual("identity_resolution_rejected", event["event_type"])
+        self.assertFalse(self.approvals.exists())
+
+    def test_unverified_identity_writes_redacted_rejection(self) -> None:
+        error_output = StringIO()
+        args = [item for item in self.approve_args()
+            if item not in ("--actor-id", "local-release-manager")]
+        args.extend(["--actor-id", "synthetic-unknown-identity"])
+        with redirect_stderr(error_output):
+            result = action_cli.main(args)
+        self.assertEqual(2, result)
+        self.assertEqual("actor_identity_unverified", json.loads(error_output.getvalue())["reason"])
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "actor_identity_unverified"),
+            (event["command"], event["reason"]))
+        self.assertNotIn("synthetic-unknown-identity", json.dumps(event))
         self.assertFalse(self.approvals.exists())
 
     def test_local_resolver_rejects_actor_without_required_role(self) -> None:
@@ -170,6 +208,38 @@ class ActionCliTests(unittest.TestCase):
             action_cli.main(args)
         self.assertEqual(2, raised.exception.code)
         self.assertFalse(self.approvals.exists())
+
+
+    def test_missing_and_unknown_root_commands_write_fixed_rejection(self) -> None:
+        for argv, command, reason in (([], "missing", "missing_root_command"),
+                (["UNTRUSTED-ROOT-COMMAND"], "unknown", "unknown_root_command")):
+            self.ledger.unlink(missing_ok=True)
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                action_cli.main(argv)
+            event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual((command, reason), (event["command"], event["reason"]))
+            self.assertNotIn("UNTRUSTED-ROOT-COMMAND", json.dumps(event))
+
+    def test_approval_eof_records_rejection_without_creating_ticket(self) -> None:
+        with patch("builtins.input", side_effect=EOFError), redirect_stderr(StringIO()):
+            self.assertEqual(2, action_cli.main(self.approve_args()))
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual("approval_issue_rejected", event["event_type"])
+        self.assertFalse(list(self.approvals.glob("*.json")))
+
+
+    def test_invalid_known_command_arguments_write_fixed_rejection(self) -> None:
+        self.ledger.unlink(missing_ok=True)
+        error_output = StringIO()
+        with redirect_stderr(error_output), self.assertRaises(SystemExit) as raised:
+            action_cli.main(["approve", "--private-sentinel"])
+        self.assertEqual(2, raised.exception.code)
+        event = json.loads(self.ledger.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(("approve", "cli_arguments_invalid"),
+            (event["command"], event["reason"]))
+        self.assertNotIn("--private-sentinel", json.dumps(event))
+        self.assertEqual(0, event["external_system_calls"])
+        self.assertEqual(0, event["external_writes"])
 
 
 if __name__ == "__main__":

@@ -178,3 +178,63 @@ Actions run `43673391511` 对提交 `2af48e9` 的结论为 `failure`，jobs API 
 ## 2026-11-15 OP-3 审计事件幂等加固
 
 审计 JSONL 写入增加进程内线程锁和跨进程文件锁；调查事件使用稳定 `event_id`，重复报告不会重复追加。相同审批事件和决策返回 `duplicate_ignored`；同 ID 携带不同决策或审计负载时 fail closed，返回冲突且不执行、不外写。新增重复调查、负载冲突、审批冲突和并发重放回归。`tests.test_s3`、`tests.test_action_safety`、`tests.test_action_cli` 共 37 项通过。MCP 标准 SDK 互通测试在 Windows 本机挂起，未跳过或记为通过；A2A localhost 测试受 `WinError 10013` 阻断。Linux 环境复核命令：`python -m unittest tests.test_s3 tests.test_action_safety tests.test_action_cli tests.test_agents tests.test_mcp -v`。本轮未调用模型/API、未读取凭据、未执行外部写入。`.tmp/` 和 `op1-replay-aa155d06fa154b52b634e56e38d22822/` 保留未动。
+
+
+## 2026-11-30 OP 运行成本未测状态
+
+OP run manifest 支持成本未测/受阻状态：`cost_usd_estimate` 仅在 `cost_status=unmeasured|blocked` 且带小写下划线原因码 `cost_blocker` 时可为 null。数值成本须有限且非负；0 不可伪装为未测；无模型运行仍须明确记录 0。纯合成回归覆盖 builder、缺字段、非法状态、负数及非有限值。未读取账单/gold/CSV，未调用模型。公共 v2 投影也保留 null、状态与原因码，并将成本和 budget spend 标为 blocked；合成互操作测试确认无 0 默认值。
+
+
+## 2026-11-30 公共 manifest 成本投影回归
+
+合成 OP manifest 的 `cost_usd_estimate=null` 投影至公共 v2 时，normalizer 原先拒绝记录且不带 blocker。现在投影保留 null、`cost_status`、`cost_blocker` 与 null budget spend，并同步标记两个成本字段 blocked、conformance blocked。测试覆盖 unmeasured/blocked、缺原因、零值冒充、非有限值和 no-model null 拒绝。未打开现存报告、账单或 gold；未调用模型。
+
+
+## 2026-11-30 公共成本投影与 Windows socket 限制复核
+
+公共 v2 跨格式回归 15 项、14 个子场景通过；OP manifest 成本回归 8 项、10 个子场景通过；共享 run manifest 纯静态回归 10 项通过、1 项因读取 gold 的宿主快照验证而未运行；OP builder/no-model 定向回归 2 项、11 个子场景通过。投影保留 null/status/blocker，成本与 budget spend 均标 blocked；source failure 保持 public `status=blocked`，原始失败态留在 `source_status`。不同步写零成本。
+
+A2A 定向测试仍失败：临时 HTTP 服务绑定 `127.0.0.1` 成功，客户端连接收到 `PermissionError / WinError 10013`；独立本机 socket 探针复现同一连接拒绝。MCP `test_live_mcp_exposes_only_read_tools` 20 秒无结果；10 秒 faulthandler 栈停在 Windows asyncio Proactor 初始化 `_fallback_socketpair` 的 `accept`，未进入 MCP 工具枚举。测试未跳过、未标为通过；归因为当前 Windows 运行环境的 loopback/socketpair 限制，需在用户普通主机重跑。测试文件保持原样。
+
+## 2026-12-03 三案四策略新计划待审
+
+用户宿主报告的新鲜余额/模型清单预检通过，冻结快照为 3/3，推理调用为 0。该结果只有状态摘要，没有观测时间或机器可读 SHA 证据，不能绑定到新 run。旧授权计划引用的 provider 证据源文件缺失，因此旧计划不能执行，也未被改写。
+
+生成待审计划 [OP-3 三案四策略计划](../../reports/op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json)，run ID `a977d04e-0ed0-4d49-9e8b-ef65bbd45d07`，计划文件 SHA-256 `693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27`。计划绑定三份已授权快照、四策略、最大请求数、保守 reserve、cap 和旧计划来源；不含账户余额或累计消费。它明确 `executable=false`，不得发送推理请求。执行前须补齐可验证的新鲜预检文件，并由用户确认这份新计划 SHA。未改账本，未重放旧请求。
+
+## 2026-12-03 三案授权、记账关联与矩阵状态
+
+授权 replay plan 中三份快照的 SHA-256 均与当前冻结文件匹配（3/3）；只比较摘要，未输出或发送快照内容。历史 r2/r3 报告均为 `partial`。其账本请求记录可按 run ID、case ID、prompt SHA 与 token budget 全量关联；分别关联 9/9 与 4/4 条请求记录。fixed 报告仍为 `partial`，本报告自身没有新推理调用。
+
+新报告将逐条写入 `evaluation_run_id`；只有计入本次账本的请求才带 `ledger_run_id`、`request_scope` 和 `charged_in_this_run`。预算拦截、重复请求拒绝和 checkpoint 复用明确标为本次未计费，避免把评测状态误当账单记录。回归覆盖计费完成、请求失败、预算拒绝和 checkpoint 复用。
+
+本次运行只尝试免费余额/模型目录预检。Windows socket 权限拒绝连接，未取得供应商余额或模型目录响应；未发推理请求。当前 cap 门禁可覆盖三案预留，但实时余额未验证，因此不重放任何请求。历史 partial 结果及失败状态保留。
+
+26 案四策略完整矩阵仍未完成：当前批准范围仅三份快照，另外 23 案没有可用于本矩阵的授权冻结输入；宿主 Compose 记录不能替代四策略 Agent 结果。规则合同夹具不计作 Agent 成绩。成本金额和账户余额不写入本次公开记录。
+
+## 2026-12-03 三案四策略完成运行
+
+用户确认计划 SHA-256 `c52c0fc05d2c9d38bbf19e9c8e0a2d684ae02a14b84f1fca5d2bc544da82278a` 后，新鲜余额/模型目录预检通过。评测使用同三份哈希固定的合成遥测快照，比较 rules、single、multi-agent、auto；最多 18 次请求，实际尝试 18 次，费用上界 `$0.00685108`。项目累计 cap `$3.00`，运行后账本累计峰值 `$0.65920461`，余 `$2.34079539`。
+
+| 策略 | 完成案 | 精确根因集命中 | Top-3 根因召回 | 模型调用 | 本次费用上界 USD |
+|---|---:|---:|---:|---:|---:|
+| rules | 3/3 | 1/3 | 0.333 | 0 | 0 |
+| single | 3/3 | 1/3 | 0.333 | 3 | 0.00123482 |
+| multi-agent | 3/3 | 0/3 | 0 | 15 | 0.00561626 |
+| auto | 3/3 | 1/3 | 0.333 | 0 新请求 | 0 新费用 |
+
+Auto 从规则结果或同次运行 Single 检查点取结果，因此不是独立付费臂；18 次请求实际由 Single 与 Multi 产生。四臂均完成全部三案，Multi 无精确根因集命中。样本只描述三份冻结合成快照，不支持生产泛化；token 费率估值不是供应商账单。机器报告：`reports/op3-three-case-model-aa508aad-f009-4cc4-baed-6b3043050bca.json`。
+
+计划 SHA 已由用户确认后，宿主 PowerShell 运行 `scripts/run_op3_three_case_preflight.ps1`。该脚本只执行余额、模型目录、冻结哈希和 cap 预检；模型调用为 0。机器证据写入系统临时目录，包含计划 SHA、观测时间、run ID、快照 SHA 和脱敏门禁状态。
+
+## 2026-12-03 三案四策略执行尝试被提示哈希门阻断
+
+新鲜预检证据、三案快照 SHA、执行计划 SHA、时效和 cap 均通过。执行器随后对照已批准的 payload review；15 个静态提示里，当前生成版本与已审阅版本 0 项精确哈希匹配。静态提示验证拒绝了 Single、Multi 和 Auto 的模型升级路径，拒绝发生在 provider 调用前。运行报告状态为 `partial`：规则路完成 3/3，exact root set 1/3；Single 0/3、Multi 0/3，Auto 仅 1/3 规则路径完成。`provider_request_attempts=0`、`model_calls=0`、本次新增费用为 0。摘要见 `reports/op3-three-case-attempt-20261203.json`；详细输出保存在本地忽略目录，不发布 gold 或私有账本信息。
+
+调查确认当前 system prompt 哈希与已审阅 Single prompt 一致，但三个案例的 user payload 哈希都不一致；新的离线 prompt review 对 15 项静态请求也均未匹配旧 review。不能证明出站内容仍与原批准提示相同，因此不重试、不替换批准内容、不创建新的付费计划。修复提示契约后须重新冻结精确 payload、做新鲜余额/预算预检，并再获该新计划 SHA 确认。运行器仅向本地账本追加一条零请求 run-summary，原有账本行未改写；该账本变更不进入提交。
+### 2026-12-03：扩大单次测试预算
+
+用户允许提高 OP-3 预算，累计上限定为 `$1.00`（约 `¥7`）。新计划单次最坏预留 `$0.40`，运行前累计最坏情形 `$0.94424819`，低于上限。新鲜零推理预检通过，用户确认计划 SHA 后启动。17 次 runner 尝试中 15 次模型客户端调用均 `transport_error`，另 2 次因 `DuplicateBudgetRequest` 拦截；无可用模型回答。运行峰值估值 `$0.0785934`，累计峰值 `$0.62284159/$1.00`。不再重试相同传输失败。脱敏结果见 `reports/op3-three-case-execution-2026-12-03-retry.json`；原始报告留在本地私有目录，不入库。
+### 2026-12-03：用户要求重跑三案四策略
+
+单请求合成连通性测试成功：48 输入 token、5 输出 token，估值 `$0.0000204`。全量预检通过后运行 17 次模型请求尝试。Single 完成 3/3；Multi 完成 2/3，`contradictory_payment` 因 `truncated_json` 失败。rules 完成 3/3；Auto 完成 3/3，但 1 案走 rules、2 案复用 Single 响应，无新增模型请求。四策略 exact root set 均 1/3。运行估值 `$0.02930554`，累计账本峰值 `$0.65235353/$1.00`。结果只描述三份冻结合成快照。脱敏摘要：`reports/op3-three-case-execution-rerun-4f584352-0deb-4c79-9c7a-706f1fa57fc5.json`。

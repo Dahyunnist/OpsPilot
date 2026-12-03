@@ -6,6 +6,7 @@ from pathlib import Path
 import unittest
 
 from opspilot.run_manifest import validate_run_manifest
+from scripts.normalize_public_host_manifest import recorded_text_sha256
 
 
 def valid_manifest():
@@ -91,11 +92,13 @@ class RunManifestTests(unittest.TestCase):
     def test_op1_host_manifest_matches_committed_matrix_evidence(self):
         root = Path(__file__).resolve().parents[1]
         manifest = json.loads((root / "reports/op1-host-matrix-run-manifest.json").read_text(encoding="utf-8"))
-        report = (root / manifest["report_path"]).read_bytes()
-        truth = (root / "lab/scenarios/truth.json").read_bytes()
+        report_path = root / manifest["report_path"]
+        truth_path = root / manifest["gold_source"]
         self.assertEqual([], validate_run_manifest(manifest))
-        self.assertEqual(hashlib.sha256(report).hexdigest(), manifest["report_sha256"])
-        self.assertEqual(hashlib.sha256(truth).hexdigest(), manifest["dataset_sha256"])
+        self.assertEqual(manifest["report_sha256"],
+            recorded_text_sha256(report_path, manifest["report_sha256"]))
+        self.assertEqual(manifest["dataset_sha256"],
+            recorded_text_sha256(truth_path, manifest["dataset_sha256"]))
         self.assertEqual("967a4ecd65dd58a37680cff3cdf707c6174a3cae", manifest["git_sha"])
         self.assertEqual("unknown", manifest["docker_engine_server"])
         self.assertEqual("none", manifest["model_id"])
@@ -106,6 +109,40 @@ class RunManifestTests(unittest.TestCase):
         self.assertTrue(span_trace_ids)
         self.assertNotIn(manifest["trace_id"], span_trace_ids)
         self.assertEqual((12, 12, 0), (manifest["case_count"], manifest["passed_count"], manifest["failed_count"]))
+
+
+    def test_standard_trace_events_and_span_identity_types_fail_closed(self):
+        manifest = valid_manifest()
+        event_types = ("timeout", "retry", "budget_exceeded", "unsafe_action_blocked", "cancel", "checkpoint_resume")
+        manifest["events"] = [{"event_type": event_type, "run_id": manifest["run_id"],
+            "trace_id": manifest["trace_id"], "span_id": f"span-{index}"}
+            for index, event_type in enumerate(event_types)]
+        self.assertEqual([], validate_run_manifest(manifest))
+
+        for field in ("run_id", "trace_id", "span_id"):
+            event = manifest["events"][0]
+            original = event[field]
+            event[field] = 7
+            errors = validate_run_manifest(manifest)
+            if field == "span_id":
+                self.assertTrue(any("event requires run_id, trace_id, and span_id" in error
+                                    for error in errors))
+            else:
+                self.assertTrue(errors)
+            event[field] = original
+
+        manifest["telemetry_evidence"] = [{"event_type": "span_observed",
+            "run_id": manifest["run_id"], "trace_id": "observed-trace", "span_id": "observed-span",
+            "service": "orders", "operation": "orders/orders", "order_id": "synthetic-order",
+            "start_unix_us": 1, "duration_us": 0}]
+        self.assertEqual([], validate_run_manifest(manifest))
+        for field in ("run_id", "trace_id", "span_id"):
+            evidence = manifest["telemetry_evidence"][0]
+            original = evidence[field]
+            evidence[field] = 7
+            self.assertTrue(any("telemetry evidence requires run_id, trace_id, span_id" in error
+                                for error in validate_run_manifest(manifest)))
+            evidence[field] = original
 
 
 if __name__ == "__main__":

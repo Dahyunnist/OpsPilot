@@ -1,0 +1,16 @@
+services:
+  telemetry-fault-source:
+    image: python:3.12-slim
+    command: ["python", "-u", "/app/source_fault_service.py"]
+    environment:
+      LAB_SOURCE_FAULT: ${LAB_SOURCE_FAULT:?a synthetic source fault is required}
+    volumes:
+      - type: bind
+        source: ./source_fault_service.py
+        target: /app/source_fault_service.py
+        read_only: true
+    ports:
+      - target: 8080
+        published: "0"
+        host_ip: 127.0.0.1
+        protocol: tcp

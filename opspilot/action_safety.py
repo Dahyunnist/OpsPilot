@@ -260,6 +260,48 @@ def _reject_revoke(ledger_path: Path, approval: dict[str, Any], code: str, now: 
     raise ActionRejected(code)
 
 
+def record_cli_arguments_rejected(command: str, *, ledger_path: Path, reason: str) -> None:
+    if command not in {"approve", "dry-run", "revoke", "unknown", "missing"}:
+        raise ValueError("unsupported_cli_rejection_command")
+    if reason not in {"cli_arguments_invalid", "unknown_root_command", "missing_root_command"}:
+        raise ValueError("unsupported_cli_rejection_reason")
+    _audit(ledger_path, {"event_id": str(uuid.uuid4()), "event_type": "cli_arguments_rejected",
+        "timestamp": _iso(_time(None)), "command": command, "reason": reason,
+        "external_system_calls": 0, "external_writes": 0})
+
+
+def record_identity_resolution_rejected(command: str, *, ledger_path: Path, reason: str) -> None:
+    if command not in {"approve", "dry-run", "revoke"}:
+        raise ValueError("unsupported_identity_rejection_command")
+    if reason not in {"actor_resolver_unconfigured", "actor_identity_required",
+                      "actor_identity_unverified"}:
+        raise ValueError("unsupported_identity_rejection_reason")
+    _audit(ledger_path, {"event_id": str(uuid.uuid4()),
+        "event_type": "identity_resolution_rejected", "timestamp": _iso(_time(None)),
+        "command": command, "reason": reason,
+        "external_system_calls": 0, "external_writes": 0})
+
+
+def record_approval_issue_rejected(*, ledger_path: Path, case_id: str, action: str,
+                                   target: str, environment: str, reason: str) -> None:
+    if reason != "human_confirmation_mismatch":
+        raise ValueError("unsupported_approval_issue_rejection")
+    _audit(ledger_path, {"event_id": str(uuid.uuid4()), "event_type": "approval_issue_rejected",
+        "timestamp": _iso(_time(None)), "case_id": case_id, "action": action,
+        "target": target, "environment": environment, "reason": reason,
+        "external_system_calls": 0, "external_writes": 0})
+
+
+def record_approval_revoke_rejected(approval: dict[str, Any], *, ledger_path: Path,
+                                    reason: str) -> None:
+    if reason != "human_revocation_confirmation_mismatch":
+        raise ValueError("unsupported_approval_revoke_rejection")
+    _audit(ledger_path, {"event_id": str(uuid.uuid4()), "event_type": "approval_revoke_rejected",
+        "timestamp": _iso(_time(None)), "approval_id": approval.get("approval_id"),
+        "case_id": approval.get("case_id"), "reason": reason,
+        "external_system_calls": 0, "external_writes": 0})
+
+
 def revoke_approval(approval: dict[str, Any], *, key: bytes, ledger_path: Path,
                     principal: Principal, now: datetime | None = None) -> dict[str, Any]:
     """Revoke a signed approval before use; serialize revocation against dry-run consumption."""

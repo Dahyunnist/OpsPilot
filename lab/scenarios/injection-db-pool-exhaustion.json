@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "case_id": "op1-vertical-db-pool-exhaustion-20261023-01",
+  "injection": {
+    "fault": "db_pool_exhaustion",
+    "service": "orders",
+    "operation": "postgres.connect"
+  }
+}

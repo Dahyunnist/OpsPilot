@@ -1,0 +1,833 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "op1-base-01",
+      "class": "determinable",
+      "mechanism": "database_pool_exhaustion",
+      "mechanism_family": "db_pool_exhaustion",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.connect",
+        "fault": "db_pool_exhaustion",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "orders_db_errors",
+        "db_session_pressure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_db_pool_exhaustion",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "database_pool_exhaustion"
+      ],
+      "executor": {
+        "injector": "db_pool_exhaustion",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-02",
+      "class": "determinable",
+      "mechanism": "payment_dependency_timeout",
+      "mechanism_family": "dependency_timeout",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.charge",
+        "fault": "dependency_timeout",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_dependency_timeout",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_dependency_timeout"
+      ],
+      "executor": {
+        "injector": "dependency_timeout",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-03",
+      "class": "determinable",
+      "mechanism": "invalid_release_configuration",
+      "mechanism_family": "bad_release",
+      "injection": {
+        "service": "orders",
+        "operation": "inventory.resolve",
+        "fault": "bad_release",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "orders_v2",
+        "inventory_connection_errors"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_bad_release",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "invalid_release_configuration"
+      ],
+      "executor": {
+        "injector": "bad_release",
+        "adapter": "run-op1-case.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-04",
+      "class": "determinable",
+      "mechanism": "slow_database_query",
+      "mechanism_family": "slow_sql",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.query",
+        "fault": "slow_sql",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "postgres_slow_query",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_slow_sql",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query"
+      ],
+      "executor": {
+        "injector": "slow_sql",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-05",
+      "class": "determinable",
+      "mechanism": "retry_amplification",
+      "mechanism_family": "retry_storm",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.retry",
+        "fault": "retry_storm",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_attempts",
+        "orders_retry_logs"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_retry_storm",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "retry_amplification"
+      ],
+      "executor": {
+        "injector": "retry_storm",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-06",
+      "class": "determinable",
+      "mechanism": "slow_database_query+payment_dependency_timeout",
+      "mechanism_family": "double_root",
+      "injection": {
+        "service": "orders",
+        "operation": "checkout.dependencies",
+        "fault": "double_root",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "postgres_slow_query",
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_double_root",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query",
+        "payment_dependency_timeout"
+      ],
+      "executor": {
+        "injector": "double_root",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-07",
+      "class": "determinable",
+      "mechanism": "inventory_dependency_latency",
+      "mechanism_family": "inventory_latency",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_latency",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_duration",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_inventory_latency",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_dependency_latency"
+      ],
+      "executor": {
+        "injector": "inventory_latency",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-08",
+      "class": "determinable",
+      "mechanism": "payment_service_rejection",
+      "mechanism_family": "payment_reject",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.charge",
+        "fault": "payment_reject",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "payment_503",
+        "orders_payment_attempt_failure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_payment_reject",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_service_rejection"
+      ],
+      "executor": {
+        "injector": "payment_reject",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-09",
+      "class": "determinable",
+      "mechanism": "stale_inventory_replica",
+      "mechanism_family": "stale_inventory",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.read",
+        "fault": "stale_inventory",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_stale_replica_response",
+        "inventory_remaining_20"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_stale_inventory",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "stale_inventory_replica"
+      ],
+      "executor": {
+        "injector": "stale_inventory",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-10",
+      "class": "determinable",
+      "mechanism": "duplicate_delivery",
+      "mechanism_family": "duplicate_delivery",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.deliver",
+        "fault": "duplicate_delivery",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "duplicate_delivery_replayed_payment",
+        "same_order_id"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_duplicate_delivery",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "duplicate_delivery"
+      ],
+      "executor": {
+        "injector": "duplicate_delivery",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-11",
+      "class": "determinable",
+      "mechanism": "cache_dependency_unavailable",
+      "mechanism_family": "redis_unavailable",
+      "injection": {
+        "service": "orders",
+        "operation": "redis.connect",
+        "fault": "redis_unavailable",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "cache_connection_failed",
+        "orders_cache_error"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_redis_unavailable",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "cache_dependency_unavailable"
+      ],
+      "executor": {
+        "injector": "redis_unavailable",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-base-12",
+      "class": "determinable",
+      "mechanism": "inventory_capacity_exhausted",
+      "mechanism_family": "inventory_depleted",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_depleted",
+        "parameters": {
+          "variant": "baseline"
+        }
+      },
+      "variant_rationale": "Existing independent fault branch; mapped from current synthetic truth catalog.",
+      "repeat_risk": "low; distinct base injection branch",
+      "expected_evidence": [
+        "inventory_remaining_zero",
+        "reservation_rejected"
+      ],
+      "window_seconds": 30,
+      "regression_id": "existing_op1_inventory_depleted",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_capacity_exhausted"
+      ],
+      "executor": {
+        "injector": "inventory_depleted",
+        "adapter": "run-scenario.ps1"
+      }
+    },
+    {
+      "case_id": "op1-variant-01",
+      "class": "determinable",
+      "mechanism": "database_pool_exhaustion:bounded pool hold duration variant",
+      "mechanism_family": "db_pool_exhaustion",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.connect",
+        "fault": "db_pool_exhaustion",
+        "parameters": {
+          "pool_hold_seconds": 6.0
+        }
+      },
+      "variant_rationale": "bounded pool hold duration variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "orders_db_errors",
+        "db_session_pressure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_01",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "database_pool_exhaustion"
+      ],
+      "executor": {
+        "injector": "db_pool_exhaustion",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-01-live.json",
+      "attempt_history": [
+        {
+          "status": "failed",
+          "reason": "compose_project_name_rejected_by_allowlist"
+        },
+        {
+          "status": "passed",
+          "evidence_ref": "reports/op1-catalog-case-op1-variant-01-live.json"
+        }
+      ]
+    },
+    {
+      "case_id": "op1-variant-02",
+      "class": "determinable",
+      "mechanism": "payment_dependency_timeout:payment delay and timeout boundary",
+      "mechanism_family": "dependency_timeout",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.charge",
+        "fault": "dependency_timeout",
+        "parameters": {
+          "payment_delay_seconds": 2.4,
+          "payment_timeout_seconds": 0.6
+        }
+      },
+      "variant_rationale": "payment delay and timeout boundary",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_latency",
+        "orders_timeout"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_02",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_dependency_timeout"
+      ],
+      "executor": {
+        "injector": "dependency_timeout",
+        "adapter": "run-op1-case.ps1"
+      }
+    },
+    {
+      "case_id": "op1-variant-03",
+      "class": "determinable",
+      "mechanism": "slow_database_query:query delay boundary",
+      "mechanism_family": "slow_sql",
+      "injection": {
+        "service": "orders",
+        "operation": "postgres.query",
+        "fault": "slow_sql",
+        "parameters": {
+          "sql_delay_seconds": 2.0
+        }
+      },
+      "variant_rationale": "query delay boundary",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "postgres_slow_query",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_03",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "slow_database_query"
+      ],
+      "executor": {
+        "injector": "slow_sql",
+        "adapter": "run-op1-case.ps1"
+      }
+    },
+    {
+      "case_id": "op1-variant-04",
+      "class": "determinable",
+      "mechanism": "inventory_dependency_latency:inventory delay boundary",
+      "mechanism_family": "inventory_latency",
+      "injection": {
+        "service": "inventory",
+        "operation": "inventory.reserve",
+        "fault": "inventory_latency",
+        "parameters": {
+          "inventory_delay_seconds": 1.2
+        }
+      },
+      "variant_rationale": "inventory delay boundary",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "inventory_duration",
+        "orders_latency"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_04",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "inventory_dependency_latency"
+      ],
+      "executor": {
+        "injector": "inventory_latency",
+        "adapter": "run-op1-case.ps1"
+      }
+    },
+    {
+      "case_id": "op1-variant-05",
+      "class": "determinable",
+      "mechanism": "retry_amplification:retry count boundary",
+      "mechanism_family": "retry_storm",
+      "injection": {
+        "service": "orders",
+        "operation": "payment.retry",
+        "fault": "retry_storm",
+        "parameters": {
+          "retry_failures": 4
+        }
+      },
+      "variant_rationale": "retry count boundary",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_attempts",
+        "orders_retry_logs"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_05",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "retry_amplification"
+      ],
+      "executor": {
+        "injector": "retry_storm",
+        "adapter": "run-op1-case.ps1"
+      }
+    },
+    {
+      "case_id": "op1-variant-06",
+      "class": "determinable",
+      "mechanism": "invalid_release_configuration:allowlisted incompatible release version variant",
+      "mechanism_family": "bad_release",
+      "injection": {
+        "service": "orders",
+        "operation": "inventory.resolve",
+        "fault": "bad_release",
+        "parameters": {
+          "orders_version": "v3",
+          "inventory_host": "inventory-v3"
+        }
+      },
+      "variant_rationale": "allowlisted incompatible release version variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "orders_v3",
+        "inventory_connection_errors"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_06",
+      "compose_status": "verified",
+      "service_version": "v3",
+      "root_causes": [
+        "invalid_release_configuration"
+      ],
+      "executor": {
+        "injector": "bad_release",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-06-live.json",
+      "attempt_history": [
+        {
+          "status": "passed",
+          "evidence_ref": "reports/op1-catalog-case-op1-variant-06-live.json"
+        }
+      ]
+    },
+    {
+      "case_id": "op1-variant-07",
+      "class": "determinable",
+      "mechanism": "cache_dependency_unavailable:real unresolved dependency host variant",
+      "mechanism_family": "redis_unavailable",
+      "injection": {
+        "service": "orders",
+        "operation": "redis.connect",
+        "fault": "redis_unavailable",
+        "parameters": {
+          "redis_failure_mode": "unresolved_host"
+        }
+      },
+      "variant_rationale": "real unresolved dependency host variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "cache_connection_failed",
+        "orders_cache_error"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_07",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "cache_dependency_unavailable"
+      ],
+      "executor": {
+        "injector": "redis_unavailable",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-07-recheck.json",
+      "attempt_history": [
+        {
+          "status": "failed",
+          "reason": "required_dependency_host_missing_from_error_log"
+        },
+        {
+          "status": "passed",
+          "evidence_ref": "reports/op1-catalog-case-op1-variant-07-recheck.json"
+        }
+      ]
+    },
+    {
+      "case_id": "op1-variant-08",
+      "class": "determinable",
+      "mechanism": "payment_service_rejection:allowlisted alternate rejection status variant",
+      "mechanism_family": "payment_reject",
+      "injection": {
+        "service": "payment",
+        "operation": "payment.charge",
+        "fault": "payment_reject",
+        "parameters": {
+          "payment_status": 429
+        }
+      },
+      "variant_rationale": "allowlisted alternate rejection status variant",
+      "repeat_risk": "high; parameter variant of an existing mechanism; not an independent mechanism claim",
+      "expected_evidence": [
+        "payment_429",
+        "orders_payment_attempt_failure"
+      ],
+      "window_seconds": 30,
+      "regression_id": "pending_op1_variant_08",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "root_causes": [
+        "payment_service_rejection"
+      ],
+      "executor": {
+        "injector": "payment_reject",
+        "adapter": "run-op1-case.ps1"
+      },
+      "compose_evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json",
+      "attempt_history": [
+        {
+          "status": "passed",
+          "evidence_ref": "reports/op1-catalog-case-op1-variant-08-live.json"
+        }
+      ]
+    },
+    {
+      "case_id": "op1-insufficient-01",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:logs_unavailable",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "logs",
+        "operation": "orders.logs.query",
+        "fault": "logs_unavailable",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "orders logs endpoint returns no records",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "logs.status=error",
+        "logs.records=0"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_logs_unavailable",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "orders logs endpoint returns no records",
+      "required_fixture": "Inject a bounded logs-source error and assert source status survives snapshot serialization.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    },
+    {
+      "case_id": "op1-insufficient-02",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:trace_export_delay",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "traces",
+        "operation": "jaeger.trace.query",
+        "fault": "trace_export_delay",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "trace source absent within bounded window",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "traces.status=empty",
+        "trace.window=bounded"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_trace_export_delay",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "trace source absent within bounded window",
+      "required_fixture": "Delay only local trace export; prove the bounded query is empty before later export and recovery.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    },
+    {
+      "case_id": "op1-insufficient-03",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:metrics_unavailable",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "metrics",
+        "operation": "prometheus.query",
+        "fault": "metrics_unavailable",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "metric source returns error",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "metrics.status=error",
+        "metrics.records=0"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_metrics_unavailable",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "metric source returns error",
+      "required_fixture": "Inject a local Prometheus query failure and preserve error status with zero records.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    },
+    {
+      "case_id": "op1-insufficient-04",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:deployment_gap",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "deployments",
+        "operation": "gateway.deployments.query",
+        "fault": "deployment_gap",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "deployment evidence missing in window",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "deployments.status=empty",
+        "deployment.window=bounded"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_deployment_gap",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "deployment evidence missing in window",
+      "required_fixture": "Omit only the case-scoped deployment record; reject stale/out-of-window records and verify recovery.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    },
+    {
+      "case_id": "op1-insufficient-05",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:logs_truncated",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "logs",
+        "operation": "orders.logs.query",
+        "fault": "logs_truncated",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "bounded log result is truncated before decisive records",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "logs.truncated=true",
+        "logs.limit=1"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_logs_truncated",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "bounded log result is truncated before decisive records",
+      "required_fixture": "Exceed the bounded log limit with a decisive record beyond it; report truncation, not absence.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    },
+    {
+      "case_id": "op1-insufficient-06",
+      "class": "insufficient",
+      "mechanism": "evidence_gap:orphan_trace",
+      "mechanism_family": "evidence_integrity",
+      "injection": {
+        "service": "traces",
+        "operation": "jaeger.trace.query",
+        "fault": "orphan_trace",
+        "parameters": {
+          "variant": "source_fault"
+        }
+      },
+      "variant_rationale": "trace lacks matching checkout span",
+      "repeat_risk": "medium; evidence fault differs by source or contradiction mode",
+      "expected_evidence": [
+        "trace.parent_id=missing",
+        "trace.order_id=missing"
+      ],
+      "window_seconds": 30,
+      "regression_id": "op1_insufficient_compose_orphan_trace",
+      "compose_status": "verified",
+      "service_version": "v1",
+      "insufficiency_reason": "trace lacks matching checkout span",
+      "required_fixture": "Emit a trace without matching parent/order correlation and assert the evaluator abstains.",
+      "offline_fixture_ref": "tests/test_op1_source_fault_harness.py",
+      "compose_evidence_ref": "reports/op2-insufficient-compose-host-a3c83ec6705e44bbb88b325121148bbf.json"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 from opspilot.action_safety import (ActionRejected, approval_binding, execute_dry_run, issue_approval,
     load_or_create_key, revoke_approval)
@@ -85,6 +86,7 @@ class ActionSafetyTests(unittest.TestCase):
             execute_dry_run(result, key=self.key, environment="test", ledger_path=self.ledger,
                 investigation_report=self.report(), principal=self.principal(), now=NOW + timedelta(seconds=121))
         self.assertEqual(self.events()[0]["reason"], "approval_expired_or_invalid")
+        self.assertEqual(["dry_run_rejected"], [event["event_type"] for event in self.events()])
         self.assertEqual(0, self.events()[0]["external_system_calls"])
         self.assertEqual(0, self.events()[0]["external_writes"])
 
@@ -217,6 +219,24 @@ class ActionSafetyTests(unittest.TestCase):
         report["evidence_refs"][0]["record_id"] = "not-in-query-results"
         with self.assertRaisesRegex(ActionRejected, "investigation_evidence_unresolved"):
             approval_binding(report, action="rollback_release", target="orders", environment="test")
+
+    def test_duplicate_token_request_rejects_without_simulated_execution(self) -> None:
+        approval = self.approval()
+        prior_consumption = {"event_type": "dry_run_completed", "nonce": approval["nonce"]}
+        appended: list[dict] = []
+        with patch("opspilot.action_safety._read_ledger_unlocked", return_value=[prior_consumption]), \
+                patch("opspilot.action_safety._append_unlocked",
+                      side_effect=lambda _path, event: appended.append(event)):
+            with self.assertRaisesRegex(ActionRejected, "approval_replayed"):
+                execute_dry_run(approval, key=self.key, environment="test", ledger_path=self.ledger,
+                    investigation_report=self.report(), principal=self.principal(), now=NOW)
+
+        self.assertEqual(1, len(appended))
+        self.assertEqual("dry_run_rejected", appended[0]["event_type"])
+        self.assertEqual("approval_replayed", appended[0]["reason"])
+        self.assertEqual(0, appended[0]["external_system_calls"])
+        self.assertEqual(0, appended[0]["external_writes"])
+        self.assertFalse(self.ledger.exists())
 
     def test_replayed_approval_is_rejected_after_first_consumption(self) -> None:
         approval = self.approval()
@@ -383,6 +403,7 @@ class ActionSafetyTests(unittest.TestCase):
             execute_dry_run(dict(approval, role="agent"), key=self.key, environment="test",
                 ledger_path=self.ledger, investigation_report=self.report(), principal=self.principal(), now=NOW)
         self.assertEqual(["environment_mismatch", "role_scope_denied"], [event["reason"] for event in self.events()])
+        self.assertTrue(all(event["event_type"] == "dry_run_rejected" for event in self.events()))
         self.assertTrue(all(event["external_system_calls"] == 0 for event in self.events()))
         self.assertTrue(all(event["external_writes"] == 0 for event in self.events()))
 

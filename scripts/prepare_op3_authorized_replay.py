@@ -13,6 +13,9 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+DRAFT_PLAN = ROOT / "reports" / "op3-three-case-pending-plan-a977d04e-0ed0-4d49-9e8b-ef65bbd45d07.json"
+CONFIRMED_DRAFT_SHA256 = "693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeeeadc4828a27"
+
 from scripts.evaluate_op2_frozen import (  # noqa: E402
     CAP_USD,
     FIXED_WORST_CASE_USD,
@@ -38,6 +41,20 @@ def _json_hash(value: object) -> str:
 
 
 def _validate_preflight_report(report: dict[str, object], now: datetime | None = None) -> tuple[str, list[str]]:
+    if report.get("artifact_type") == "op3_three_case_provider_preflight":
+        checked_at = report.get("observed_at")
+        try:
+            observed_at = datetime.fromisoformat(str(checked_at).replace("Z", "+00:00")).astimezone(timezone.utc)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("source report lacks fresh zero-inference provider preflight evidence") from exc
+        age_seconds = ((now or datetime.now(timezone.utc)) - observed_at).total_seconds()
+        if (report.get("status") != "preflight_passed" or report.get("fresh") is not True
+                or report.get("balance_available") is not True or report.get("cny_available") is not True
+                or report.get("model_list_ok") is not True or report.get("budget_gate") != "passed"
+                or report.get("snapshot_hashes_verified") is not True or report.get("inference_calls") != 0
+                or age_seconds < 0 or age_seconds > MAX_PROVIDER_PREFLIGHT_AGE_SECONDS):
+            raise ValueError("source report lacks fresh zero-inference provider preflight evidence")
+        return str(checked_at), []
     checked_at = report.get("started_at")
     provider = report.get("provider_preflight", {})
     model = report.get("model", {})
@@ -62,35 +79,61 @@ def _validate_preflight_report(report: dict[str, object], now: datetime | None =
     return checked_at, model_ids
 
 
-def prepare(preflight_report: Path, run_id: str | None = None) -> dict[str, object]:
+def prepare(preflight_report: Path, run_id: str | None = None,
+        confirmed_draft_sha256: str = CONFIRMED_DRAFT_SHA256,
+        draft_plan_path: Path = DRAFT_PLAN) -> dict[str, object]:
     preflight_report = preflight_report.resolve()
+    draft_plan_path = draft_plan_path.resolve()
     try:
-        preflight_rel = preflight_report.relative_to(ROOT).as_posix()
-        report = json.loads(preflight_report.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
-        raise ValueError("provider preflight report must be readable inside the workspace") from exc
+        report = json.loads(preflight_report.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("provider preflight report is unreadable") from exc
+
+    draft_bytes = draft_plan_path.read_bytes()
+    if hashlib.sha256(draft_bytes).hexdigest() != confirmed_draft_sha256:
+        raise ValueError("confirmed draft plan hash differs")
+    draft = json.loads(draft_bytes)
+    run_id = run_id or draft.get("run_id")
+    if draft.get("run_id") != run_id or draft.get("executable") is not False:
+        raise ValueError("confirmed draft plan run ID or state differs")
+    draft_scope = draft.get("scope", {})
+    if (draft.get("artifact_type") != "op3_three_case_payload_plan_pending_review"
+            or not isinstance(draft_scope, dict)
+            or draft_scope.get("dataset_spec_sha256") != report.get("dataset_spec_sha256")
+            or draft_scope.get("case_ids") != report.get("case_ids")
+            or draft_scope.get("snapshot_sha256") != report.get("snapshot_sha256")
+            or draft_scope.get("strategies") != report.get("strategies")
+            or draft_scope.get("max_provider_requests") != 18
+            or draft_scope.get("reserve_ceiling_usd") != float(FIXED_WORST_CASE_USD)
+            or draft_scope.get("project_cap_usd") != CAP_USD):
+        raise ValueError("confirmed draft plan scope differs from the frozen preflight")
+    if report.get("run_id") != draft.get("run_id") or report.get("plan_sha256") != confirmed_draft_sha256:
+        raise ValueError("provider evidence is not bound to the confirmed draft plan")
 
     checked_at, model_ids = _validate_preflight_report(report)
-    provider = report.get("provider_preflight", {})
-    model = report.get("model", {})
 
     frozen, cases = _load_frozen_cases()
     expected_hashes = {case["spec"]["id"]: case["snapshot_sha256"] for case in cases}
     expected_ids = [case["spec"]["id"] for case in cases]
-    source_cases = report.get("frozen_dataset", {}).get("cases", [])
-    source_hashes = {row.get("id"): row.get("snapshot_sha256") for row in source_cases}
-    if (report.get("frozen_dataset", {}).get("spec_sha256") != frozen["spec_sha256"]
-            or source_hashes != expected_hashes
-            or report.get("frozen_dataset", {}).get("strategies") != list(STRATEGIES)):
+    if (report.get("dataset_spec_sha256") != frozen["spec_sha256"]
+            or report.get("snapshot_sha256") != expected_hashes
+            or report.get("case_ids") != expected_ids
+            or report.get("strategies") != list(STRATEGIES)
+            or report.get("case_count") != len(expected_ids)
+            or report.get("max_provider_requests") != 18
+            or report.get("max_run_reserve_usd") != float(FIXED_WORST_CASE_USD)
+            or report.get("project_cap_usd") != CAP_USD):
         raise ValueError("preflight report does not bind the exact authorized frozen inputs")
 
-    run_id = run_id or str(uuid.uuid4())
     ledger_path = ROOT / "reports" / "api-cost-ledger.jsonl"
     _validate_new_run_id(run_id, ledger_path)
-    output = ROOT / "reports" / f"op3-multiagent-authorized-replay-{run_id}.json"
-    plan_path = ROOT / "reports" / f"op3-multiagent-authorized-replay-plan-{run_id}.json"
+    private_dir = ROOT / "var" / "op3-private"
+    output = private_dir / f"op3-multiagent-authorized-replay-{run_id}.json"
+    plan_path = private_dir / f"op3-multiagent-authorized-replay-plan-{run_id}.json"
     if output.exists() or _checkpoint_path(output).exists() or plan_path.exists():
         raise FileExistsError("authorized replay output, checkpoint, or plan already exists")
+
+    private_dir.mkdir(parents=True, exist_ok=True)
 
     request_plan = _planned_requests(cases, STRATEGIES)
     if request_plan["max_provider_requests"] != 18:
@@ -104,18 +147,38 @@ def prepare(preflight_report: Path, run_id: str | None = None) -> dict[str, obje
     if not unusable_keys or len(unusable_keys) > request_plan["max_provider_requests"]:
         raise ValueError("unusable prior paid prompt inventory exceeds the exact run authorization")
 
-    payload_review_path = ROOT / "reports" / "op3-multiagent-payload-review-2026-11-15.json"
-    payload_review = json.loads(payload_review_path.read_text(encoding="utf-8"))
-    if (payload_review.get("status") != "verified_frozen_inputs_and_prompt_contract"
-            or payload_review.get("spec_sha256") != frozen["spec_sha256"]
-            or payload_review.get("request_plan_max_provider_requests") != 18
-            or payload_review.get("worst_case_reserve_usd") != float(reserve)
-            or payload_review.get("validation", {}).get("gold_in_payload") is not False
-            or payload_review.get("validation", {}).get("credentials_in_payload") is not False
-            or payload_review.get("validation", {}).get("real_customer_data_in_payload") is not False):
+    payload_review = draft.get("payload_review", {})
+    payload_safety = draft.get("validation", {})
+    static_requests = payload_review.get("static_requests", [])
+    dynamic_templates = payload_review.get("dynamic_templates", [])
+    if (payload_review.get("static_hash_count") != 15
+            or len(static_requests) != 15
+            or payload_review.get("dynamic_adjudicator_count") != 3
+            or len(dynamic_templates) != 3
+            or payload_review.get("review_artifact_sha256") != report.get("payload_review_sha256")
+            or payload_safety.get("provider_requests") != 0
+            or payload_safety.get("gold_in_payload") is not False
+            or payload_safety.get("credentials_in_payload") is not False
+            or payload_safety.get("real_customer_data_in_payload") is not False):
         raise ValueError("payload review no longer matches the authorized request boundary")
 
     relative = lambda path: path.resolve().relative_to(ROOT).as_posix()
+    provider_evidence = {
+        "source": str(preflight_report),
+        "source_sha256": _sha256(preflight_report),
+        "source_run_id": report.get("run_id"),
+        "observed_at": checked_at,
+        "freshness": "timestamped_recent_preflight",
+        "max_age_seconds": MAX_PROVIDER_PREFLIGHT_AGE_SECONDS,
+        "balance_available": True,
+        "balance_currencies_available": ["CNY"],
+        "models_endpoint": "GET /models succeeded",
+        "provider_model_ids": [],
+        "model_list_attested": report.get("model_list_ok") is True,
+        "payload_review_sha256": payload_review["review_artifact_sha256"],
+        "provider": "official DeepSeek API; endpoint constrained by runner",
+        "confirmed_draft_plan_sha256": confirmed_draft_sha256,
+    }
     plan: dict[str, object] = {
         "plan_schema_version": 2,
         "artifact_type": "authorized_paid_replay_plan_v2",
@@ -124,6 +187,10 @@ def prepare(preflight_report: Path, run_id: str | None = None) -> dict[str, obje
         "plan_path": relative(plan_path),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "run_id": run_id,
+        "confirmed_draft_plan": {
+            "path": relative(draft_plan_path),
+            "sha256": confirmed_draft_sha256,
+        },
         "planned_output": relative(output),
         "planned_checkpoint": relative(_checkpoint_path(output)),
         "scope": {
@@ -150,25 +217,13 @@ def prepare(preflight_report: Path, run_id: str | None = None) -> dict[str, obje
             "secrets_sent_in_payload": False,
             "private_or_real_customer_data_sent": False,
         },
-        "provider_preflight_evidence": {
-            "source": preflight_rel,
-            "source_sha256": _sha256(preflight_report),
-            "source_run_id": report.get("run_id"),
-            "observed_at": checked_at,
-            "freshness": "timestamped_recent_preflight",
-            "max_age_seconds": MAX_PROVIDER_PREFLIGHT_AGE_SECONDS,
-            "balance_available": True,
-            "balance_currencies_available": sorted(provider["balance_currencies_available"]),
-            "models_endpoint": "GET /models succeeded",
-            "provider_model_ids": sorted(model_ids),
-            "provider": "official DeepSeek API; endpoint constrained by runner",
-        },
+        "provider_preflight_evidence": provider_evidence,
         "request_plan": request_plan,
         "prompt_review": {
-            "artifact": relative(payload_review_path),
-            "sha256": _sha256(payload_review_path),
-            "static_request_hashes": payload_review["static_request_hashes"],
-            "dynamic_adjudicator_templates": payload_review["dynamic_adjudicator_templates"],
+            "artifact": relative(draft_plan_path),
+            "sha256": confirmed_draft_sha256,
+            "static_request_hashes": static_requests,
+            "dynamic_adjudicator_templates": dynamic_templates,
             "dynamic_user_hash_policy": "compute and record exact hash from this run's sanitized source-isolated expert outputs immediately before each call",
         },
         "resume_policy": {
@@ -219,15 +274,17 @@ def prepare(preflight_report: Path, run_id: str | None = None) -> dict[str, obje
             "execution_is_a_separate_explicit_command": True,
         },
     }
-    plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with plan_path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
     plan_sha256 = _sha256(plan_path)
     return {"status": "plan_prepared", "run_id": run_id, "plan_path": relative(plan_path),
         "plan_sha256": plan_sha256, "planned_output": relative(output),
         "provider_preflight_observed_at": checked_at, "provider_preflight_sha256": _sha256(preflight_report),
+        "confirmed_draft_plan_sha256": confirmed_draft_sha256,
         "case_ids": expected_ids, "snapshot_sha256": expected_hashes,
         "strategies": list(STRATEGIES), "unusable_paid_keys_authorized": len(unusable_keys),
-        "max_provider_requests": 18, "run_reserve_usd": float(reserve),
-        "cumulative_worst_case_usd": round(float(prior_peak + reserve), 8),
+        "max_provider_requests": 18, "run_reserve_ceiling_usd": float(reserve),
+        "project_cap_usd": CAP_USD, "budget_gate": "passed",
         "inference_calls": 0}
 
 
@@ -236,13 +293,16 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider-preflight-report", type=Path, required=True)
+    parser.add_argument("--draft-plan", type=Path, default=DRAFT_PLAN)
     parser.add_argument("--run-id")
+    parser.add_argument("--confirmed-draft-plan-sha256", default=CONFIRMED_DRAFT_SHA256)
     args = parser.parse_args()
     try:
-        print(json.dumps(prepare(args.provider_preflight_report, args.run_id), ensure_ascii=False, indent=2))
+        print(json.dumps(prepare(args.provider_preflight_report, args.run_id,
+            args.confirmed_draft_plan_sha256, args.draft_plan), ensure_ascii=False, indent=2))
     except Exception as exc:
         print(json.dumps({"status": "plan_preparation_failed", "error": type(exc).__name__,
-            "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+            "inference_calls": 0}, ensure_ascii=False), file=sys.stderr)
         return 2
     return 0
 

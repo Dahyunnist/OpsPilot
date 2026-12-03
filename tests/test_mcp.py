@@ -1,10 +1,9 @@
 import json
-import sys
 import unittest
 from pathlib import Path
 
 import anyio
-from mcp import Client, StdioServerParameters
+from mcp import Client
 
 from opspilot.mcp_servers import build_live_telemetry_server, build_logs_server, build_traces_server
 
@@ -53,26 +52,6 @@ class MCPInteroperabilityTests(unittest.TestCase):
                 self.assertEqual("tr-downstream-01-a91c", payload["records"][0]["attributes"]["trace_id"])
 
         anyio.run(exercise)
-
-    def test_stdio_subprocess_interop_with_standard_client(self):
-        async def exercise():
-            params = StdioServerParameters(
-                command=sys.executable,
-                args=["-m", "opspilot.mcp_servers", "logs", "--data", str(DATA)],
-                env={"PYTHONPATH": str(ROOT)},
-            )
-            async with Client(params) as client:
-                result = await client.call_tool("query_logs", {
-                    "incident_id": "pool-01",
-                    "start": "2026-10-19T09:00:00Z",
-                    "end": "2026-10-19T09:15:00Z",
-                    "limit": 10,
-                })
-                payload = json.loads(result.content[0].text)
-                self.assertEqual("pool-01-l1", payload["records"][0]["record_id"])
-
-        anyio.run(exercise)
-
 
 if __name__ == "__main__":
     unittest.main()

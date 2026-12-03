@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_execution_summary",
+  "evaluation_status": "partial",
+  "run_id": "3b15a70f-9369-4c61-a579-d84dabd1384e",
+  "started_at_utc": "2026-12-03T07:32:22.360810+00:00",
+  "confirmed_draft_plan_sha256": "c9217574c405af250353afcec910ed0a0f38d886e1e4d00657d3efc3f14379b5",
+  "authorized_replay_plan_sha256": "badd846cd8a5b546a5cb7d8c835be3f51b33792e91f67b3ad95dd94bb70087cd",
+  "preflight": {
+    "status": "passed",
+    "observed_at_utc": "2026-12-03T07:31:55.940823+00:00",
+    "sha256": "e29ca59899095e14e2c71b76af58b1ad36d354bb710ec11593789fa1ecb34ec0",
+    "inference_calls": 0
+  },
+  "scope": {
+    "case_count": 3,
+    "case_ids": [
+      "normal_slow_sql",
+      "missing_pool_evidence",
+      "contradictory_payment"
+    ],
+    "strategies": [
+      "rules",
+      "single",
+      "multi",
+      "auto"
+    ],
+    "synthetic_snapshots_only": true,
+    "gold_sent": false,
+    "secrets_sent": false,
+    "max_provider_requests": 18,
+    "reserve_usd": 0.0230226,
+    "project_cap_usd": 0.6
+  },
+  "results": {
+    "rules": {
+      "cases": 3,
+      "completed_cases": 3,
+      "failed_cases": 0,
+      "evaluation_coverage_rate": 1.0,
+      "exact_root_set_successes": 1,
+      "exact_root_set_rate": 0.3333333333333333,
+      "top1_rate": 0.3333333333333333,
+      "mean_top3_recall": 0.3333333333333333,
+      "model_invocations": 0,
+      "ledger_worst_case_estimate_usd": 0.0,
+      "failure_counts": {}
+    },
+    "single": {
+      "cases": 3,
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "evaluation_coverage_rate": 0.0,
+      "exact_root_set_successes": 0,
+      "exact_root_set_rate": 0.0,
+      "top1_rate": 0.0,
+      "mean_top3_recall": 0.0,
+      "model_invocations": 1,
+      "ledger_worst_case_estimate_usd": 0.0128382,
+      "failure_counts": {
+        "transport_error": 1,
+        "BudgetLimitExceeded": 2
+      }
+    },
+    "multi": {
+      "cases": 3,
+      "completed_cases": 0,
+      "failed_cases": 3,
+      "evaluation_coverage_rate": 0.0,
+      "exact_root_set_successes": 0,
+      "exact_root_set_rate": 0.0,
+      "top1_rate": 0.0,
+      "mean_top3_recall": 0.0,
+      "model_invocations": 2,
+      "ledger_worst_case_estimate_usd": 0.009882,
+      "failure_counts": {
+        "BudgetLimitExceeded": 10,
+        "transport_error": 2
+      }
+    },
+    "auto": {
+      "cases": 3,
+      "completed_cases": 1,
+      "failed_cases": 2,
+      "evaluation_coverage_rate": 0.3333333333333333,
+      "exact_root_set_successes": 1,
+      "exact_root_set_rate": 0.3333333333333333,
+      "top1_rate": 0.3333333333333333,
+      "mean_top3_recall": 0.3333333333333333,
+      "model_invocations": 0,
+      "ledger_worst_case_estimate_usd": 0.0,
+      "failure_counts": {
+        "BudgetLimitExceeded": 2
+      }
+    }
+  },
+  "request_accounting": {
+    "runner_attempts": 17,
+    "max_attempts": 18,
+    "model_client_invocations": 3,
+    "successful_model_responses": 0,
+    "transport_errors": 3,
+    "budget_blocked_before_provider": 14
+  },
+  "cost": {
+    "ledger_worst_case_estimate_usd": 0.0227202,
+    "reserved_ceiling_usd": 0.0230226,
+    "cumulative_peak_usd": 0.54424819,
+    "project_cap_usd": 0.6,
+    "remaining_cap_usd": 0.05575181,
+    "provider_billed_amount": "not independently verified"
+  },
+  "interpretation": "Partial run. No usable model response; model accuracy comparison is unavailable. Rules/Auto rules-route figures are local deterministic results, not model outcomes.",
+  "source_report": "var/op3-private/op3-multiagent-authorized-replay-3b15a70f-9369-4c61-a579-d84dabd1384e.json"
+}
