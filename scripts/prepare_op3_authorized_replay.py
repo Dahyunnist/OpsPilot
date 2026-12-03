@@ -83,7 +83,7 @@ def prepare(preflight_report: Path, run_id: str | None = None,
         confirmed_draft_sha256: str = CONFIRMED_DRAFT_SHA256) -> dict[str, object]:
     preflight_report = preflight_report.resolve()
     try:
-        report = json.loads(preflight_report.read_text(encoding="utf-8"))
+        report = json.loads(preflight_report.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("provider preflight report is unreadable") from exc
 

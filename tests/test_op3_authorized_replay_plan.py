@@ -79,7 +79,7 @@ class AuthorizedReplayPlanPreflightTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as temp:
             evidence_path = Path(temp) / "preflight.json"
-            evidence_path.write_text(json.dumps(report), encoding="utf-8")
+            evidence_path.write_bytes(b"\xef\xbb\xbf" + json.dumps(report).encode("utf-8"))
             plan = {
                 "confirmed_draft_plan": {"sha256": "a" * 64},
                 "scope": {"spec_sha256": "b" * 64, "case_ids": report["case_ids"],

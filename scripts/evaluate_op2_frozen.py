@@ -932,7 +932,7 @@ def _load_historical_provider_preflight(path: Path, plan: dict[str, Any], model_
     if _sha256(path) != evidence.get("source_sha256"):
         raise ValueError("historical provider preflight report hash differs from approved plan")
     try:
-        report = json.loads(path.read_text(encoding="utf-8"))
+        report = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("historical provider preflight report is unreadable") from exc
     if report.get("artifact_type") == "op3_three_case_provider_preflight":
