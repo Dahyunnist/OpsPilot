@@ -29,9 +29,9 @@ Dry-run 只在本地模拟并写本地审计；不会对业务系统执行写入
 
 ## 2026-12-03 合成 rollback 演示
 
-使用 `scripts/run_op4_synthetic_demo.ps1` 运行本地演示。每次运行创建唯一 `.tmp/op4-demo-<uuid>/state/`，调查报告、签名 key、approval ticket 和 audit ledger 全留在该目录。演示在同一进程调用现有 CLI，并临时注入这些路径；不探测、不读写共享 `var/`。操作者必须输入精确 `APPROVE <case-id>`；错误确认不签票。成功后只调用 `dry-run`，并核对 `dry_run_completed`、`simulated_execution`、`simulated_pass`、`real_environment_verified=false`、外部调用/写入为 0。
+使用 `scripts/run_op4_synthetic_demo.ps1` 运行本地演示。每次运行创建唯一 `.tmp/op4-demo-<uuid>/state/`，调查报告、签名 key、approval ticket 和 audit ledger 全留在该目录。演示在同一进程调用现有 CLI，并临时注入这些路径；不探测、不读写共享 `var/`。默认 case ID 固定为 `op4-demo-retest-01`，每次 run ID 与证据 ID 仍随机。操作者必须原样输入完整 `APPROVE op4-demo-retest-01`；只输入 `APPROVE` 会安全拒绝且不签票。成功后只调用 `dry-run`，并核对 `dry_run_completed`、`simulated_execution`、`simulated_pass`、`real_environment_verified=false`、外部调用/写入为 0。
 
-运行命令：`powershell -ExecutionPolicy Bypass -File scripts/run_op4_synthetic_demo.ps1`。先运行 `python -m pytest tests/test_op4_synthetic_demo.py tests/test_action_cli.py -q -p no:cacheprovider`。自动测试使用隔离临时票据/账本和 mock 输入，不等同于操作者实际运行。该演示不连接 Docker、网络、IdP 或业务服务，不是真实身份、审批或回滚证据；代码测试不会代替用户输入确认。
+运行命令：`powershell -ExecutionPolicy Bypass -File scripts/run_op4_synthetic_demo.ps1 -CaseId op4-demo-retest-01`。看到提示后，原样复制输入 `APPROVE op4-demo-retest-01`，不要只输入 `APPROVE`。先运行 `python -m pytest tests/test_op4_synthetic_demo.py tests/test_action_cli.py -q -p no:cacheprovider`。自动测试使用隔离临时票据/账本和已知 synthetic token mock 输入，不等同于操作者实际运行。该演示不连接 Docker、网络、IdP 或业务服务，不是真实身份、审批或回滚证据；代码测试不会代替用户输入确认。
 
 新增负例覆盖票据恰好到期、重放、生产环境声明/执行、production/agent 声明篡改、四种越权 role/action 组合。所有执行拒绝都写 `dry_run_rejected`，外部调用为 0；过期边界按 `expires_at <= now` 拒绝。AST 回归继续确认执行器不依赖网络、子进程、Docker 或业务客户端。
 

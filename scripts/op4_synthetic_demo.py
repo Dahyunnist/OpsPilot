@@ -6,6 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import uuid
 
@@ -13,11 +14,15 @@ from opspilot import action_cli
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CASE_ID = "op4-demo-retest-01"
+CASE_ID_PATTERN = re.compile(r"op4-demo-[A-Za-z0-9][A-Za-z0-9_-]{0,48}\Z")
 
 
-def build_report() -> dict:
+def build_report(case_id: str | None = None) -> dict:
     run_id = f"op4-demo-run-{uuid.uuid4()}"
-    case_id = f"op4-demo-{uuid.uuid4().hex}"
+    case_id = case_id or f"op4-demo-{uuid.uuid4().hex}"
+    if not CASE_ID_PATTERN.fullmatch(case_id):
+        raise ValueError("case ID must use the op4-demo- prefix and safe characters")
     record_id = f"synthetic-log-{uuid.uuid4().hex}"
     ref = {"source": "logs", "record_id": record_id}
     return {"incident_id": case_id, "run_id": run_id, "synthetic_only": True,
@@ -43,11 +48,12 @@ def validate_result(report: dict, result: dict, event: dict) -> None:
         raise ValueError("audit event binding or external-call count invalid")
 
 
-def run_demo(output_root: Path) -> dict:
+def run_demo(output_root: Path, case_id: str | None = None) -> dict:
     output_root = output_root.resolve()
     allowed_root = (ROOT / ".tmp").resolve()
     if output_root != allowed_root and allowed_root not in output_root.parents:
         raise ValueError("demo output must stay inside repository .tmp")
+    report = build_report(case_id)
     run_dir = output_root / f"op4-demo-{uuid.uuid4().hex}"
     state_dir = run_dir / "state"
     approval_dir = state_dir / "approvals"
@@ -55,7 +61,6 @@ def run_demo(output_root: Path) -> dict:
     key_path = state_dir / "approval.key"
     audit_path = state_dir / "audit.jsonl"
     run_dir.mkdir(parents=True)
-    report = build_report()
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     original_paths = action_cli.KEY_PATH, action_cli.APPROVAL_DIR, action_cli.AUDIT_PATH
@@ -93,9 +98,14 @@ def run_demo(output_root: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run isolated synthetic OP-4 approval dry-run")
     parser.add_argument("--output-root", type=Path, default=ROOT / ".tmp")
+    parser.add_argument("--case-id", default=DEFAULT_CASE_ID,
+        help="stable synthetic case ID; the operator must still enter the complete approval text")
     args = parser.parse_args()
     try:
-        print(json.dumps(run_demo(args.output_root), ensure_ascii=False))
+        if not CASE_ID_PATTERN.fullmatch(args.case_id):
+            raise ValueError("case ID must use the op4-demo- prefix and safe characters")
+        print(f"请在确认提示处完整输入：APPROVE {args.case_id}（不能只输入 APPROVE）", file=sys.stderr)
+        print(json.dumps(run_demo(args.output_root, args.case_id), ensure_ascii=False))
         return 0
     except (RuntimeError, ValueError, OSError, json.JSONDecodeError) as exc:
         print(json.dumps({"status": "blocked", "reason": str(exc), "external_calls": 0}, ensure_ascii=False), file=sys.stderr)

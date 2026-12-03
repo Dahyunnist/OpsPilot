@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -10,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from opspilot import action_cli
-from scripts.op4_synthetic_demo import ROOT, build_report, run_demo, validate_result
+from scripts.op4_synthetic_demo import DEFAULT_CASE_ID, ROOT, build_report, run_demo, validate_result
 
 
 def test_demo_report_has_stable_binding_and_test_only_rollback_scope():
@@ -59,16 +58,18 @@ def test_correct_confirmation_dry_runs_only_inside_temporary_state():
         test_root = Path(temp)
         defaults = action_cli.KEY_PATH, action_cli.APPROVAL_DIR, action_cli.AUDIT_PATH
 
+        expected_token = f"APPROVE {DEFAULT_CASE_ID}"
+
         def exact_confirmation(prompt: str) -> str:
-            match = re.search(r"Type APPROVE (op4-demo-[0-9a-f]+) to create", prompt)
-            assert match
-            return f"APPROVE {match.group(1)}"
+            assert expected_token in prompt
+            return expected_token
 
         with patch("builtins.input", side_effect=exact_confirmation), patch("sys.stdout"), patch("sys.stderr"):
-            summary = run_demo(test_root)
+            summary = run_demo(test_root, DEFAULT_CASE_ID)
         run_dir = Path(summary["artifacts_directory"])
         assert run_dir.parent == test_root
         report = json.loads((run_dir / "investigation.json").read_text(encoding="utf-8"))
+        assert report["incident_id"] == DEFAULT_CASE_ID
         state = run_dir / "state"
         tickets = list((state / "approvals").glob("*.json"))
         assert len(tickets) == 1
@@ -89,6 +90,15 @@ def test_demo_runner_never_mentions_or_uses_shared_var_paths():
     assert "var/action-approvals" not in source + launcher
     assert "var/action-audit.jsonl" not in source + launcher
     assert "--output-root" in launcher
+    assert "--case-id $CaseId" in launcher
+    assert "op4-demo-retest-01" in launcher
+
+
+def test_demo_rejects_unsafe_case_id_before_creating_run_state():
+    with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as temp:
+        with pytest.raises(ValueError, match="case ID"):
+            run_demo(Path(temp), "../shared-var")
+        assert list(Path(temp).iterdir()) == []
 
 
 def test_powershell_launcher_imports_opspilot_from_outside_repository():
@@ -109,7 +119,8 @@ def test_powershell_launcher_imports_opspilot_from_outside_repository():
                 "-Python", str(probe)],
             cwd=temp,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=20,
             check=False,
         )
