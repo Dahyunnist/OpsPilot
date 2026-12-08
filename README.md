@@ -39,6 +39,8 @@
 
 复测共 18 次请求，费用上界 `$0.00758938`；累计账本峰值 `$0.67998111/$3.00`，剩余 `$2.32001889`。multi-agent 截断消失，但精确根因命中仍为 1/3，未提升准确率。Auto 复用 Single 与 rules 结果，不是独立付费臂。三案仅描述冻结合成快照；不外推生产准确率。费用是 token 估算，不是供应商账单。详见[脱敏复测汇总](reports/op3-three-case-model-retest-2026-12-03.json)、[上一轮机器报告](reports/op3-three-case-model-aa508aad-f009-4cc4-baed-6b3043050bca.json)、[OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
+账本另记录同日更早的一次未完成运行 `a3aa6b87-41d0-4c16-bae8-53c2167e179f`：17 次 provider 尝试中有 16 条用量完成记录、1 条失败请求 worst-case 记录；没有找到对应的完成结果报告。该次 run peak 估算 `$0.01318712` 已计入累计账本，但不作为策略成绩；完成的 18 请求复测才是上表依据。
+
 后续离线审计发现 rules 输出曾把整个时间窗的遥测 ID 都算作已引用证据。现仅返回根因支持记录，每根因最多 8 条、总计最多 16 条。冻结快照离线复算中，`normal_slow_sql` 证据精度由旧报告的 `0.013` 修正为 `0.5`，召回 `1.0`，模型调用为 0；另外两案仍因证据不足或冲突而弃答。上方付费表是修复前结果，不被离线复算覆盖。详见[规则证据范围离线报告](reports/op3-rules-evidence-scope-offline-2026-12-03.json)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
