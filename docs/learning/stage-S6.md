@@ -20,6 +20,12 @@ MCP 面向工具与上下文提供者：客户端发现工具并调用只读指�
 
 `tests/test_agents.py` 启动真实本地 HTTP 服务，读取 Agent Card，发送 A2A JSON-RPC `message/send`，轮询 `tasks/get`，接收 artifact，并验证相同 message ID 幂等。另一项测试验证取消终态。多 Agent 主路径也通过 A2A 往返交叉质询结果。
 
+2026-12-07 本机宿主复验：A2A loopback fake-peer 四项测试全部通过（2.39 秒）：Agent Card/message/task 幂等、deadline 取消、非对象参数拒绝、传输重试复用幂等键。该结果验证本机随机端口上的协议交互；不代表真实服务、付费模型、外部网络或生产负载验收。
+
+2026-12-07 本机宿主复验更新：`D:\Anaconda3\envs\NN\python.exe -m pytest tests/test_alert_webhook.py -q` 为 24 passed；`D:\Anaconda3\envs\NN\python.exe -m pytest tests/test_agents.py -q` 为 20 passed。合计 44 项通过，未调用真实模型。Alertmanager 覆盖 60 秒风暴合并、静默窗口和 webhook→JSONL→rules worker 合成端到端；A2A 与降级路径使用本机 loopback/fake provider。结果不证明真实服务、付费模型或生产负载。
+
+后续 synthetic E2E 用例串起 5 条并发 webhook 告警、JSONL incident 和 multi 降级。预算拒绝分支断言只调查一次、Provider 未构造；超时分支用 fake Provider，并保留证据引用、`unscored` 置信度和安全阶段/原因码。摘要不保留异常原文。当前受限环境 `tests/test_alert_webhook.py` 为 26 passed、1 skipped；跳过项依赖 loopback socket。Multi-Agent 预算/超时定向回归为 3 passed。无真实模型调用。
+
 此实现只覆盖 OpsPilot 需要的 A2A v0.3 JSON-RPC 方法，不支持流式传输、认证或完整一致性套件；不能宣传为完整协议合规。当前服务只在本机随机端口运行。
 
 ## 亲手练习

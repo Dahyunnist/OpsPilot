@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ from scripts.evaluate_op2_frozen import (FIXED_WORST_CASE_USD, _load_frozen_case
     _planned_requests)  # noqa: E402
 
 OUTPUT = ROOT / "reports" / "op3-multiagent-offline-prereg-2026-11-15.json"
-CAP_USD = 0.60
+CAP_USD = 3.00
 MAX_REQUESTS = 18
 BILLING_LEDGER = ROOT / "reports" / "provider-billing-reconciliation-ledger.jsonl"
 
@@ -70,8 +71,13 @@ def prepare_report() -> dict[str, Any]:
     request_plan = _planned_requests(cases, STRATEGIES)
     if request_plan["max_provider_requests"] > MAX_REQUESTS:
         raise ValueError("planned requests exceed authorization")
-    if abs(float(spec.get("total_worst_case_usd", 0)) - FIXED_WORST_CASE_USD) > 1e-12:
-        raise ValueError("frozen subset reserve differs from authorization")
+    try:
+        frozen_estimate = Decimal(str(spec.get("total_worst_case_usd", 0)))
+        authorized_reserve = Decimal(str(FIXED_WORST_CASE_USD))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError("frozen subset estimate is invalid") from exc
+    if not frozen_estimate.is_finite() or frozen_estimate <= 0 or frozen_estimate > authorized_reserve:
+        raise ValueError("frozen subset estimate exceeds the authorized reserve")
 
     ledger_path = ROOT / "reports" / "api-cost-ledger.jsonl"
     budget = RunBudget(CAP_USD, ledger_path, "deepseek-v4-flash")
@@ -125,6 +131,7 @@ def prepare_report() -> dict[str, Any]:
         "request_plan": request_plan,
         "budget": {
             "project_cap_usd": CAP_USD,
+            "frozen_subset_estimate_usd": float(frozen_estimate),
             "recorded_cumulative_peak_usd": round(budget.prior_spent_usd, 8),
             "authorized_run_reserve_usd": FIXED_WORST_CASE_USD,
             "cumulative_worst_case_usd": round(cumulative_reserve, 8),

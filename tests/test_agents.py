@@ -29,10 +29,42 @@ class FakeModel:
             data = {"hypotheses": [{"id": "pool_exhaustion", "claim": "pool pressure", "confidence": 0.7,
                                     "evidence_ids": ["pool-01-m1"], "reasoning": "high usage"}],
                     "contradictions": [], "missing_data": [], "handoff": "cross_examiner"}
-        return {"data": data, "usage": {"total_tokens": 20}, "duration_ms": 1}
+        return {"data": data, "usage": {"total_tokens": 20, "prompt_tokens": 15,
+                                           "completion_tokens": 5}, "duration_ms": 1}
 
 
 class AgentTests(unittest.TestCase):
+    def test_missing_or_invalid_provider_usage_is_not_treated_as_zero_cost(self):
+        from opspilot.agents import _estimated_usage_cost
+
+        self.assertIsNone(_estimated_usage_cost({"usage": {"total_tokens": 20}}))
+        self.assertIsNone(_estimated_usage_cost({"usage": {"prompt_tokens": -1,
+                                                            "completion_tokens": 2}}))
+        self.assertIsNone(_estimated_usage_cost({"usage": {"prompt_tokens": 100,
+            "completion_tokens": 10, "prompt_tokens_details": {"cached_tokens": 1000}}}))
+        self.assertIsNone(_estimated_usage_cost({"usage": {"prompt_tokens": 1.5,
+            "completion_tokens": 2}}))
+
+    def test_missing_provider_usage_degrades_before_cross_examination(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        incident = incidents["pool-01"]
+        baseline = investigate(incident)
+
+        class MissingUsageModel(FakeModel):
+            def complete(self, system, user, token_budget):
+                result = super().complete(system, user, token_budget)
+                result["usage"] = {"total_tokens": 20}
+                return result
+
+        with patch("opspilot.agents.ChatModel", MissingUsageModel):
+            report = investigate_multi_agent(incident, baseline, token_budget=1200)
+        self.assertEqual("multi_agent_degraded", report["mode"])
+        self.assertEqual("provider_usage_unavailable", report["trace"]["events"][0]["reason"])
+        self.assertEqual("pre_request_reservation", report["trace"]["cost_estimate_basis"])
+        self.assertGreater(report["model"]["calls"], 0)
+        self.assertTrue(report["model"]["calls_known"])
+        self.assertIsNone(report["cross_examination"])
+
     def test_message_is_typed_and_serializable(self):
         message = AgentMessage("t", "m", "logs_expert", "cross_examiner", "handoff", {}, (EvidenceRef("logs", "l1"),), budget_tokens=100)
         self.assertEqual("l1", message.to_dict()["evidence"][0]["record_id"])
@@ -93,7 +125,34 @@ class AgentTests(unittest.TestCase):
     def test_independent_agents_handoff_and_adjudicate_with_validated_refs(self):
         incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
         baseline = investigate(incidents["pool-01"])
-        with patch("opspilot.agents.ChatModel", FakeModel):
+        class InlineA2AServer:
+            def __init__(self, handler):
+                self.handler = handler
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return None
+
+            @property
+            def card_url(self):
+                return "http://mock.invalid/agent-card"
+
+        class InlineA2AClient:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def send_and_wait(self, _task_id, payload, message_id=None):
+                return ({"data": {"challenges": [], "conflict_summary": "no direct conflict",
+                                  "handoff": "judge"},
+                         "usage": {"total_tokens": 5, "prompt_tokens": 3,
+                                   "completion_tokens": 2}, "duration_ms": 1},
+                        [{"method": "message/send", "state": "completed", "message_id": message_id}])
+
+        with patch("opspilot.agents.ChatModel", FakeModel), \
+                patch("opspilot.agents.A2AServer", InlineA2AServer), \
+                patch("opspilot.agents.A2AClient", InlineA2AClient):
             report = investigate_multi_agent(incidents["pool-01"], baseline, token_budget=1200)
         self.assertEqual(4, len(report["messages"]))
         self.assertEqual({"metrics_expert": ["query_metrics"], "logs_expert": ["query_logs"], "trace_deployment_expert": ["query_traces"], "deployment_expert": ["query_deployments"]}, {item["sender"]: item["allowed_tools"] for item in report["messages"]})
@@ -103,6 +162,131 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(report["adjudication"]["approval_required"])
         self.assertEqual(0, report["trace"]["failures"])
         self.assertTrue(any(event["event"] == "a2a_protocol" for event in report["trace"]["events"]))
+
+    def test_multi_agent_timeout_returns_cited_deterministic_degradation(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        baseline = investigate(incidents["pool-01"])
+        baseline["query_trace"][0]["records"][0]["raw"] = {"message": "private synthetic evidence body"}
+
+        class TimeoutModel:
+            model = "test-timeout-model"
+            timeout = 1
+            calls = 0
+
+            def complete(self, *_args, **_kwargs):
+                self.calls += 1
+                raise TimeoutError("synthetic provider timeout")
+
+        with patch("opspilot.agents.ChatModel", TimeoutModel):
+            report = investigate_multi_agent(incidents["pool-01"], baseline, token_budget=1200)
+        self.assertEqual("multi_agent_degraded", report["mode"])
+        self.assertEqual("database connection pool exhausted", report["adjudication"]["root_cause"])
+        self.assertTrue(report["adjudication"]["degraded"])
+        self.assertTrue(report["adjudication"]["evidence_ids"])
+        self.assertTrue(report["adjudication"]["citation_validation"]["all_references_support_hypothesis"])
+        self.assertEqual("expert_collection", report["trace"]["events"][0]["phase"])
+        self.assertEqual(4, report["model"]["calls"])
+        self.assertTrue(0 < report["trace"]["estimated_cost_usd"] <= 0.50)
+        self.assertEqual("worst_case_reservation", report["trace"]["cost_estimate_basis"])
+        self.assertIn("record_id", report["baseline"]["query_trace"][0]["records"][0])
+        self.assertNotIn("private synthetic evidence body", json.dumps(report))
+        self.assertIsNone(report["adjudication"]["confidence"])
+        self.assertEqual("unscored", report["adjudication"]["confidence_label"])
+        self.assertEqual("deterministic_evidence_retained_not_probability",
+                         report["adjudication"]["confidence_basis"])
+
+    def test_partial_expert_timeout_or_error_stops_without_rescue_calls(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        incident = incidents["pool-01"]
+        baseline = investigate(incident)
+        baseline["query_trace"][0]["records"][0]["raw"] = {"message": "private synthetic evidence body"}
+
+        class PartialFailureModel:
+            model = "synthetic-partial-failure"
+            timeout = 1
+            def __init__(self):
+                self.system_prompts = []
+            def complete(self, system, _user, _budget):
+                self.system_prompts.append(system)
+                if "logs_expert" in system:
+                    raise TimeoutError("synthetic timeout")
+                if "metrics_expert" in system:
+                    raise ValueError("synthetic provider failure")
+                return {"data": {"hypotheses": [], "contradictions": [],
+                                  "missing_data": [], "handoff": ""},
+                        "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+                        "duration_ms": 1}
+
+        provider = PartialFailureModel()
+        with patch("opspilot.agents.ChatModel", return_value=provider):
+            report = investigate_multi_agent(incident, baseline, token_budget=1200, cost_cap_usd=0.50)
+        prompts = "\n".join(provider.system_prompts)
+        self.assertEqual(4, len(provider.system_prompts))
+        self.assertNotIn("cross-examiner", prompts)
+        self.assertEqual("multi_agent_degraded", report["mode"])
+        self.assertEqual("expert_collection", report["trace"]["events"][0]["phase"])
+        self.assertEqual("expert_timeout", report["trace"]["events"][0]["reason"])
+        self.assertEqual(2, report["trace"]["failures"])
+        self.assertEqual(4, report["model"]["calls"])
+        self.assertTrue(report["adjudication"]["degraded"])
+        self.assertTrue(report["adjudication"]["evidence_ids"])
+        self.assertTrue(report["adjudication"]["citation_validation"]["all_references_support_hypothesis"])
+        self.assertTrue(0 < report["trace"]["estimated_cost_usd"] <= 0.50)
+        self.assertEqual("worst_case_reservation", report["trace"]["cost_estimate_basis"])
+        self.assertNotIn("private synthetic evidence body", json.dumps(report))
+
+    def test_multi_agent_cost_reservation_degrades_before_model_calls(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        baseline = investigate(incidents["pool-01"])
+        with patch("opspilot.agents.ChatModel", FakeModel):
+            report = investigate_multi_agent(incidents["pool-01"], baseline,
+                                             token_budget=1200, cost_cap_usd=0.001)
+        self.assertEqual("multi_agent_degraded", report["mode"])
+        self.assertEqual("cost_reservation", report["trace"]["events"][0]["reason"])
+        self.assertEqual(0, report["model"]["calls"])
+        self.assertEqual(0.0, report["trace"]["estimated_cost_usd"])
+        self.assertGreater(report["trace"]["reserved_cost_usd"], 0.001)
+        self.assertLessEqual(report["trace"]["estimated_cost_usd"], 0.001)
+        self.assertTrue(report["adjudication"]["degraded"])
+        self.assertTrue(report["adjudication"]["citation_validation"]["all_references_exist"])
+
+    def test_multi_agent_budget_rejection_precedes_provider_construction(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        incident = incidents["pool-01"]
+        baseline = investigate(incident)
+        constructed = []
+
+        class Provider:
+            timeout = 1
+            def __init__(self):
+                constructed.append(1)
+            def complete(self, *_args, **_kwargs):
+                self.fail("must not call provider")
+
+        with patch("opspilot.agents.ChatModel", Provider):
+            rejected = investigate_multi_agent(incident, baseline, token_budget=1200, cost_cap_usd=0.001)
+            self.assertEqual([], constructed)
+            accepted = investigate_multi_agent(incident, baseline, token_budget=1200, cost_cap_usd=0.50)
+        self.assertEqual("cost_reservation", rejected["trace"]["events"][0]["reason"])
+        self.assertEqual(1, len(constructed))
+        self.assertEqual("multi_agent_degraded", accepted["mode"])
+
+    def test_multi_agent_model_failure_returns_grounded_degraded_report(self):
+        incidents = load_incidents(__import__("pathlib").Path("data/incidents.jsonl"))
+        baseline = investigate(incidents["pool-01"])
+
+        class UnavailableModel:
+            timeout = 5
+
+            def __init__(self):
+                raise ModelError("synthetic unavailable", category="transport_error")
+
+        with patch("opspilot.agents.ChatModel", UnavailableModel):
+            report = investigate_multi_agent(incidents["pool-01"], baseline)
+        self.assertEqual("multi_agent_degraded", report["mode"])
+        self.assertEqual("database connection pool exhausted", report["adjudication"]["root_cause"])
+        self.assertEqual(0, report["model"]["calls"])
+        self.assertTrue(report["adjudication"]["citation_validation"]["all_references_support_hypothesis"])
 
     def test_a2a_card_message_task_poll_and_message_idempotency(self):
         def slow_handler(payload):
