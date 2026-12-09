@@ -24,9 +24,9 @@ MCP 面向工具与上下文提供者：客户端发现工具并调用只读指�
 
 2026-12-07 本机宿主复验更新：`D:\Anaconda3\envs\NN\python.exe -m pytest tests/test_alert_webhook.py -q` 为 24 passed；`D:\Anaconda3\envs\NN\python.exe -m pytest tests/test_agents.py -q` 为 20 passed。合计 44 项通过，未调用真实模型。Alertmanager 覆盖 60 秒风暴合并、静默窗口和 webhook→JSONL→rules worker 合成端到端；A2A 与降级路径使用本机 loopback/fake provider。结果不证明真实服务、付费模型或生产负载。
 
-后续 synthetic E2E 用例串起 5 条并发 webhook 告警、JSONL incident 和 multi 降级。预算拒绝分支断言只调查一次、Provider 未构造；超时分支用 fake Provider，并保留证据引用、`unscored` 置信度和安全阶段/原因码。摘要不保留异常原文。当前受限环境 `tests/test_alert_webhook.py` 为 26 passed、1 skipped；跳过项依赖 loopback socket。Multi-Agent 预算/超时定向回归为 3 passed。无真实模型调用。
+后续 synthetic E2E 用例先提交 1 条主故障，再并发提交 5 条衍生 webhook 告警。HTTP 回执累计 1 次流水线触发、5 次告警收敛；消费者只调查 1 次。预算拒绝分支断言 Provider 未构造；超时分支用 fake Provider，并保留证据引用、`unscored` 置信度和安全阶段/原因码。摘要不保留异常原文。无真实模型调用。
 
-容量边界回归：活动 incident 达到配置上限后，新 incident 返回 overload/HTTP 503；活动 60 秒去重键保留，重复告警不再触发第二次调查。`tests/test_alert_webhook.py` 本轮为 28 passed、1 skipped；未调用真实模型或服务。
+容量边界回归：活动 incident 达到配置上限后，新 incident 返回 overload/HTTP 503；活动 60 秒去重键保留，重复告警不再触发第二次调查。`tests/test_alert_webhook.py` 本轮为 28 passed、1 skipped；跳过项需要 loopback socket。未调用真实模型或服务。
 
 此实现只覆盖 OpsPilot 需要的 A2A v0.3 JSON-RPC 方法，不支持流式传输、认证或完整一致性套件；不能宣传为完整协议合规。当前服务只在本机随机端口运行。
 

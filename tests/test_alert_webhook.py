@@ -661,13 +661,19 @@ def test_webhook_storm_to_multi_degradation_end_to_end_synthetic(tmp_path, failu
         handler.send_header = lambda *_args: None
         handler.end_headers = lambda: None
         handler.do_POST()
-        with response_lock:
-            responses.append(status[0])
+        return status[0], json.loads(handler.wfile.getvalue())
 
+    primary_status, primary_body = post_synthetic("gateway")
+    assert primary_status == 202
+    assert primary_body["pipeline_triggers"] == 1
+    assert primary_body["coalesced_alerts"] == 0
+    derivatives = ("orders", "inventory", "payment", "redis", "postgres")
     with ThreadPoolExecutor(max_workers=5) as pool:
-        list(pool.map(post_synthetic, ("gateway", "orders", "inventory", "payment", "redis")))
-    assert responses == [202] * 5
-    assert len(queue.read_text(encoding="utf-8").splitlines()) == 5
+        derivative_responses = list(pool.map(post_synthetic, derivatives))
+    assert [status for status, _body in derivative_responses] == [202] * 5
+    assert sum(body["pipeline_triggers"] for _status, body in derivative_responses) == 0
+    assert sum(body["coalesced_alerts"] for _status, body in derivative_responses) == 5
+    assert len(queue.read_text(encoding="utf-8").splitlines()) == 6
 
     resolved = []
 
@@ -699,9 +705,9 @@ def test_webhook_storm_to_multi_degradation_end_to_end_synthetic(tmp_path, failu
     assert counts["failed"] == 0
     row = json.loads(results.read_text(encoding="utf-8").splitlines()[0])
     assert counts["investigated"] == 1
-    assert counts["duplicates"] == 4
+    assert counts["duplicates"] == 5
     assert len(resolved) == 1
-    assert resolved[0]["alert_count"] == 5
+    assert resolved[0]["alert_count"] == 6
     assert row["mode"] == "multi_agent_degraded"
     assert row["status"] == "degraded"
     assert row["adjudication"]["confidence"] is None
