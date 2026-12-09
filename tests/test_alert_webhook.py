@@ -95,6 +95,34 @@ def test_capacity_rejects_new_incident_without_evicting_live_dedupe_key():
     assert len(triggered) == 1
 
 
+def test_webhook_returns_503_when_incident_capacity_is_full():
+    converger = AlertConverger(lambda _envelope: None, max_incidents=1)
+    handler_class = make_handler(converger)
+
+    def post(root, service):
+        item = alert(service)
+        item["labels"]["root_cause_key"] = root
+        payload = json.dumps({"alerts": [item]}).encode("utf-8")
+        handler = handler_class.__new__(handler_class)
+        handler.path = "/alerts/webhook"
+        handler.headers = {"Content-Length": str(len(payload))}
+        handler.rfile = io.BytesIO(payload)
+        handler.wfile = io.BytesIO()
+        status = []
+        handler.send_response = status.append
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+        handler.do_POST()
+        return status[0], json.loads(handler.wfile.getvalue())
+
+    assert post("root-a", "gateway")[0] == 202
+    overloaded_status, overloaded_body = post("root-b", "payment")
+    assert overloaded_status == 503
+    assert overloaded_body["status"] == "overloaded"
+    assert overloaded_body["rejected_alerts"] == 1
+    assert post("root-a", "gateway")[1]["pipeline_triggers"] == 0
+
+
 def test_unknown_services_do_not_coalesce_by_shared_root_label():
     triggered = []
     converger = AlertConverger(triggered.append)

@@ -6,7 +6,7 @@
 
 可用 `python -m opspilot.alert_webhook --consume-once --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl` 消费队列。默认只调用 loopback `LabTelemetry` 与确定性 `investigate_live`，不调用模型。它用告警 `startsAt/endsAt` 生成不超过 24 小时的 UTC 窗；缺失或无效时间、resolver 异常、来源 `error/partial` 时不写完成结果，spool 保留供重试。成功或证据不足结果按 incident ID 幂等记录。该入口是一次性 worker，尚未作为常驻后台服务运行。离线测试使用 fake telemetry；未验证真实宿主负载或存储故障恢复。
 
-用户本机此前复验：`tests/test_alert_webhook.py -q` 为 24 passed。当前受限环境全文件结果为 27 passed、1 skipped；跳过项需要 loopback socket。覆盖容量满时 HTTP 503 且不淘汰活动去重键，以及 5 告警 webhook→JSONL→worker 的预算/超时降级；只用合成/fake 数据，不代表生产负载或模型评测。
+用户本机此前复验：`tests/test_alert_webhook.py -q` 为 24 passed。当前受限环境全文件结果为 28 passed、1 skipped；跳过项需要 loopback socket。覆盖容量满时 HTTP 503 且不淘汰活动去重键，以及 5 告警 webhook→JSONL→worker 的预算/超时降级；只用合成/fake 数据，不代表生产负载或模型评测。
 
 2026-12-07 同一本机宿主复验：`tests/test_agents.py -q` 为 20 passed。覆盖 A2A loopback 与 Multi-Agent fake-provider 的预算、超时、用量缺失降级。本轮受限环境中，Agent 预算/超时定向回归另为 3 passed；未调用真实模型或外部服务。受限环境可能阻止 loopback socket，因此 A2A 结果以本机宿主复验为准。
 
