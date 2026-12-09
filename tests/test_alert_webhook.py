@@ -34,7 +34,7 @@ def test_six_related_alerts_schedule_one_pipeline_within_window():
         ("gateway", "orders", "inventory", "payment", "redis", "postgres")]})
     assert result == {"status": "accepted", "accepted_alerts": 6,
                       "coalesced_alerts": 5, "pipeline_triggers": 1,
-                      "pipeline_trigger_failures": 0}
+                      "pipeline_trigger_failures": 0, "rejected_alerts": 0}
     assert len(triggered) == 1
     assert triggered[0]["alert_count"] == 6
     assert triggered[0]["incident_key"] == "topology:gateway:checkout-db-pool"
@@ -71,6 +71,27 @@ def test_concurrent_alert_burst_triggers_once():
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda _index: converger.submit(payload), range(32)))
     assert sum(result["pipeline_triggers"] for result in results) == 1
+    assert len(triggered) == 1
+
+
+def test_capacity_rejects_new_incident_without_evicting_live_dedupe_key():
+    triggered = []
+    clock_value = [100.0]
+    converger = AlertConverger(triggered.append, max_incidents=1,
+                               clock=lambda: clock_value[0])
+    first = {"alerts": [{**alert("gateway"), "labels": {
+        **alert("gateway")["labels"], "root_cause_key": "root-a"}}]}
+    second = {"alerts": [{**alert("payment"), "labels": {
+        **alert("payment")["labels"], "root_cause_key": "root-b"}}]}
+
+    assert converger.submit(first)["pipeline_triggers"] == 1
+    rejected = converger.submit(second)
+    assert rejected["status"] == "overloaded"
+    assert rejected["rejected_alerts"] == 1
+    assert rejected["pipeline_triggers"] == 0
+    repeated = converger.submit(first)
+    assert repeated["pipeline_triggers"] == 0
+    assert repeated["coalesced_alerts"] == 1
     assert len(triggered) == 1
 
 

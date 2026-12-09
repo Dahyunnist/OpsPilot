@@ -306,6 +306,7 @@ class AlertConverger:
         updated_keys: set[str] = set()
         accepted = 0
         coalesced = 0
+        rejected = 0
         with self._lock:
             observed_at = self.wall_clock()
             if observed_at.tzinfo is None:
@@ -324,6 +325,9 @@ class AlertConverger:
                 key = self._key(payload, raw)
                 envelope = self._active.get(key)
                 if envelope is None:
+                    if len(self._active) >= self.max_incidents:
+                        rejected += 1
+                        continue
                     envelope = IncidentEnvelope(key, str(uuid.uuid4()), now, now, observed_text,
                                                 self.window_seconds)
                     self._active[key] = envelope
@@ -338,8 +342,6 @@ class AlertConverger:
                     envelope.alerts.append(alert)
                 accepted += 1
                 self._active.move_to_end(key)
-            while len(self._active) > self.max_incidents:
-                self._active.popitem(last=False)
             triggers = [self._active[key].public_dict() for key in trigger_keys if key in self._active]
             updates = [self._active[key].public_dict() for key in sorted(updated_keys - set(trigger_keys))
                        if key in self._active]
@@ -360,9 +362,9 @@ class AlertConverger:
                     self.update(envelope)
                 except Exception:
                     trigger_failures += 1
-        return {"status": "accepted", "accepted_alerts": accepted,
+        return {"status": "overloaded" if rejected else "accepted", "accepted_alerts": accepted,
                 "coalesced_alerts": coalesced, "pipeline_triggers": len(triggers),
-                "pipeline_trigger_failures": trigger_failures}
+                "pipeline_trigger_failures": trigger_failures, "rejected_alerts": rejected}
 
 
 def make_handler(converger: AlertConverger, token: str | None = None):
@@ -392,7 +394,7 @@ def make_handler(converger: AlertConverger, token: str | None = None):
                 self.wfile.write(body)
                 return
             body = json.dumps(result).encode("utf-8")
-            self.send_response(202)
+            self.send_response(503 if result.get("status") == "overloaded" else 202)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

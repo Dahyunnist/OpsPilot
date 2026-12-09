@@ -2,11 +2,11 @@
 
 ## Alertmanager webhook
 
-运行 `python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts/incidents.jsonl` 启动接收端。它接受 Alertmanager `POST /alerts/webhook` JSON，按显式本地服务拓扑和根因标签合并 60 秒内关联 firing 告警；未知服务按服务名/告警名隔离，不会因共享 group/root 标签误合并。首个 incident 快照写入 JSONL；60 秒窗口内后续关联告警追加更新快照，消费者按 incident ID 合并后仅在静默窗口到期时调查一次；提前运行会返回 deferred 并立即退出，不忙等。resolved 告警不触发调查。生产绑定非 loopback 地址时必须设置 `OPSPILOT_ALERT_WEBHOOK_TOKEN`，并放在 TLS 入口之后。
+运行 `python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts/incidents.jsonl` 启动接收端。它接受 Alertmanager `POST /alerts/webhook` JSON，按显式本地服务拓扑和根因标签合并 60 秒内关联 firing 告警；未知服务按服务名/告警名隔离，不会因共享 group/root 标签误合并。首个 incident 快照写入 JSONL；60 秒窗口内后续关联告警追加更新快照，消费者按 incident ID 合并后仅在静默窗口到期时调查一次；提前运行会返回 deferred 并立即退出，不忙等。达到活动 incident 上限时拒绝新 incident 并返回 HTTP 503，保留现有窗口键以免重复触发。resolved 告警不触发调查。生产绑定非 loopback 地址时必须设置 `OPSPILOT_ALERT_WEBHOOK_TOKEN`，并放在 TLS 入口之后。
 
 可用 `python -m opspilot.alert_webhook --consume-once --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl` 消费队列。默认只调用 loopback `LabTelemetry` 与确定性 `investigate_live`，不调用模型。它用告警 `startsAt/endsAt` 生成不超过 24 小时的 UTC 窗；缺失或无效时间、resolver 异常、来源 `error/partial` 时不写完成结果，spool 保留供重试。成功或证据不足结果按 incident ID 幂等记录。该入口是一次性 worker，尚未作为常驻后台服务运行。离线测试使用 fake telemetry；未验证真实宿主负载或存储故障恢复。
 
-用户本机此前复验：`tests/test_alert_webhook.py -q` 为 24 passed。新增预算/超时端到端分支后，本受限环境全文件结果为 26 passed、1 skipped；跳过项需要 loopback socket。新用例走 webhook→JSONL→worker：5 个并发告警只形成一次调查；预算拒绝不构造 Provider，超时分支用 fake Provider，二者都输出带证据引用的降级摘要。摘要只保留白名单阶段/原因码，不保留异常原文。测试只用合成/fake 数据，不代表真实业务服务、生产负载或模型评测。
+用户本机此前复验：`tests/test_alert_webhook.py -q` 为 24 passed。当前受限环境全文件结果为 27 passed、1 skipped；跳过项需要 loopback socket。覆盖容量满时 HTTP 503 且不淘汰活动去重键，以及 5 告警 webhook→JSONL→worker 的预算/超时降级；只用合成/fake 数据，不代表生产负载或模型评测。
 
 2026-12-07 同一本机宿主复验：`tests/test_agents.py -q` 为 20 passed。覆盖 A2A loopback 与 Multi-Agent fake-provider 的预算、超时、用量缺失降级。本轮受限环境中，Agent 预算/超时定向回归另为 3 passed；未调用真实模型或外部服务。受限环境可能阻止 loopback socket，因此 A2A 结果以本机宿主复验为准。
 
