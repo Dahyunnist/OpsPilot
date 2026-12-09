@@ -364,7 +364,8 @@ class AlertConverger:
                     self.update(envelope)
                 except Exception:
                     trigger_failures += 1
-        return {"status": "overloaded" if rejected else "accepted", "accepted_alerts": accepted,
+        status = "overloaded" if rejected else "retry" if trigger_failures else "accepted"
+        return {"status": status, "accepted_alerts": accepted,
                 "coalesced_alerts": coalesced, "pipeline_triggers": len(triggers),
                 "pipeline_trigger_failures": trigger_failures, "rejected_alerts": rejected}
 
@@ -396,7 +397,7 @@ def make_handler(converger: AlertConverger, token: str | None = None):
                 self.wfile.write(body)
                 return
             body = json.dumps(result).encode("utf-8")
-            self.send_response(503 if result.get("status") == "overloaded" else 202)
+            self.send_response(503 if result.get("status") in {"overloaded", "retry"} else 202)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -643,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8088)
     parser.add_argument("--queue", type=Path, default=Path("var/alerts/incidents.jsonl"))
+    parser.add_argument("--max-active-incidents", type=int, default=4096)
     parser.add_argument("--consume-once", action="store_true", help="consume queued alerts once using rules and loopback telemetry")
     parser.add_argument("--serve", action="store_true",
                         help="poll queued alerts continuously using rules-only investigation")
@@ -656,6 +658,8 @@ def main(argv: list[str] | None = None) -> int:
     queue_path = args.queue.resolve()
     if args.consume_once and args.serve:
         parser.error("--consume-once and --serve cannot be used together")
+    if args.max_active_incidents < 1:
+        parser.error("--max-active-incidents must be at least 1")
     if args.strategy == "multi" and not args.consume_once:
         parser.error("multi strategy is available only with --consume-once")
     if args.serve:
@@ -699,7 +703,8 @@ def main(argv: list[str] | None = None) -> int:
             os.fsync(stream.fileno())
 
     try:
-        serve(AlertConverger(enqueue, update=enqueue), args.host, args.port,
+        serve(AlertConverger(enqueue, update=enqueue,
+              max_incidents=args.max_active_incidents), args.host, args.port,
               token=os.environ.get("OPSPILOT_ALERT_WEBHOOK_TOKEN"))
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

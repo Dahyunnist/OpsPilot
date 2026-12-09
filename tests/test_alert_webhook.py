@@ -123,6 +123,95 @@ def test_webhook_returns_503_when_incident_capacity_is_full():
     assert post("root-a", "gateway")[1]["pipeline_triggers"] == 0
 
 
+def test_webhook_cli_configures_active_incident_capacity(tmp_path):
+    from opspilot import alert_webhook
+
+    captured = {}
+    def fake_serve(converger, host, port, **kwargs):
+        captured.update(converger=converger, host=host, port=port, **kwargs)
+
+    with patch("opspilot.alert_webhook.serve", side_effect=fake_serve):
+        assert alert_webhook.main(["--host", "127.0.0.1", "--port", "0",
+            "--queue", str(tmp_path / "queue.jsonl"), "--max-active-incidents", "3"]) == 0
+
+    assert captured["converger"].max_incidents == 3
+    assert captured["host"] == "127.0.0.1"
+    assert captured["port"] == 0
+
+
+def test_webhook_returns_503_when_new_incident_cannot_be_spooled():
+    attempts = []
+    persisted = []
+
+    def enqueue(envelope):
+        attempts.append(envelope)
+        if len(attempts) == 1:
+            raise OSError("synthetic spool full")
+        persisted.append(envelope)
+
+    handler_class = make_handler(AlertConverger(enqueue))
+
+    def post():
+        payload = json.dumps({"alerts": [alert("gateway")]}).encode("utf-8")
+        handler = handler_class.__new__(handler_class)
+        handler.path = "/alerts/webhook"
+        handler.headers = {"Content-Length": str(len(payload))}
+        handler.rfile = io.BytesIO(payload)
+        handler.wfile = io.BytesIO()
+        status = []
+        handler.send_response = status.append
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+        handler.do_POST()
+        return status[0], json.loads(handler.wfile.getvalue())
+
+    first_status, first_body = post()
+    retry_status, retry_body = post()
+    assert first_status == 503
+    assert first_body["status"] == "retry"
+    assert first_body["pipeline_trigger_failures"] == 1
+    assert retry_status == 202
+    assert retry_body["pipeline_triggers"] == 1
+    assert len(persisted) == 1
+
+
+def test_webhook_returns_503_when_incident_update_cannot_be_spooled():
+    update_attempts = []
+    updates = []
+
+    def update(envelope):
+        update_attempts.append(envelope)
+        if len(update_attempts) == 1:
+            raise OSError("synthetic spool full")
+        updates.append(envelope)
+
+    handler_class = make_handler(AlertConverger(lambda _envelope: None, update=update))
+
+    def post():
+        payload = json.dumps({"alerts": [alert("gateway")]}).encode("utf-8")
+        handler = handler_class.__new__(handler_class)
+        handler.path = "/alerts/webhook"
+        handler.headers = {"Content-Length": str(len(payload))}
+        handler.rfile = io.BytesIO(payload)
+        handler.wfile = io.BytesIO()
+        status = []
+        handler.send_response = status.append
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+        handler.do_POST()
+        return status[0], json.loads(handler.wfile.getvalue())
+
+    assert post()[0] == 202
+    first_retry_status, first_retry_body = post()
+    assert first_retry_status == 503
+    assert first_retry_body["status"] == "retry"
+    retry_status, retry_body = post()
+    assert retry_status == 202
+    assert retry_body["coalesced_alerts"] == 1
+    assert len(updates) == 1
+    assert updates[0]["repeat_count"] == 2
+
+
 def test_unknown_services_do_not_coalesce_by_shared_root_label():
     triggered = []
     converger = AlertConverger(triggered.append)
