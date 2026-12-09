@@ -57,7 +57,16 @@ Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默�
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-历史三案四策略报告记录了一次完成运行；它不代表当前待执行计划。当前计划 `reports/op3-three-case-payload-plan-ff25bb9c-929d-4811-b306-c1d80f18a25a.json` 的 SHA-256 为 `7d9d9367c81d9bf5d12515c60e4f2f6c549c84f3f4e864ce3f5301c302620c0c`，仍等待绑定本次 run ID 的新鲜宿主预检和对该精确 SHA 的确认。12 月 7 日授权覆盖相同三案/四策略范围，但不确认此计划 SHA。当前未发起推理请求。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+2026-12-09 三案四策略评测已完成，使用 3 个冻结合成案例；结果不可外推到生产或更大样本。每种策略均完成 3/3、失败 0。四策略均为 exact-root-set 1/3、top-1 1/3、top-3 recall 0.3333、evidence precision 0.5000、evidence recall 0.3333。
+
+| 策略 | 完成/失败 | Exact root set | Top-1 | Top-3 recall | Evidence P/R | 模型调用 | 估算费用 USD | P95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| rules | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 0 | 0 | 0.1346 |
+| single | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 3 | 0.00125162 | 1833.0713 |
+| multi | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 15 | 0.00637766 | 4620.6838 |
+| auto | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 0 | 0 | 78.2843 |
+
+本次共 18 次 provider 请求；run actual peak 为 `$0.00762928`，预留为 `$0.37`；项目累计 peak 为 `$0.68761039/$3.00`。这些是本次合成评测记账摘要，不是供应商账单。源报告保留在本机私有目录；README 不复制提示、遥测或逐案内容。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 37 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、活动容量拒绝、spool 新建/更新写入失败重试、常驻停机，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
 
