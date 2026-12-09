@@ -1,5 +1,29 @@
 # OpsPilot：证据驱动的本地故障调查原型
 
+## Alertmanager webhook
+
+运行 `python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts/incidents.jsonl --max-active-incidents 4096` 启动接收端。它接受 Alertmanager `POST /alerts/webhook` JSON，按显式本地服务拓扑和根因标签合并 60 秒内关联 firing 告警；未知服务按服务名/告警名隔离，不会因共享 group/root 标签误合并。首个 incident 快照写入 JSONL；60 秒窗口内后续关联告警追加更新快照，消费者按 incident ID 合并后仅在静默窗口到期时调查一次；提前运行会返回 deferred 并立即退出，不忙等。`--max-active-incidents` 默认 4096，达到上限时拒绝新 incident 并返回 HTTP 503，保留现有窗口键以免重复触发。spool 写入失败也返回 HTTP 503，提示 Alertmanager 重试。resolved 告警不触发调查。生产绑定非 loopback 地址时必须设置 `OPSPILOT_ALERT_WEBHOOK_TOKEN`，并放在 TLS 入口之后。
+
+JSONL spool 为追加式证据队列，当前没有磁盘字节上限或自动轮转；部署方须监控磁盘并制定归档策略。活动 incident 上限只限制内存中的聚合键，不限制 spool 文件增长。
+
+可用 `python -m opspilot.alert_webhook --consume-once --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl` 消费一次队列。`--consume-once` 行为保持不变。默认只调用 loopback `LabTelemetry` 与确定性 `investigate_live`，不调用模型。它用告警 `startsAt/endsAt` 生成不超过 24 小时的 UTC 窗；缺失或无效时间、resolver 异常、来源 `error/partial` 时不写完成结果，spool 保留供重试。成功或证据不足结果按 incident ID 幂等记录。
+
+需要自动等待静默窗时，可运行常驻 rules-only worker：
+
+```powershell
+python -m opspilot.alert_webhook --serve --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl --poll-interval-seconds 2 --error-backoff-max-seconds 30
+```
+
+Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默窗到期后只调查一次。轮询间隔默认 2 秒，消费错误使用指数退避，最大间隔默认 30 秒；成功轮次重置退避。SIGTERM 或 Ctrl+C 会在当前轮结束后优雅停止。Worker 不删 spool 行，结果账本按 incident ID 幂等去重。它以前台进程运行，需由操作者的进程管理器启动和重启；本项目未提供 Windows Service、systemd 或高可用部署配置。常驻模式固定 rules-only；multi 仍只允许通过单次消费命令显式选择。
+
+离线测试使用 fake telemetry、fake 时钟和 fake consumer；覆盖 deferred 后继续轮询、到期单次调查、错误退避与停止时保留 incident。未验证真实宿主负载、长期运行或存储故障恢复。
+
+历史复验记录：`tests/test_alert_webhook.py -q` 曾为 24 passed；后续受限环境复验曾为 28 passed、1 skipped。当前结果见下方 2026-12-09 记录。合成端到端测试先提交 1 条主故障，再并发提交 5 条衍生告警；HTTP 计数证明只触发 1 次流水线、抑制 5 次重复调度，预算/超时分支继续验证证据型降级。另覆盖容量满或 spool 写入失败时 HTTP 503。只用合成/fake 数据，不代表生产负载或模型评测。
+
+2026-12-07 同一本机宿主复验：`tests/test_agents.py -q` 为 20 passed。覆盖 A2A loopback 与 Multi-Agent fake-provider 的预算、超时、用量缺失降级。本轮受限环境中，Agent 预算/超时定向回归另为 3 passed；未调用真实模型或外部服务。受限环境可能阻止 loopback socket，因此 A2A 结果以本机宿主复验为准。
+
+`--strategy multi` 是单次消费的显式 opt-in；必须同时传 `--allow-model-egress --cost-cap-usd <正数且不超过0.50>`。它仅接受所有遥测来源状态为 `ok`、且 live hypothesis 至少有两条跨来源支持引用的报告。内存 adapter 只传字段白名单与已验证 record ID；缺证据或坏引用回到 rules-only。结果文件只保存裁决、引用和用量摘要，不保存遥测正文。预算预留失败会在 provider 构造前降级；超时或预算降级摘要保留白名单阶段/原因码，不含异常文本。此选项允许真实模型外发，默认 rules 路径零模型调用。
+
 ## OP-1/OP-2 合成验收进度
 
 | 集合 | 案数 | Compose 复验 | 当前证据 | 限制 |
@@ -20,22 +44,39 @@
 
 | 策略 | 完成案数 | 精确根因集命中 | Top-3 根因召回 | 证据 P/R | 模型调用 | 本次费用上界 USD | P95 端到端 ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| rules | 3/3 | 1/3 | 0.333 | 0.013/1.000 | 0 | 0 | 0.013 |
+| rules | 3/3 | 1/3 | 0.333 | 0.013/1.000 | 0 | 0 | 0.0132 |
 | single | 3/3 | 1/3 | 0.333 | 0.500/0.333 | 3 | 0.00129122 | 1836.5271 |
 | multi-agent | 3/3 | 1/3 | 0.333 | 0.500/0.333 | 15 | 0.00629816 | 4697.3882 |
 | auto | 3/3 | 1/3 | 0.333 | 0.013/0.333 | 0 新请求 | 0 新费用 | 27.2483 |
 
 复测共 18 次请求，费用上界 `$0.00758938`；累计账本峰值 `$0.67998111/$3.00`，剩余 `$2.32001889`。multi-agent 截断消失，但精确根因命中仍为 1/3，未提升准确率。Auto 复用 Single 与 rules 结果，不是独立付费臂。三案仅描述冻结合成快照；不外推生产准确率。费用是 token 估算，不是供应商账单。详见[脱敏复测汇总](reports/op3-three-case-model-retest-2026-12-03.json)、[上一轮机器报告](reports/op3-three-case-model-aa508aad-f009-4cc4-baed-6b3043050bca.json)、[OP-2 阶段记录](docs/learning/stage-OP2.md)、[OP-3 阶段记录](docs/learning/stage-OP3.md) 与 [OP-4 阶段记录](docs/learning/stage-OP4.md)。
 
+账本另记录同日更早的一次未完成运行 `a3aa6b87-41d0-4c16-bae8-53c2167e179f`：17 次 provider 尝试中有 16 条用量完成记录、1 条失败请求 worst-case 记录；没有找到对应的完成结果报告。该次 run peak 估算 `$0.01318712` 已计入累计账本，但不作为策略成绩；完成的 18 请求复测才是上表依据。
+
 后续离线审计发现 rules 输出曾把整个时间窗的遥测 ID 都算作已引用证据。现仅返回根因支持记录，每根因最多 8 条、总计最多 16 条。冻结快照离线复算中，`normal_slow_sql` 证据精度由旧报告的 `0.013` 修正为 `0.5`，召回 `1.0`，模型调用为 0；另外两案仍因证据不足或冲突而弃答。上方付费表是修复前结果，不被离线复算覆盖。详见[规则证据范围离线报告](reports/op3-rules-evidence-scope-offline-2026-12-03.json)。
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-用户确认新预算下的三案计划，宿主预检通过；四策略评测现已完成。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+2026-12-09 三案四策略评测已完成，使用 3 个冻结合成案例；结果不可外推到生产或更大样本。每种策略均完成 3/3、失败 0。四策略均为 exact-root-set 1/3、top-1 1/3、top-3 recall 0.3333、evidence precision 0.5000、evidence recall 0.3333。
+
+| 策略 | 完成/失败 | Exact root set | Top-1 | Top-3 recall | Evidence P/R | 模型调用 | 估算费用 USD | P95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| rules | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 0 | 0 | 0.1346 |
+| single | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 3 | 0.00125162 | 1833.0713 |
+| multi | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 15 | 0.00637766 | 4620.6838 |
+| auto | 3/3，0 | 1/3 | 1/3 | 0.3333 | 0.5000/0.3333 | 0 | 0 | 78.2843 |
+
+本次共 18 次 provider 请求；run actual peak 为 `$0.00762928`，预留为 `$0.37`；项目累计 peak 为 `$0.68761039/$3.00`。这些是本次合成评测记账摘要，不是供应商账单。源报告保留在本机私有目录；README 不复制提示、遥测或逐案内容。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+
+2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 37 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、活动容量拒绝、spool 新建/更新写入失败重试、常驻停机，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
+
+Webhook 使用标准库 `BaseHTTPRequestHandler`，没有 FastAPI/ASGI app 可供 ASGI in-process transport 调用。新增 in-process handler 测试覆盖错误路由、认证失败和无效 JSON/payload；它不模拟 TCP 成功。实际 loopback HTTP 测试单独验证监听器，但在受限环境中因 socket 权限跳过。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 
 业务痛点是订单接口超时常由支付、库存或数据库依赖引起；把全部遥测直接交给模型会增加延迟与费用，也容易把相关信号误当根因。项目先按规则读取有界指标，再查询对应日志、trace 和部署；证据不足时弃答，只在规则无法解释强信号时升级模型。OP-1 慢 SQL 宿主复测中，独立 trace 显示数据库查询约 1.5 秒、支付 spans 仅 25–29 微秒；四路都命中该单例根因，但 Multi 比 Single 多 `$0.001335`、慢约 594 ms，未增加命中。详见[慢 SQL 逐路实测](docs/learning/OP1-vertical-slice.md)。这说明选择性升级值得测，不证明总体成本或准确率收益。
+
+Multi-Agent 成本门现要求每次响应包含有效 `prompt_tokens` 和 `completion_tokens`。用量缺失、专家超时或专家异常时，立即停止后续交叉审查/裁决，保留规则证据并降级；报告带失败阶段、调用数和保守预留估算，避免把未知成本记成 `$0`。预算拒绝时实际估算费用为 0，另列未执行的预留额。降级结论置信度标为 `unscored`，不把规则分数伪装成概率。预算预留在 Provider 构造前执行。预算、超时和缺失用量行为由 fake-provider 单测覆盖；Alertmanager 一次性消费者默认 rules-only，multi 需要显式外发开关、全来源 `ok` 与跨来源支持，并受 `$0.50` cap 限制。未将受限环境的 A2A loopback 失败计为 Agent 功能失败或通过。
 
 核心是规则驱动的只读证据采集与故障调查。`rules` 不调用模型。`auto` 在多个根因各有跨源强证据时调用多 Agent；单个强候选仍被规则弃答时调用单 Agent；其余保留规则结果。新合成复测中，这种选择性升级保住多根因召回，调用次数与费用明显低于全量多 Agent。默认仍是 `rules`；`multi-agent` 可显式调用。模式都不连接生产系统，也不执行修复操作。
 

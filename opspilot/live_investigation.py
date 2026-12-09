@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
+import json
 import uuid
 
 from .telemetry import LabTelemetry
@@ -77,8 +78,51 @@ def _counter_delta(records: list[dict[str, Any]]) -> float:
         for values in by_series.values() if len(values) > 1)
 
 
+def _agent_evidence_export(source_results: dict[str, dict[str, Any]], *,
+                           max_records: int = 80, max_chars: int = 12000) -> list[dict[str, Any]]:
+    """Build bounded, body-free evidence for the opt-in in-process agent adapter."""
+    allowed_sources = {"metrics", "logs", "traces", "deployments"}
+    allowed_attributes = {"name", "value", "version", "service.version", "error_type",
+                          "status", "error", "operation", "duration_us", "span_id",
+                          "parent_span_id", "peer.service", "peer_service", "http.status_code"}
+    output: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    used = 0
+    for source in ("metrics", "logs", "traces", "deployments"):
+        if source not in allowed_sources:
+            continue
+        result = source_results.get(source, {})
+        for row in result.get("records", [])[:max_records]:
+            if not isinstance(row, dict) or row.get("source") != source:
+                continue
+            record_id = row.get("record_id")
+            if not isinstance(record_id, str) or not record_id or len(record_id) > 160 or record_id in seen:
+                continue
+            attrs = row.get("attributes", {})
+            if not isinstance(attrs, dict):
+                attrs = {}
+            safe_attrs = {key: value for key, value in attrs.items()
+                          if key in allowed_attributes and isinstance(value, (str, int, float, bool))
+                          and len(str(value)) <= 160}
+            safe = {"record_id": record_id, "source": source,
+                    "timestamp": str(row.get("timestamp", ""))[:64],
+                    "service": str(row.get("service", ""))[:80],
+                    "trace_id": str(row.get("trace_id"))[:128] if row.get("trace_id") else None,
+                    "attributes": safe_attrs}
+            size = len(json.dumps(safe, ensure_ascii=False, separators=(",", ":")))
+            if size > max_chars - used:
+                return output
+            output.append(safe)
+            seen.add(record_id)
+            used += size
+            if len(output) >= max_records:
+                return output
+    return output
+
+
 def investigate_live(start: str, end: str, limit: int = 100,
-                     telemetry: LabTelemetry | None = None) -> dict[str, Any]:
+                     telemetry: LabTelemetry | None = None, *,
+                     include_internal_evidence: bool = False) -> dict[str, Any]:
     incident_start, incident_end, limit = LabTelemetry._bounds(start, end, limit)
     adapter = telemetry or LabTelemetry()
     source_results: dict[str, dict[str, Any]] = {}
@@ -415,7 +459,7 @@ def investigate_live(start: str, end: str, limit: int = 100,
             "reason": "no_matching_records" if status == "empty" else "adapter_unavailable" if status == "error" else None,
         }
 
-    return {
+    report = {
         "run_id": str(uuid.uuid4()), "window": {"start": start, "end": end},
         "status": "concluded" if sufficient else "insufficient_evidence",
         "root_causes": claimed, "confidence": "high" if sufficient else "abstain",
@@ -429,3 +473,6 @@ def investigate_live(start: str, end: str, limit: int = 100,
             "same_trace_clock_skews": same_trace_skews, "warnings": list(dict.fromkeys(warnings))},
         "failures": failures, "partial_failures": partial_failures,
     }
+    if include_internal_evidence:
+        report["_internal_agent_evidence"] = _agent_evidence_export(source_results)
+    return report

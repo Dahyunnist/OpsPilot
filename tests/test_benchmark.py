@@ -189,8 +189,11 @@ class BenchmarkTests(unittest.TestCase):
             incidents = load_incidents(root / f"{split}.jsonl")
             entry = manifest["splits"][split]
             self.assertEqual(expected_count, len(incidents))
-            self.assertEqual(entry["data_sha256"], hashlib.sha256(data).hexdigest())
-            self.assertEqual(entry["labels_sha256"], hashlib.sha256((root / "labels" / f"{split}.json").read_bytes()).hexdigest())
+            canonical_data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            canonical_labels = (root / "labels" / f"{split}.json").read_bytes()
+            canonical_labels = canonical_labels.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            self.assertEqual(entry["data_sha256"], hashlib.sha256(canonical_data).hexdigest())
+            self.assertEqual(entry["labels_sha256"], hashlib.sha256(canonical_labels).hexdigest())
             self.assertFalse(all_ids & set(incidents))
             all_ids.update(incidents)
             self.assertNotIn("root_cause", next(iter(incidents.values())))

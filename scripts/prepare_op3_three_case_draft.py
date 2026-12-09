@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -17,9 +18,28 @@ from scripts.evaluate_op2_frozen import (CAP_USD, FIXED_WORST_CASE_USD, FROZEN_L
     STRATEGIES, _load_frozen_cases, _planned_requests)
 
 
-SOURCE_PLAN = ROOT / "reports" / "op3-multiagent-authorized-replay-plan-9d8dbf6b-ddb5-4c7f-9d9d-bcabe122d5ad.json"
+SOURCE_PLAN = ROOT / "reports" / "op3-three-case-user-authorization-2026-12-07.json"
 MISSING_PREFLIGHT_SOURCE = "reports/op3-multiagent-final-6b03e236-6a28-4f40-b752-a6325f522cb3.json"
 MAX_COMPLETION_TOKENS = 512
+
+
+def _validate_source_budget(source: dict[str, object]) -> None:
+    if not isinstance(source, dict):
+        raise ValueError("source authorization budget is unavailable")
+    authorization = source.get("authorization", {})
+    budget = source.get("budget", {})
+    if not isinstance(authorization, dict) or not isinstance(budget, dict):
+        raise ValueError("source authorization budget is unavailable")
+    try:
+        reserve = Decimal(str(authorization.get("reserve_usd")))
+        cap = Decimal(str(budget.get("project_cap_usd")))
+        expected_reserve = Decimal(str(FIXED_WORST_CASE_USD))
+        expected_cap = Decimal(str(CAP_USD))
+    except InvalidOperation as exc:
+        raise ValueError("source authorization budget is invalid") from exc
+    if (not reserve.is_finite() or reserve <= 0 or reserve != expected_reserve
+            or not cap.is_finite() or cap != expected_cap or reserve > cap):
+        raise ValueError("source authorization budget differs from the current run plan")
 
 
 def _sha256(path: Path) -> str:
@@ -28,6 +48,7 @@ def _sha256(path: Path) -> str:
 
 def build_draft(run_id: str | None = None) -> dict[str, object]:
     source = json.loads(SOURCE_PLAN.read_text(encoding="utf-8"))
+    _validate_source_budget(source)
     frozen, cases = _load_frozen_cases(set(FROZEN_LIVE_CASES))
     case_ids = [case["spec"]["id"] for case in cases]
     snapshot_hashes = {case["spec"]["id"]: case["snapshot_sha256"] for case in cases}

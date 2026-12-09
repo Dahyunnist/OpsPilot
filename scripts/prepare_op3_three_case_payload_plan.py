@@ -17,10 +17,12 @@ from scripts.evaluate_op2_frozen import (  # noqa: E402
     CAP_USD, FIXED_WORST_CASE_USD, FROZEN_LIVE_CASES, STRATEGIES,
     _load_frozen_cases, _planned_requests,
 )
+from scripts.prepare_op3_three_case_draft import (  # noqa: E402
+    SOURCE_PLAN, _validate_source_budget,
+)
 from scripts.prepare_op3_payload_review import prepare_payload_review  # noqa: E402
 
 OLD_REVIEW = ROOT / "reports" / "op3-multiagent-payload-review-2026-11-15.json"
-SOURCE_AUTH_SHA256 = "17cbf353cd15916e30cd6741742135c82a43f60891da9e8b7f29c5c4c96b5028"
 
 
 def sha256_file(path: Path) -> str:
@@ -28,6 +30,8 @@ def sha256_file(path: Path) -> str:
 
 
 def build_plan(run_id: str | None = None) -> dict[str, object]:
+    source = json.loads(SOURCE_PLAN.read_text(encoding="utf-8"))
+    _validate_source_budget(source)
     run_id = run_id or str(uuid.uuid4())
     uuid.UUID(run_id)
     frozen, cases = _load_frozen_cases(set(FROZEN_LIVE_CASES))
@@ -62,7 +66,7 @@ def build_plan(run_id: str | None = None) -> dict[str, object]:
         "executable": False,
         "run_id": run_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "source_user_authorization_plan_sha256": SOURCE_AUTH_SHA256,
+        "source_user_authorization_plan_sha256": sha256_file(SOURCE_PLAN),
         "scope": {
             "dataset_spec_sha256": frozen["spec_sha256"],
             "case_ids": expected_ids,

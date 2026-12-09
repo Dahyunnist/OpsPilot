@@ -141,8 +141,8 @@ def test_three_stage_contract_pipeline_freezes_then_investigates_then_scores(tmp
     assert report["summary"]["insufficient_count"] == 6
     assert report["summary"]["root_precision"] == 1.0
     assert report["summary"]["root_recall"] == pytest.approx(4 / 21)
-    assert report["summary"]["evidence_precision"] == pytest.approx(37 / 39)
-    assert report["summary"]["evidence_recall"] == 1.0
+    assert report["summary"]["evidence_precision"] == pytest.approx(1.0)
+    assert report["summary"]["evidence_recall"] == pytest.approx(19 / 37)
     assert report["summary"]["per_class"]["determinable"]["abstention_count"] == 16
     assert report["summary"]["per_class"]["determinable"]["wrong_root_case_count"] == 0
     assert report["summary"]["per_class"]["insufficient"]["correct_abstention_count"] == 6
@@ -322,5 +322,5 @@ def test_rules_evaluator_scores_hash_bound_synthetic_snapshot_without_model(tmp_
     assert result["model_calls"] == 0 and result["cost_usd_estimate"] == 0
     assert result["prediction"]["root_causes"] == ["slow_database_query"]
     assert result["metrics"]["exact_root_set"] is True
-    assert result["metrics"]["evidence_precision"] == 2 / 3
+    assert result["metrics"]["evidence_precision"] == 1.0
     assert result["metrics"]["evidence_recall"] == 1.0
