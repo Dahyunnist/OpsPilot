@@ -45,7 +45,11 @@
 
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
-用户确认新预算下的三案计划，宿主预检通过；四策略评测现已完成。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+历史三案四策略报告记录了一次完成运行；它不代表当前待执行计划。当前计划 `reports/op3-three-case-payload-plan-ff25bb9c-929d-4811-b306-c1d80f18a25a.json` 的 SHA-256 为 `7d9d9367c81d9bf5d12515c60e4f2f6c549c84f3f4e864ce3f5301c302620c0c`，仍等待绑定本次 run ID 的新鲜宿主预检和对该精确 SHA 的确认。12 月 7 日授权覆盖相同三案/四策略范围，但不确认此计划 SHA。当前未发起推理请求。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
+
+2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 29 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、容量拒绝，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
+
+Webhook 使用标准库 `BaseHTTPRequestHandler`，没有 FastAPI/ASGI app 可供 ASGI in-process transport 调用。新增 in-process handler 测试覆盖错误路由、认证失败和无效 JSON/payload；它不模拟 TCP 成功。实际 loopback HTTP 测试单独验证监听器，但在受限环境中因 socket 权限跳过。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
 

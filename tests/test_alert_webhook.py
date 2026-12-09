@@ -179,6 +179,39 @@ def test_http_webhook_accepts_alertmanager_payload():
         thread.join(timeout=2)
 
 
+def test_webhook_handler_rejects_bad_path_auth_and_payload_in_process():
+    triggered = []
+    handler_class = make_handler(AlertConverger(triggered.append), token="synthetic-token")
+
+    def invoke(path, body=b"{}", authorization="Bearer synthetic-token"):
+        handler = handler_class.__new__(handler_class)
+        handler.path = path
+        handler.headers = {"Content-Length": str(len(body)), "Authorization": authorization}
+        handler.rfile = io.BytesIO(body)
+        handler.wfile = io.BytesIO()
+        status = []
+        handler.send_response = status.append
+        handler.send_header = lambda *_args: None
+        handler.end_headers = lambda: None
+        errors = []
+        handler.send_error = lambda code, *_args: errors.append(code)
+        handler.do_POST()
+        if errors:
+            return errors[0], None
+        return status[0], json.loads(handler.wfile.getvalue())
+
+    assert invoke("/wrong-path", json.dumps({"alerts": [alert("gateway")]}).encode())[0] == 404
+    assert invoke("/alerts/webhook", json.dumps({"alerts": [alert("gateway")]}).encode(),
+                  authorization="Bearer wrong-token")[0] == 401
+    status, response = invoke("/alerts/webhook", b"not-json")
+    assert status == 400
+    assert "error" in response
+    status, response = invoke("/alerts/webhook", b"{}")
+    assert status == 400
+    assert "error" in response
+    assert triggered == []
+
+
 def test_spool_consumer_live_rules_success_and_idempotent_retry(tmp_path):
     spool, results = tmp_path / "queue.jsonl", tmp_path / "results.jsonl"
     trigger = []
