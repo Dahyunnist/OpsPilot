@@ -4,7 +4,17 @@
 
 运行 `python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts/incidents.jsonl` 启动接收端。它接受 Alertmanager `POST /alerts/webhook` JSON，按显式本地服务拓扑和根因标签合并 60 秒内关联 firing 告警；未知服务按服务名/告警名隔离，不会因共享 group/root 标签误合并。首个 incident 快照写入 JSONL；60 秒窗口内后续关联告警追加更新快照，消费者按 incident ID 合并后仅在静默窗口到期时调查一次；提前运行会返回 deferred 并立即退出，不忙等。达到活动 incident 上限时拒绝新 incident 并返回 HTTP 503，保留现有窗口键以免重复触发。resolved 告警不触发调查。生产绑定非 loopback 地址时必须设置 `OPSPILOT_ALERT_WEBHOOK_TOKEN`，并放在 TLS 入口之后。
 
-可用 `python -m opspilot.alert_webhook --consume-once --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl` 消费队列。默认只调用 loopback `LabTelemetry` 与确定性 `investigate_live`，不调用模型。它用告警 `startsAt/endsAt` 生成不超过 24 小时的 UTC 窗；缺失或无效时间、resolver 异常、来源 `error/partial` 时不写完成结果，spool 保留供重试。成功或证据不足结果按 incident ID 幂等记录。该入口是一次性 worker，尚未作为常驻后台服务运行。离线测试使用 fake telemetry；未验证真实宿主负载或存储故障恢复。
+可用 `python -m opspilot.alert_webhook --consume-once --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl` 消费一次队列。`--consume-once` 行为保持不变。默认只调用 loopback `LabTelemetry` 与确定性 `investigate_live`，不调用模型。它用告警 `startsAt/endsAt` 生成不超过 24 小时的 UTC 窗；缺失或无效时间、resolver 异常、来源 `error/partial` 时不写完成结果，spool 保留供重试。成功或证据不足结果按 incident ID 幂等记录。
+
+需要自动等待静默窗时，可运行常驻 rules-only worker：
+
+```powershell
+python -m opspilot.alert_webhook --serve --queue var/alerts/incidents.jsonl --results var/alerts/results.jsonl --poll-interval-seconds 2 --error-backoff-max-seconds 30
+```
+
+Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默窗到期后只调查一次。轮询间隔默认 2 秒，消费错误使用指数退避，最大间隔默认 30 秒；成功轮次重置退避。SIGTERM 或 Ctrl+C 会在当前轮结束后优雅停止。Worker 不删 spool 行，结果账本按 incident ID 幂等去重。它以前台进程运行，需由操作者的进程管理器启动和重启；本项目未提供 Windows Service、systemd 或高可用部署配置。常驻模式固定 rules-only；multi 仍只允许通过单次消费命令显式选择。
+
+离线测试使用 fake telemetry、fake 时钟和 fake consumer；覆盖 deferred 后继续轮询、到期单次调查、错误退避与停止时保留 incident。未验证真实宿主负载、长期运行或存储故障恢复。
 
 用户本机此前复验：`tests/test_alert_webhook.py -q` 为 24 passed。当前受限环境全文件结果为 28 passed、1 skipped；跳过项需要 loopback socket。合成端到端测试先提交 1 条主故障，再并发提交 5 条衍生告警；HTTP 计数证明只触发 1 次流水线、抑制 5 次重复调度，预算/超时分支继续验证证据型降级。另覆盖容量满时 HTTP 503 且保留活动去重键。只用合成/fake 数据，不代表生产负载或模型评测。
 
@@ -47,7 +57,7 @@ OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full
 
 历史三案四策略报告记录了一次完成运行；它不代表当前待执行计划。当前计划 `reports/op3-three-case-payload-plan-ff25bb9c-929d-4811-b306-c1d80f18a25a.json` 的 SHA-256 为 `7d9d9367c81d9bf5d12515c60e4f2f6c549c84f3f4e864ce3f5301c302620c0c`，仍等待绑定本次 run ID 的新鲜宿主预检和对该精确 SHA 的确认。12 月 7 日授权覆盖相同三案/四策略范围，但不确认此计划 SHA。当前未发起推理请求。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
-2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 29 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、容量拒绝，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
+2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 34 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、容量拒绝，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
 
 Webhook 使用标准库 `BaseHTTPRequestHandler`，没有 FastAPI/ASGI app 可供 ASGI in-process transport 调用。新增 in-process handler 测试覆盖错误路由、认证失败和无效 JSON/payload；它不模拟 TCP 成功。实际 loopback HTTP 测试单独验证监听器，但在受限环境中因 socket 权限跳过。
 

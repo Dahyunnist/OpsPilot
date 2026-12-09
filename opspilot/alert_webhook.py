@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import hmac
+import logging
 import os
 import argparse
+import signal
 from datetime import datetime, timedelta, timezone
 import math
 import re
@@ -540,6 +542,51 @@ def consume_jsonl(spool_path: Path, result_path: Path, *,
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
+def serve_consumer(spool_path: Path, result_path: Path, *, poll_interval_seconds: float = 2.0,
+                   max_error_backoff_seconds: float = 30.0,
+                   stop_event: threading.Event | None = None,
+                   wait: Callable[[float], bool] | None = None,
+                   consume: Callable[[Path, Path], dict[str, int]] | None = None) -> int:
+    """Poll durable incident spool with rules only; return completed poll count."""
+    if (isinstance(poll_interval_seconds, bool) or not isinstance(poll_interval_seconds, (int, float)) or
+            not math.isfinite(poll_interval_seconds) or not 0 < poll_interval_seconds <= 3600):
+        raise ValueError("poll interval must be within (0, 3600] seconds")
+    if (isinstance(max_error_backoff_seconds, bool) or
+            not isinstance(max_error_backoff_seconds, (int, float)) or
+            not math.isfinite(max_error_backoff_seconds) or
+            not poll_interval_seconds <= max_error_backoff_seconds <= 3600):
+        raise ValueError("maximum error backoff must be between poll interval and 3600 seconds")
+    stopping = stop_event or threading.Event()
+    wait_for_stop = wait or stopping.wait
+    failure_streak = 0
+    iterations = 0
+    while not stopping.is_set():
+        iterations += 1
+        try:
+            counts = (consume(spool_path, result_path) if consume else
+                      consume_jsonl(spool_path, result_path, strategy="rules"))
+            failed = counts.get("failed", 0) > 0
+        except KeyboardInterrupt:
+            break
+        except Exception:
+            failed = True
+        if failed:
+            failure_streak += 1
+            delay = min(max_error_backoff_seconds,
+                        poll_interval_seconds * (2 ** min(failure_streak - 1, 20)))
+            logging.getLogger(__name__).warning(
+                "alert consumer poll failed; retrying after %.3f seconds", delay)
+        else:
+            failure_streak = 0
+            delay = poll_interval_seconds
+        try:
+            if wait_for_stop(delay):
+                break
+        except KeyboardInterrupt:
+            break
+    return iterations
+
+
 def resolve_live_envelope(envelope: dict[str, Any], *, telemetry: LabTelemetry | None = None,
                           include_internal_evidence: bool = False) -> dict[str, Any]:
     alerts = envelope.get("alerts")
@@ -597,14 +644,42 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8088)
     parser.add_argument("--queue", type=Path, default=Path("var/alerts/incidents.jsonl"))
     parser.add_argument("--consume-once", action="store_true", help="consume queued alerts once using rules and loopback telemetry")
+    parser.add_argument("--serve", action="store_true",
+                        help="poll queued alerts continuously using rules-only investigation")
     parser.add_argument("--results", type=Path, default=Path("var/alerts/results.jsonl"))
+    parser.add_argument("--poll-interval-seconds", type=float, default=2.0)
+    parser.add_argument("--error-backoff-max-seconds", type=float, default=30.0)
     parser.add_argument("--strategy", choices=("rules", "multi"), default="rules")
     parser.add_argument("--allow-model-egress", action="store_true")
     parser.add_argument("--cost-cap-usd", type=float)
     args = parser.parse_args(argv)
     queue_path = args.queue.resolve()
+    if args.consume_once and args.serve:
+        parser.error("--consume-once and --serve cannot be used together")
     if args.strategy == "multi" and not args.consume_once:
         parser.error("multi strategy is available only with --consume-once")
+    if args.serve:
+        if (not math.isfinite(args.poll_interval_seconds) or
+                not 0 < args.poll_interval_seconds <= 3600 or
+                not math.isfinite(args.error_backoff_max_seconds) or
+                not args.poll_interval_seconds <= args.error_backoff_max_seconds <= 3600):
+            parser.error("consumer poll/backoff values must satisfy 0 < poll <= max backoff <= 3600")
+        stop_event = threading.Event()
+        previous_sigterm = signal.getsignal(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, lambda *_args: stop_event.set())
+        try:
+            iterations = serve_consumer(queue_path, args.results.resolve(),
+                poll_interval_seconds=args.poll_interval_seconds,
+                max_error_backoff_seconds=args.error_backoff_max_seconds,
+                stop_event=stop_event)
+        except KeyboardInterrupt:
+            stop_event.set()
+            iterations = 0
+        finally:
+            signal.signal(signal.SIGTERM, previous_sigterm)
+        print(json.dumps({"status": "stopped", "polls": iterations, "strategy": "rules"},
+                         ensure_ascii=False))
+        return 0
     if args.consume_once:
         try:
             result = consume_jsonl(queue_path, args.results.resolve(), strategy=args.strategy,

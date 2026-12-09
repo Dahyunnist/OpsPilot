@@ -291,6 +291,141 @@ def test_consume_once_cli_uses_explicit_spool_and_result_paths(tmp_path, capsys)
     assert json.loads(capsys.readouterr().out) == expected
 
 
+def test_serve_consumer_retries_deferred_incident_after_quiet_window(tmp_path):
+    from opspilot.alert_webhook import serve_consumer
+
+    spool, results = tmp_path / "serve-queue.jsonl", tmp_path / "serve-results.jsonl"
+    now = [datetime(2026, 12, 6, 0, 0, tzinfo=timezone.utc)]
+    envelope = {"incident_id": "serve-incident", "last_seen_at": now[0].isoformat(),
+                "window_seconds": 60, "alert_count": 1,
+                "alerts": [alert("gateway")]}
+    spool.write_text(json.dumps(envelope) + "\n", encoding="utf-8")
+    results_seen = []
+    resolver_calls = []
+
+    def consume(queue_path, result_path):
+        result = consume_jsonl(queue_path, result_path,
+            resolver=lambda item: (resolver_calls.append(item) or _two_source_live_report()),
+            wall_clock=lambda: now[0])
+        results_seen.append(result)
+        return result
+
+    stop_event = threading.Event()
+    delays = []
+    def wait(delay):
+        delays.append(delay)
+        if len(delays) == 1:
+            now[0] += timedelta(seconds=60)
+            return False
+        stop_event.set()
+        return True
+
+    polls = serve_consumer(spool, results, poll_interval_seconds=1,
+        max_error_backoff_seconds=4, stop_event=stop_event, wait=wait, consume=consume)
+
+    assert polls == 2
+    assert delays == [1, 1]
+    assert results_seen[0]["deferred"] == 1
+    assert results_seen[1]["investigated"] == 1
+    assert len(resolver_calls) == 1
+    assert len(results.read_text(encoding="utf-8").splitlines()) == 1
+    assert spool.read_text(encoding="utf-8") == json.dumps(envelope) + "\n"
+
+
+def test_serve_consumer_backs_off_and_stop_keeps_spooled_incident(tmp_path):
+    from opspilot.alert_webhook import serve_consumer
+
+    spool, results = tmp_path / "retry-queue.jsonl", tmp_path / "retry-results.jsonl"
+    source = '{"incident_id":"retry-incident"}\n'
+    spool.write_text(source, encoding="utf-8")
+    stop_event = threading.Event()
+    delays, attempts = [], []
+
+    def consume(queue_path, _result_path):
+        assert queue_path.read_text(encoding="utf-8") == source
+        attempts.append(len(attempts) + 1)
+        if len(attempts) < 3:
+            raise OSError("synthetic transient consume failure")
+        return {"failed": 0}
+
+    def wait(delay):
+        delays.append(delay)
+        if len(attempts) == 3:
+            stop_event.set()
+            return True
+        return False
+
+    polls = serve_consumer(spool, results, poll_interval_seconds=1,
+        max_error_backoff_seconds=4, stop_event=stop_event, wait=wait, consume=consume)
+
+    assert polls == 3
+    assert delays == [1, 2, 1]
+    assert attempts == [1, 2, 3]
+    assert spool.read_text(encoding="utf-8") == source
+
+
+def test_serve_consumer_keyboard_interrupt_stops_after_current_poll(tmp_path):
+    from opspilot.alert_webhook import serve_consumer
+
+    spool, results = tmp_path / "interrupt-queue.jsonl", tmp_path / "interrupt-results.jsonl"
+    source = '{"incident_id":"pending-at-stop"}\n'
+    spool.write_text(source, encoding="utf-8")
+
+    def interrupt(_delay):
+        raise KeyboardInterrupt
+
+    polls = serve_consumer(spool, results, poll_interval_seconds=1,
+        max_error_backoff_seconds=2, stop_event=threading.Event(), wait=interrupt,
+        consume=lambda *_paths: {"failed": 0})
+
+    assert polls == 1
+    assert spool.read_text(encoding="utf-8") == source
+    assert not results.exists()
+
+
+def test_serve_cli_installs_sigterm_stop_and_keeps_rules_default(tmp_path, capsys):
+    from opspilot import alert_webhook
+
+    signals = []
+    captured = {}
+    def fake_serve(queue_path, result_path, **kwargs):
+        captured.update(queue=queue_path, results=result_path, **kwargs)
+        signals[0][1](signal.SIGTERM, None)
+        assert kwargs["stop_event"].is_set()
+        return 3
+
+    import signal
+    with patch("opspilot.alert_webhook.signal.signal",
+               side_effect=lambda signum, handler: signals.append((signum, handler)) or
+                   (lambda *_args: None)), \
+         patch("opspilot.alert_webhook.serve_consumer", side_effect=fake_serve):
+        assert alert_webhook.main(["--serve", "--queue", str(tmp_path / "q"),
+            "--results", str(tmp_path / "r"), "--poll-interval-seconds", "0.5",
+            "--error-backoff-max-seconds", "4"]) == 0
+
+    assert len(signals) == 2
+    assert captured["poll_interval_seconds"] == 0.5
+    assert captured["max_error_backoff_seconds"] == 4
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "stopped", "polls": 3, "strategy": "rules"}
+
+
+def test_serve_cli_stops_cleanly_on_keyboard_interrupt(tmp_path, capsys):
+    from opspilot import alert_webhook
+
+    signal_calls = []
+    with patch("opspilot.alert_webhook.signal.signal",
+               side_effect=lambda *args: signal_calls.append(args) or
+                   (lambda *_signal_args: None)), \
+         patch("opspilot.alert_webhook.serve_consumer", side_effect=KeyboardInterrupt):
+        assert alert_webhook.main(["--serve", "--queue", str(tmp_path / "q"),
+                                   "--results", str(tmp_path / "r")]) == 0
+
+    assert len(signal_calls) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "stopped", "polls": 0, "strategy": "rules"}
+
+
 def test_alert_storm_dispatches_one_budget_degraded_investigation_with_citations():
     from pathlib import Path
     from opspilot.agents import investigate_multi_agent
