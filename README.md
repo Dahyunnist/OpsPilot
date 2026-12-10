@@ -70,6 +70,8 @@ OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full
 
 2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 37 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、活动容量拒绝、spool 新建/更新写入失败重试、常驻停机，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
 
+2026-12-10 宿主权限复验：`python -m pytest tests/test_alert_webhook.py tests/test_agents.py -q` 为 58 passed。覆盖 Alertmanager 风暴合并、队列重试和 fake-provider 预算/超时降级；未调用真实模型。
+
 Webhook 使用标准库 `BaseHTTPRequestHandler`，没有 FastAPI/ASGI app 可供 ASGI in-process transport 调用。新增 in-process handler 测试覆盖错误路由、认证失败和无效 JSON/payload；它不模拟 TCP 成功。实际 loopback HTTP 测试单独验证监听器，但在受限环境中因 socket 权限跳过。
 
 离线补充：新合成多根因合同夹具经 `investigate_live` 得到两个高置信假设，每项由多个来源支持；规范化 Jaeger spans 显示 orders 到 PostgreSQL 查询的父子关系，查询耗时 1.5 秒。它是内存合成测试，不是 Collector/Jaeger 宿主采集证据。CLI 测试验证票据签发后进入 `dry_run_completed`，模拟结果通过，外部调用/写入为 0，未验证真实环境。
