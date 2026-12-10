@@ -230,8 +230,6 @@ def investigate_live(start: str, end: str, limit: int = 100,
                 support("slow_database_query", row, f"PostgreSQL query span lasted {duration_us / 1000:.0f} ms")
             if operation == "payment/charge" and duration_us >= 350_000:
                 support("payment_dependency_timeout", row, f"payment span lasted {duration_us / 1000:.0f} ms")
-            if operation == "payment/charge" and duration_us < 350_000:
-                against("payment_dependency_timeout", row, "payment span completed below the timeout threshold")
             if row.get("service") == "inventory" and operation == "inventory/reserve" and duration_us >= 650_000:
                 support("inventory_dependency_latency", row, f"inventory reservation span lasted {duration_us / 1000:.0f} ms")
         if row["source"] == "deployments" and row.get("service") == "orders" and row.get("attributes", {}).get("version") == "v2":
@@ -336,6 +334,21 @@ def investigate_live(start: str, end: str, limit: int = 100,
     payment_timeout_spans = [row for row in records if row.get("source") == "traces"
         and row.get("attributes", {}).get("operation") == "payment/charge"
         and int(row.get("attributes", {}).get("duration_us") or 0) >= 350_000]
+    payment_success_spans = [row for row in records if row.get("source") == "traces"
+        and row.get("attributes", {}).get("operation") == "payment/charge"
+        and 0 < int(row.get("attributes", {}).get("duration_us") or 0) < 350_000]
+    for span in payment_success_spans:
+        for log in payment_timeout_logs:
+            if span.get("trace_id") != log.get("trace_id"):
+                continue
+            if abs((_instant(log["timestamp"]) - _instant(span["timestamp"])).total_seconds()) > 2.0:
+                continue
+            log_order_id, span_order_id = _record_order_id(log), _span_order_id(span)
+            if log_order_id and span_order_id and log_order_id != span_order_id:
+                continue
+            against("payment_dependency_timeout", span,
+                "payment span on the timed-out request trace completed below the timeout threshold")
+            break
     for log in payment_timeout_logs:
         for payment_span in payment_timeout_spans:
             trace_id = log["trace_id"]

@@ -55,6 +55,8 @@ Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默�
 
 后续离线审计发现 rules 输出曾把整个时间窗的遥测 ID 都算作已引用证据。现仅返回根因支持记录，每根因最多 8 条、总计最多 16 条。冻结快照离线复算中，`normal_slow_sql` 证据精度由旧报告的 `0.013` 修正为 `0.5`，召回 `1.0`，模型调用为 0；另外两案仍因证据不足或冲突而弃答。上方付费表是修复前结果，不被离线复算覆盖。详见[规则证据范围离线报告](reports/op3-rules-evidence-scope-offline-2026-12-03.json)。
 
+2026-12-10 修复 payment 超时反证范围：此前任意低延迟 payment span 都会全局反驳超时；现在仅同一 trace、相差不超过 2 秒且订单 ID 不冲突的成功 span 才算反证。新增回归后，冻结三案 rules-only exact root 从 1/3 到 2/3；`contradictory_payment` 正确识别，`missing_pool_evidence` 仍按证据不足弃答。`tests/test_live_telemetry.py` 与 `tests/test_op3_offline_frozen_strategies.py` 共 30 项、11 子项通过，模型调用 0。此结果是付费四策略评测后的 rules-only 离线复算，不更新上表 single/multi/auto 成绩；详见[机器复核报告](reports/op3-rules-correlation-recheck-2026-12-10.json)及[可复现脚本](scripts/audit_op3_rules_correlation_fix.py)。
+
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
 2026-12-09 三案四策略评测已完成，使用 3 个冻结合成案例；结果不可外推到生产或更大样本。每种策略均完成 3/3、失败 0。四策略均为 exact-root-set 1/3、top-1 1/3、top-3 recall 0.3333、evidence precision 0.5000、evidence recall 0.3333。

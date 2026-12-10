@@ -372,6 +372,31 @@ class LiveTelemetryTests(unittest.TestCase):
         }))
         self.assertEqual(retry["root_causes"], ["retry_amplification"])
 
+    def test_unrelated_successful_payment_trace_does_not_refute_linked_timeout(self) -> None:
+        trace_id = "a" * 32
+        timeout_log = record("logs", "timeout-log", "2026-10-23T10:05:00Z", service="orders",
+            trace_id=trace_id, raw={"message": "payment attempt failed", "trace_id": trace_id,
+                "attributes": {"error_type": "TimeoutError"}, "timestamp": "2026-10-23T10:05:00Z"})
+        order_span = record("traces", "orders-span", "2026-10-23T10:05:00Z", service="orders",
+            trace_id=trace_id, attributes={"operation": "orders/orders", "span_id": "orders-1",
+                "parent_span_id": "gateway-1"})
+        timeout_span = record("traces", "timeout-span", "2026-10-23T10:05:01Z", service="payment",
+            trace_id=trace_id, attributes={"operation": "payment/charge", "span_id": "payment-1",
+                "parent_span_id": "orders-1", "duration_us": 2_000_000})
+        unrelated_success = record("traces", "unrelated-success", "2026-10-23T10:05:01Z", service="payment",
+            trace_id="b" * 32, attributes={"operation": "payment/charge", "span_id": "payment-2",
+                "duration_us": 20_000})
+        empty = {"records": []}
+        report = investigate_live(START, END, telemetry=FakeTelemetry({
+            "metrics": empty, "logs": {"records": [timeout_log]},
+            "traces": {"records": [order_span, timeout_span, unrelated_success]}, "deployments": empty,
+        }))
+        self.assertEqual(report["root_causes"], ["payment_dependency_timeout"])
+        hypothesis = next(row for row in report["hypotheses"]
+            if row["id"] == "payment_dependency_timeout")
+        self.assertEqual([], hypothesis["against"])
+        self.assertEqual("causal_trace_link", hypothesis["evidence_relationship"])
+
     def test_release_and_slow_query_claims_need_cross_source_evidence(self) -> None:
         empty = {"records": []}
         release = investigate_live(START, END, telemetry=FakeTelemetry({
