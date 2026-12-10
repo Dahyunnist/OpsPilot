@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "created_at_utc": "2026-12-10T12:02:39Z",
+  "source_commit": "6dbdb66",
+  "test_files": ["tests/test_agents.py", "tests/test_alert_webhook.py"],
+  "test_result": {"passed": 58, "failed": 0, "skipped": 0, "duration_seconds": 3.85},
+  "container": {
+    "image": "codepilot-runner:0.1",
+    "image_id": "sha256:63ab657a3fb781be42c7b5955c3a63b0fd395c938c16d359bbe56bdf861ae9a5",
+    "network_none": true,
+    "read_only_rootfs": true,
+    "user": "10001:10001",
+    "project_mounts_read_only": true,
+    "test_temp_storage": "container tmpfs"
+  },
+  "dependency_overlay": {
+    "source": "D:/Anaconda3/envs/NN/Lib/site-packages, read-only mount",
+    "python_runtime": "container Python 3.12",
+    "pytest_plugin_autoload": false,
+    "reason": "NN packages were built for host Python 3.14; pytest plugin autoload disabled to avoid unrelated native-extension ABI mismatch"
+  },
+  "external_model_calls": 0,
+  "external_network_calls": 0,
+  "limitations": [
+    "Synthetic and local test fixtures only; no live Alertmanager, provider, or customer telemetry.",
+    "Dependency overlay is not the repository's pinned Linux environment.",
+    "Passing focused suites do not represent the full OpsPilot test suite or production load."
+  ]
+}
