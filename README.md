@@ -246,4 +246,6 @@ python -m venv .venv
 ```
 # Synthetic OP-2 case catalog
 
-See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract report at `reports/op2-case-catalog-rules-contract.json`. The 26-row input is a planning/contract catalog, not 26 independently replayed service incidents. Its rules metrics use self-generated contract fixtures only. Model strategies and live Compose coverage remain pending.
+See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract report at `reports/op2-case-catalog-rules-contract.json`. The 26-row input is a planning/contract catalog, not 26 independently replayed service incidents. Its rules metrics use self-generated contract fixtures only. A separate 3-case frozen synthetic four-strategy evaluation completed on 2026-12-09; each strategy completed 3/3 cases, but exact/root-cause Top-1 was only 1/3. This does not establish 26-case model quality or full live Compose coverage.
+
+2026-12-10 A2A 回归：宿主 `tests/test_agents.py` 的 4 个 loopback 用例被 Windows `WinError 10013` 阻断；改在已有 Docker runner 内复跑同一文件，20/20 passed。容器无外网、只读根文件系统、非 root，项目源码只读挂载；模型和外部网络调用均为 0。宿主失败是宿主权限问题，不是 A2A 测试失败。报告：[A2A 容器回归](reports/op3-a2a-container-regression-2026-12-10.json)。该试跑用 NN Python 3.14 site-packages 只读 overlay 到 Python 3.12 容器，禁用 pytest 插件自动加载；不是锁定 Linux 依赖环境，也不是 OpsPilot 全量测试。
