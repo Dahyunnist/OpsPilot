@@ -57,6 +57,17 @@ Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默�
 
 2026-12-10 修复 payment 超时反证范围：此前任意低延迟 payment span 都会全局反驳超时；现在仅同一 trace、相差不超过 2 秒且订单 ID 不冲突的成功 span 才算反证。新增回归后，冻结三案 rules-only exact root 从 1/3 到 2/3；`contradictory_payment` 正确识别，`missing_pool_evidence` 仍按证据不足弃答。`tests/test_live_telemetry.py` 与 `tests/test_op3_offline_frozen_strategies.py` 共 30 项、11 子项通过，模型调用 0。此结果是付费四策略评测后的 rules-only 离线复算，不更新上表 single/multi/auto 成绩；详见[机器复核报告](reports/op3-rules-correlation-recheck-2026-12-10.json)及[可复现脚本](scripts/audit_op3_rules_correlation_fix.py)。
 
+修复后按获批计划 `909977e84fae78cdab7b92fd454995fb2ed7cd4ffa263d5073320c3c484deb6a` 重跑三案四策略：3/3 案例完成，18 次请求，无失败、超时或取消；运行峰值估价 `$0.00763258`，项目累计峰值 `$0.69524297/$3.00`，剩余 `$2.30475703`。金额是 token 费率估算，不是供应商账单。
+
+| 策略 | 覆盖 | Exact root / Top-1 | Top-3 recall | Evidence P/R | 模型调用 | 估算费用 USD | P95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| rules | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 0 | 0 | 0.0145 |
+| single | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 3 | 0.00130682 | 1897.9415 |
+| multi-agent | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 15 | 0.00632576 | 3406.9847 |
+| auto | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 0 | 0 | 9.962 |
+
+四策略在这 3 份合成快照上均命中 2/3；本样本没有显示模型策略优于 rules。`auto` 本轮没有触发模型调用。该小样本不能代表生产准确率或策略普遍优劣。详见[聚合评测与 provenance 摘要](reports/op3-three-case-model-public-summary-2026-12-10.json)。原始逐案评测报告保留在本地；汇总文件只含聚合指标与哈希，不含案例、gold、提示、遥测、模型响应或数据库行。原始运行报告漏记获批计划 SHA 和 `live_investigation.py` 哈希；聚合报告补绑计划、预检和运行前源码提交 `2cef503`。后续评测代码已修复哈希清单，纳入根因调查实现。
+
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
 2026-12-09 三案四策略评测已完成，使用 3 个冻结合成案例；结果不可外推到生产或更大样本。每种策略均完成 3/3、失败 0。四策略均为 exact-root-set 1/3、top-1 1/3、top-3 recall 0.3333、evidence precision 0.5000、evidence recall 0.3333。
