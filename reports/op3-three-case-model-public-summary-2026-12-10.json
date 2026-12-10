@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_three_case_four_strategy_public_summary",
+  "status": "completed",
+  "sample_scope": "three frozen synthetic telemetry cases; not production evidence",
+  "case_count": 3,
+  "completed_cases_per_strategy": 3,
+  "failed_cases_per_strategy": 0,
+  "provider_request_attempts": 18,
+  "max_provider_requests": 18,
+  "strategies": {
+    "rules": {
+      "evaluation_coverage_rate": 1.0,
+      "exact_root_set_successes": 2,
+      "exact_root_set_rate": 0.6666666666666666,
+      "top1_rate": 0.6666666666666666,
+      "mean_top3_recall": 0.6666666666666666,
+      "evidence_precision": 0.5,
+      "evidence_recall": 0.6666666666666666,
+      "model_calls": 0,
+      "provider_rate_estimate_usd": 0.0,
+      "p95_latency_ms": 0.0145
+    },
+    "single": {
+      "evaluation_coverage_rate": 1.0,
+      "exact_root_set_successes": 2,
+      "exact_root_set_rate": 0.6666666666666666,
+      "top1_rate": 0.6666666666666666,
+      "mean_top3_recall": 0.6666666666666666,
+      "evidence_precision": 0.5,
+      "evidence_recall": 0.6666666666666666,
+      "model_calls": 3,
+      "provider_rate_estimate_usd": 0.00130682,
+      "p95_latency_ms": 1897.9415
+    },
+    "multi": {
+      "evaluation_coverage_rate": 1.0,
+      "exact_root_set_successes": 2,
+      "exact_root_set_rate": 0.6666666666666666,
+      "top1_rate": 0.6666666666666666,
+      "mean_top3_recall": 0.6666666666666666,
+      "evidence_precision": 0.5,
+      "evidence_recall": 0.6666666666666666,
+      "model_calls": 15,
+      "provider_rate_estimate_usd": 0.00632576,
+      "p95_latency_ms": 3406.9847
+    },
+    "auto": {
+      "evaluation_coverage_rate": 1.0,
+      "exact_root_set_successes": 2,
+      "exact_root_set_rate": 0.6666666666666666,
+      "top1_rate": 0.6666666666666666,
+      "mean_top3_recall": 0.6666666666666666,
+      "evidence_precision": 0.5,
+      "evidence_recall": 0.6666666666666666,
+      "model_calls": 0,
+      "provider_rate_estimate_usd": 0.0,
+      "p95_latency_ms": 9.962
+    }
+  },
+  "budget": {
+    "single_run_reserve_ceiling_usd": 0.37,
+    "actual_run_peak_estimate_usd": 0.00763258,
+    "project_cap_usd": 3.0,
+    "cumulative_peak_estimate_usd": 0.69524297,
+    "remaining_usd": 2.30475703,
+    "not_a_provider_invoice": true
+  },
+  "run_id": "bde43acd-d998-4c7d-92b9-afe085854a50",
+  "started_at_utc": "2026-12-10T13:06:48.318411+00:00",
+  "approved_plan_sha256": "909977e84fae78cdab7b92fd454995fb2ed7cd4ffa263d5073320c3c484deb6a",
+  "provider_preflight_sha256": "1fbc3743fad05f2121042cfd0f2552c6b6a52acb95c676a8829aa79bf9c6efea",
+  "raw_report_sha256": "72f4571413fd2a299caf811e70158bdfb614d9b00d0022c68653acc8a9f018fb",
+  "source_commit": "2cef5030b0b7787dedd322472725acd559bdb1f9",
+  "source_code_sha256": {
+    "runner": "8720d44880eaaa5de26927f2395aeea7b6c78c1dd44514b025d5ba217cf4a7c9",
+    "strategy_eval": "0188ae100493b3c25cf613199e6c57e62fc963a5521507bf302f9e3e647f5781",
+    "live_investigation": "60926755b95e913cd37c2463603eae0698e8df0cffe16d9450623c53d08d2d0b",
+    "model_client": "5b14023cb60204d401a75bf272e8cae5c9ebc82cc650e777589f5fd5da97823c",
+    "gold_scorer": "dbddac873960bd3c6dd642b28d36288a3f57fd355dc168a8e8cdcd0f05fcc4a3"
+  },
+  "source_hash_note": "Original run report did not include live_investigation.py or the approved plan SHA; supplemental local attestation binds them to this run.",
+  "privacy_scope": "Aggregates and hashes only; excludes case IDs, gold, prompts, raw telemetry, model response text, credentials and database rows."
+}

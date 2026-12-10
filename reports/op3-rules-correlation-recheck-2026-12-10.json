@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "artifact_type": "op3_rules_only_correlation_fix_recheck",
+  "status": "completed",
+  "created_at_utc": "2026-12-10",
+  "synthetic_frozen_snapshots_only": true,
+  "source_report_sha256": "00664ef1a983386680a2d68f4bcaea958fdd08272ce9314cc632aa236a1c1d9d",
+  "implementation_sha256": "60926755b95e913cd37c2463603eae0698e8df0cffe16d9450623c53d08d2d0b",
+  "strategy_eval_sha256": "0188ae100493b3c25cf613199e6c57e62fc963a5521507bf302f9e3e647f5781",
+  "case_count": 3,
+  "prior_rules_exact_root_set": {
+    "correct": 1,
+    "total": 3
+  },
+  "current_rules_exact_root_set": {
+    "correct": 2,
+    "total": 3
+  },
+  "model_calls": 0,
+  "provider_requests": 0,
+  "gold_or_snapshots_sent": false,
+  "cases": [
+    {
+      "case_id": "normal_slow_sql",
+      "snapshot_sha256": "d450db5fc6851dabf7d732cd07ea7e229a872c76e29cfc39a3add2466749c9d8",
+      "expected_root_ids_local_only": [
+        "slow_database_query"
+      ],
+      "prior_exact_root_set": true,
+      "current_root_ids": [
+        "slow_database_query"
+      ],
+      "current_status": "concluded",
+      "exact_root_set": true
+    },
+    {
+      "case_id": "missing_pool_evidence",
+      "snapshot_sha256": "d244e00980dfb160831df77ae187208c186a4ba0489831d1b4bda81ef68bbbe7",
+      "expected_root_ids_local_only": [
+        "database_pool_exhaustion"
+      ],
+      "prior_exact_root_set": false,
+      "current_root_ids": [],
+      "current_status": "insufficient_evidence",
+      "exact_root_set": false
+    },
+    {
+      "case_id": "contradictory_payment",
+      "snapshot_sha256": "de76add2b1dc15e4da2207632d44e5cfa4c849abe9a82604a34cfc49423ba813",
+      "expected_root_ids_local_only": [
+        "payment_dependency_timeout"
+      ],
+      "prior_exact_root_set": false,
+      "current_root_ids": [
+        "payment_dependency_timeout"
+      ],
+      "current_status": "concluded",
+      "exact_root_set": true
+    }
+  ],
+  "interpretation": "Rules-only offline re-score after scoping payment counterevidence to the timed-out request trace. This does not update or replace the prior paid four-strategy model result."
+}

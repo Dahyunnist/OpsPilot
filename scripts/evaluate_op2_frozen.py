@@ -43,6 +43,13 @@ ALLOWED_SNAPSHOT_HASHES = {
 }
 FROZEN_LIVE_CASES = {Path(name).stem.removeprefix("op2-").removesuffix("-snapshot"): digest
     for name, digest in ALLOWED_SNAPSHOT_HASHES.items()}
+EVALUATION_CODE_HASH_FILES = {
+    "runner": "scripts/evaluate_op2_frozen.py",
+    "strategy_eval": "opspilot/strategy_eval.py",
+    "live_investigation": "opspilot/live_investigation.py",
+    "model_client": "opspilot/model_client.py",
+    "gold_scorer": "scripts/evaluate_lab.py",
+}
 
 
 class PriorPaidResponseUnavailable(RuntimeError):
@@ -63,6 +70,10 @@ def _provider_lists_configured_flash_model(configured_model: str, model_ids: set
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _evaluation_code_sha256() -> dict[str, str]:
+    return {name: _sha256(ROOT / path) for name, path in EVALUATION_CODE_HASH_FILES.items()}
 
 
 def _total_cap_covers(prior_spent_usd: float, reserve_usd: Decimal, cap_usd: Decimal) -> bool:
@@ -743,9 +754,7 @@ def run(output: Path, case_ids: list[str] | None = None,
             "provider_preflight_sha256": historical_preflight.get("source_sha256"),
             "provider_preflight_observed_at": historical_preflight.get("observed_at")}
             if authorized_replay_plan is not None else None),
-        "code_sha256": {name: _sha256(ROOT / path) for name, path in {
-            "runner": "scripts/evaluate_op2_frozen.py", "strategy_eval": "opspilot/strategy_eval.py",
-            "model_client": "opspilot/model_client.py", "gold_scorer": "scripts/evaluate_lab.py"}.items()},
+        "code_sha256": _evaluation_code_sha256(),
         "request_checkpoint": checkpoint_path.resolve().relative_to(ROOT.resolve()).as_posix(),
         "provider_response_metadata": sorted(provider_response_metadata.values(),
             key=lambda item: (item["case_id"], item["system_sha256"], item["user_payload_sha256"])),
@@ -957,10 +966,7 @@ def _validate_authorized_retest_plan(plan_path: Path, output: Path, run_id: str,
             or prompt_review_ref.get("dynamic_adjudicator_templates") != dynamic_templates):
         raise ValueError("authorized prompt hashes differ from payload review")
     expected_code_hashes = {
-        "runner": "scripts/evaluate_op2_frozen.py",
-        "strategy_eval": "opspilot/strategy_eval.py",
-        "model_client": "opspilot/model_client.py",
-        "gold_scorer": "scripts/evaluate_lab.py",
+        **EVALUATION_CODE_HASH_FILES,
         "plan_builder": "scripts/prepare_op3_authorized_replay.py",
     }
     if plan.get("code_sha256") != {name: _sha256(ROOT / path) for name, path in expected_code_hashes.items()}:

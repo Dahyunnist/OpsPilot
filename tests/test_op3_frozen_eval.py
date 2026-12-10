@@ -23,6 +23,17 @@ from scripts.evaluate_agents import BudgetLimitExceeded, DuplicateBudgetRequest,
 
 
 class FrozenOp3EvaluationTests(unittest.TestCase):
+    def test_evaluation_code_provenance_includes_live_root_cause_implementation(self):
+        from scripts.evaluate_op2_frozen import EVALUATION_CODE_HASH_FILES, _evaluation_code_sha256
+
+        hashes = _evaluation_code_sha256()
+        self.assertEqual(set(EVALUATION_CODE_HASH_FILES), set(hashes))
+        self.assertEqual(
+            hashlib.sha256((Path(__file__).resolve().parents[1]
+                / EVALUATION_CODE_HASH_FILES["live_investigation"]).read_bytes()).hexdigest(),
+            hashes["live_investigation"],
+        )
+
     def test_request_audit_binds_charges_to_ledger_run_without_marking_reuse_as_charged(self):
         run_id = "run-123"
         completed = _bind_request_audit_scope({"status": "completed", "case_id": "synthetic-1"}, run_id)

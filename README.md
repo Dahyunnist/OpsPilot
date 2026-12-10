@@ -55,6 +55,19 @@ Worker 每轮扫描同一 JSONL spool；deferred incident 留在队列，静默�
 
 后续离线审计发现 rules 输出曾把整个时间窗的遥测 ID 都算作已引用证据。现仅返回根因支持记录，每根因最多 8 条、总计最多 16 条。冻结快照离线复算中，`normal_slow_sql` 证据精度由旧报告的 `0.013` 修正为 `0.5`，召回 `1.0`，模型调用为 0；另外两案仍因证据不足或冲突而弃答。上方付费表是修复前结果，不被离线复算覆盖。详见[规则证据范围离线报告](reports/op3-rules-evidence-scope-offline-2026-12-03.json)。
 
+2026-12-10 修复 payment 超时反证范围：此前任意低延迟 payment span 都会全局反驳超时；现在仅同一 trace、相差不超过 2 秒且订单 ID 不冲突的成功 span 才算反证。新增回归后，冻结三案 rules-only exact root 从 1/3 到 2/3；`contradictory_payment` 正确识别，`missing_pool_evidence` 仍按证据不足弃答。`tests/test_live_telemetry.py` 与 `tests/test_op3_offline_frozen_strategies.py` 共 30 项、11 子项通过，模型调用 0。此结果是付费四策略评测后的 rules-only 离线复算，不更新上表 single/multi/auto 成绩；详见[机器复核报告](reports/op3-rules-correlation-recheck-2026-12-10.json)及[可复现脚本](scripts/audit_op3_rules_correlation_fix.py)。
+
+修复后按获批计划 `909977e84fae78cdab7b92fd454995fb2ed7cd4ffa263d5073320c3c484deb6a` 重跑三案四策略：3/3 案例完成，18 次请求，无失败、超时或取消；运行峰值估价 `$0.00763258`，项目累计峰值 `$0.69524297/$3.00`，剩余 `$2.30475703`。金额是 token 费率估算，不是供应商账单。
+
+| 策略 | 覆盖 | Exact root / Top-1 | Top-3 recall | Evidence P/R | 模型调用 | 估算费用 USD | P95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| rules | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 0 | 0 | 0.0145 |
+| single | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 3 | 0.00130682 | 1897.9415 |
+| multi-agent | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 15 | 0.00632576 | 3406.9847 |
+| auto | 3/3 | 2/3 | 0.6667 | 0.500/0.6667 | 0 | 0 | 9.962 |
+
+四策略在这 3 份合成快照上均命中 2/3；本样本没有显示模型策略优于 rules。`auto` 本轮没有触发模型调用。该小样本不能代表生产准确率或策略普遍优劣。详见[聚合评测与 provenance 摘要](reports/op3-three-case-model-public-summary-2026-12-10.json)。原始逐案评测报告保留在本地；汇总文件只含聚合指标与哈希，不含案例、gold、提示、遥测、模型响应或数据库行。原始运行报告漏记获批计划 SHA 和 `live_investigation.py` 哈希；聚合报告补绑计划、预检和运行前源码提交 `2cef503`。后续评测代码已修复哈希清单，纳入根因调查实现。
+
 OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full-matrix-budget-plan.json)。当前 26 案没有逐案绑定的冻结遥测快照；既有宿主证据不能替代矩阵输入。完整模型矩阵超过项目 cap，未冻结或执行缩减子集。输入字节上限尚未由付费 runner 强制，因此预算计划只是条件估算。rules 合同夹具分数不属于 Agent 成绩。
 
 2026-12-09 三案四策略评测已完成，使用 3 个冻结合成案例；结果不可外推到生产或更大样本。每种策略均完成 3/3、失败 0。四策略均为 exact-root-set 1/3、top-1 1/3、top-3 recall 0.3333、evidence precision 0.5000、evidence recall 0.3333。
@@ -69,6 +82,8 @@ OP-2 26 案×4 策略离线预算计划见 [完整矩阵计划](reports/op2-full
 本次共 18 次 provider 请求；run actual peak 为 `$0.00762928`，预留为 `$0.37`；项目累计 peak 为 `$0.68761039/$3.00`。这些是本次合成评测记账摘要，不是供应商账单。源报告保留在本机私有目录；README 不复制提示、遥测或逐案内容。26 案模型矩阵仍缺逐案冻结遥测与 Agent 评测。
 
 2026-12-09 本机受限环境复验：`tests/test_alert_webhook.py -q -p no:cacheprovider` 为 37 passed、1 skipped；跳过项需 loopback socket。该套件覆盖主故障加五条并发衍生告警仅启动一次流水线、静默窗合并、活动容量拒绝、spool 新建/更新写入失败重试、常驻停机，以及 fake-provider 预算/超时降级。`tests/test_agents.py` 排除四个 loopback 测试后为 16 passed、4 deselected；合跑时这四项因 `WinError 10013` 连接拒绝失败。另跑 fake-provider 预算/超时/用量失败子集为 6 passed。该结果只说明当前受限环境的 loopback 限制，不代表降级逻辑失败。所有本轮测试均未调用真实模型。
+
+2026-12-10 宿主权限复验：`python -m pytest tests/test_alert_webhook.py tests/test_agents.py -q` 为 58 passed。覆盖 Alertmanager 风暴合并、队列重试和 fake-provider 预算/超时降级；未调用真实模型。
 
 Webhook 使用标准库 `BaseHTTPRequestHandler`，没有 FastAPI/ASGI app 可供 ASGI in-process transport 调用。新增 in-process handler 测试覆盖错误路由、认证失败和无效 JSON/payload；它不模拟 TCP 成功。实际 loopback HTTP 测试单独验证监听器，但在受限环境中因 socket 权限跳过。
 
@@ -244,4 +259,7 @@ python -m venv .venv
 ```
 # Synthetic OP-2 case catalog
 
-See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract report at `reports/op2-case-catalog-rules-contract.json`. The 26-row input is a planning/contract catalog, not 26 independently replayed service incidents. Its rules metrics use self-generated contract fixtures only. Model strategies and live Compose coverage remain pending.
+See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract report at `reports/op2-case-catalog-rules-contract.json`. The 26-row input is a planning/contract catalog, not 26 independently replayed service incidents. Its rules metrics use self-generated contract fixtures only. A separate 3-case frozen synthetic four-strategy evaluation completed on 2026-12-09; each strategy completed 3/3 cases, but exact/root-cause Top-1 was only 1/3. This does not establish 26-case model quality or full live Compose coverage.
+
+2026-12-10 A2A 回归：宿主 `tests/test_agents.py` 的 4 个 loopback 用例被 Windows `WinError 10013` 阻断；改在已有 Docker runner 内复跑同一文件，20/20 passed。容器无外网、只读根文件系统、非 root，项目源码只读挂载；模型和外部网络调用均为 0。宿主失败是宿主权限问题，不是 A2A 测试失败。报告：[A2A 容器回归](reports/op3-a2a-container-regression-2026-12-10.json)。该试跑用 NN Python 3.14 site-packages 只读 overlay 到 Python 3.12 容器，禁用 pytest 插件自动加载；不是锁定 Linux 依赖环境，也不是 OpsPilot 全量测试。
+2026-12-10 在禁外网、只读 rootfs 容器内合并复跑 	ests/test_agents.py 与 	ests/test_alert_webhook.py：58 passed。覆盖 A2A loopback、Alertmanager storm、单次派发及预算/超时降级；全为本地合成/fake 测试，无模型或外部网络调用。NN Python 3.14 site-packages 只读 overlay 到 Python 3.12 runner，pytest 插件自动加载关闭；该结果不是锁定 Linux 环境、全量套件或生产负载证明。详见[容器回归报告](reports/op3-a2a-alert-container-regression-2026-12-10.json)。

@@ -18,6 +18,7 @@ CONFIRMED_DRAFT_SHA256 = "693a6568fc74aeecbae16ca885c63fddc8cb13d5cc976ec533aeee
 
 from scripts.evaluate_op2_frozen import (  # noqa: E402
     CAP_USD,
+    EVALUATION_CODE_HASH_FILES,
     FIXED_WORST_CASE_USD,
     MAX_PROVIDER_PREFLIGHT_AGE_SECONDS,
     STRATEGIES,
@@ -261,10 +262,7 @@ def prepare(preflight_report: Path, run_id: str | None = None,
         },
         "code_sha256": {
             name: _sha256(ROOT / path) for name, path in {
-                "runner": "scripts/evaluate_op2_frozen.py",
-                "strategy_eval": "opspilot/strategy_eval.py",
-                "model_client": "opspilot/model_client.py",
-                "gold_scorer": "scripts/evaluate_lab.py",
+                **EVALUATION_CODE_HASH_FILES,
                 "plan_builder": "scripts/prepare_op3_authorized_replay.py",
             }.items()
         },
