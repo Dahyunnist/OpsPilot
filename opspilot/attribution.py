@@ -20,6 +20,11 @@ def attribute(config, facts):
             refs = [key for key, row in facts.items() if row["service"] == service
                     and row["source"] in signals
                     and matches(row["attributes"], signals[row["source"]])]
+            join = config.get("join_fields", {})
+            if join:
+                values = {facts[k]["attributes"].get(join.get(facts[k]["source"])) for k in refs}
+                if None in values or len(values) != 1:
+                    continue
             if {facts[key]["source"] for key in refs} == set(signals):
                 hypotheses.setdefault(f"{service}/{cause}", sorted(refs))
     return hypotheses

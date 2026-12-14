@@ -28,12 +28,15 @@ def investigate(provider, config, target, start, end, reviewers=(), *, initial=(
         return cache[tool]
 
     try:
+        tools = config.get("sources", TOOLS)
+        if not tools or set(tools) - set(TOOLS) or set(initial) - set(tools):
+            raise ValueError("invalid source inventory")
         for index, model in enumerate(reviewers):
             seen, asked, hypothesis = {}, list(initial), ""
             for source in initial:
                 seen.update(query(source))
             for turn in range(min(max_queries, len(TOOLS)) + 1):
-                available = [t for t in TOOLS if t not in asked] if turn < max_queries else []
+                available = [t for t in tools if t not in asked] if turn < max_queries else []
                 context = dict(target=target, tools=available,
                                faults=list(config["faults"]), facts=seen, hypothesis=hypothesis)
                 if "definitions" in config:
@@ -73,7 +76,7 @@ def investigate(provider, config, target, start, end, reviewers=(), *, initial=(
                 asked.append(tool)
                 seen.update(query(tool))
                 events.append(dict(reviewer=index, tool=tool, records=len(cache[tool])))
-        for tool in TOOLS:
+        for tool in tools:
             query(tool)
         return dict(reconcile(config, facts, opinions), events=events)
     except Exception as exc:

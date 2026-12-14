@@ -1,0 +1,133 @@
+{
+  "sources": ["traces", "metrics"],
+  "join_fields": {"metrics":"handler", "traces":"operation"},
+  "topology": {
+    "prometheus": []
+  },
+  "fields": [
+    "operation",
+    "duration_ms",
+    "http_status",
+    "invalid_parameter",
+    "name",
+    "status_code",
+    "value",
+    "handler"
+  ],
+  "faults": {
+    "invalid_query": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "query",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    },
+    "invalid_limit": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "limit",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    },
+    "invalid_step": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "step",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    },
+    "invalid_end": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "end",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    },
+    "invalid_timeout": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "timeout",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    },
+    "invalid_time": {
+      "traces": {
+        "field": "invalid_parameter",
+        "op": "eq",
+        "value": "time",
+        "match": {
+          "http_status": 400
+        }
+      },
+      "metrics": {
+        "field": "value",
+        "op": "eq",
+        "value": 1,
+        "match": {
+          "name": "prometheus_http_requests_total",
+          "status_code": 400
+        }
+      }
+    }
+  }
+}
