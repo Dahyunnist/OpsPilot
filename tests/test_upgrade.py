@@ -304,3 +304,24 @@ def test_sqlite_worker_roundtrip(tmp_path):
     assert "SECRET" not in target.read_text()
     with pytest.raises(FileExistsError):
         main(cmd+["--export",str(target)])
+
+def test_exports_entry(tmp_path,capsys):
+    from opspilot.review_cli import main
+    import json
+    path = tmp_path/"bundle.json"
+    case = dict(start=I.start,end=I.end,service="dispatch",
+                prometheus=PROM,jaeger=JAEGER,logs=ROWS[2:],deployments=[])
+    path.write_text(json.dumps(case))
+    assert main(["--exports",str(path),"--profile","profiles/dispatch-v2.json"]) == 0
+    output = capsys.readouterr().out
+    assert "PRIVATE" not in output
+    assert len(json.loads(output)["result"]["confirmed"]) == 2
+    with pytest.raises(ValueError):
+        list(exports(dict(PROM,warnings=["partial"]),JAEGER))
+
+
+def test_error_not_empty():
+    r = Session(None,C,I).run()
+    assert r.status == "degraded" and r.reason == "incomplete_observations"
+    assert all(o["status"] == "error" for o in r.observations)
+    assert Session(Snapshot([]),C,I).run().status == "abstain"

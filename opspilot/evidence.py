@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 from .sources import Snapshot, TOOLS, collect
-from .telemetry import LabTelemetry, _instant
+from .telemetry import LabTelemetry
 
 
 def digest(value):
@@ -48,6 +48,9 @@ class EvidenceRecord:
 
 def exports(prom, jaeger, logs=(), deployments=()):
     """Prometheus matrix and Jaeger query API; logs/deployments use normalized rows."""
+    if (prom.get("status","success") != "success" or prom.get("warnings")
+            or prom["data"].get("resultType","matrix") != "matrix" or jaeger.get("errors")):
+        raise ValueError("partial export")
     for series in prom["data"]["result"]:
         labels = series["metric"]
         for ts, value in series["values"]:

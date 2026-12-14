@@ -3,7 +3,7 @@ import argparse
 from dataclasses import asdict
 import json
 from pathlib import Path
-from .evidence import Incident, digest
+from .evidence import Incident, digest, exports
 from .inquiry import Session
 from .guarded_review import GuardedReview
 from .sources import Snapshot, profile
@@ -41,6 +41,7 @@ def main(argv=None):
     p = argparse.ArgumentParser()
     options = p.add_mutually_exclusive_group(required=True)
     options.add_argument("--snapshot", type=Path)
+    options.add_argument("--exports", type=Path)
     options.add_argument("--demo", action="store_true")
     p.add_argument("--profile")
     p.add_argument("--strategy", choices=["rules","single","multi","auto","fixed"],default="rules")
@@ -52,10 +53,16 @@ def main(argv=None):
     else:
         if not args.profile or args.strategy != "rules":
             p.error("external snapshot requires --profile and rules")
-        if args.snapshot.stat().st_size > 2000000:
+        path = args.snapshot or args.exports
+        if path.stat().st_size > 2000000:
             p.error("snapshot too large")
-        case = json.loads(args.snapshot.read_text(encoding="utf8"))
-        result = review(profile(args.profile),Incident(**case["incident"]),case["records"])
+        case = json.loads(path.read_text(encoding="utf8"))
+        if args.exports:
+            rows = list(exports(case["prometheus"],case["jaeger"],case["logs"],case["deployments"]))
+            inc = Incident(case["service"],case["start"],case["end"],digest(rows))
+        else:
+            rows, inc = case["records"], Incident(**case["incident"])
+        result = review(profile(args.profile),inc,rows)
     print(json.dumps(dict(result=asdict(result), provider_calls=0, scripted=args.demo)))
     return int(result.status == "degraded")
 

@@ -66,6 +66,12 @@ class Session:
         if domain is not None:
             tools &= set(domain)
 
+        def conclude():
+            if any(o.get("status") in {"error","possibly_truncated"} for o in report.observations):
+                report.status = "degraded"
+                report.reason = "incomplete_observations"
+            return report
+
         def read(source):
             if source not in tools or source in asked:
                 raise ValueError("duplicate or denied")
@@ -88,7 +94,7 @@ class Session:
                 report.confirmed = attribute(self.config, facts)
                 report.status = "supported" if report.confirmed else "abstain"
                 report.reason = "rules"
-                return report
+                return conclude()
             tools.add("get_topology")
             for _ in range(min(turns, 10)):
                 available = sorted(tools - asked) if not fixed else []
@@ -149,7 +155,7 @@ class Session:
                             report.status = "supported"
                         else:
                             report.reason = "unverified_or_contradicted"
-                return report
+                return conclude()
             report.reason = "turn_limit"
         except Exception as exc:
             report.reason = type(exc).__name__
