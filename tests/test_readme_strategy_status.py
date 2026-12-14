@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_readme_strategy_table_matches_redacted_reports():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "(DEVELOPMENT.md)" in readme
+    readme = (ROOT / "DEVELOPMENT.md").read_text(encoding="utf-8")
     rules = json.loads((ROOT / "reports/op2-synthetic-contract-rules-20261203.json").read_text(
         encoding="utf-8"))["summary"]
     model = json.loads((ROOT / "reports/op3-three-case-model-retest-2026-12-03.json").read_text(

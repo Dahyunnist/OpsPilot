@@ -63,6 +63,8 @@ def test_logs_and_deployments_share_service_window_filter_and_documented_ports()
 
 def test_readme_host_endpoint_map_matches_compose_services_and_routes():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "(DEVELOPMENT.md)" in readme
+    readme = (ROOT / "DEVELOPMENT.md").read_text(encoding="utf-8")
     for row in (
         "`127.0.0.1:18080` | gateway | `/deployments`",
         "`127.0.0.1:18081` | orders | `/logs`",
