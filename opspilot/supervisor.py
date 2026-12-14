@@ -17,7 +17,7 @@ class Handoff:
 
 
 def route(session, candidates, conflict=False, experimental=False):
-    if session.calls < 2 or session.queries < 2:
+    if session.calls < 2 or session.queries + len(session.cache) < 2:
         return "rules"
     if len(candidates) == 1 and not conflict:
         return "rules"

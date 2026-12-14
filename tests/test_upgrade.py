@@ -112,3 +112,18 @@ def test_timeout():
     r,t = supervise(Session(Snapshot(ROWS),C,I),experts)
     assert r.status == "degraded" and set(r.confirmed) == {"broker/backlog"}
     assert t[1].missing == "TimeoutError" and r.calls == 4
+
+def test_paired_calibration():
+    from scripts.inquiry_calibration import evaluate
+    result = evaluate()
+    assert len(set(result["snapshot_sha"])) == 8
+    assert len(result["metrics"]) == 5
+    for rows in result["traces"].values():
+        assert all(r["calls"] <= 8 and r["reads"] <= 4 for r in rows)
+    assert result["metrics"]["rules"]["unknown_found"] == 0
+    assert result["metrics"]["fixed"]["exact"] < result["metrics"]["single"]["exact"]
+
+def test_auto_reuses_cached_reads():
+    from scripts.inquiry_calibration import trial
+    r = trial("ambt","auto")
+    assert r["mode"] == "single" and r["reads"] == 4 and r["calls"] == 3
