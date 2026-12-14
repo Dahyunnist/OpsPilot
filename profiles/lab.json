@@ -1,0 +1,8 @@
+{
+  "topology":{"gateway":["orders"],"orders":["inventory","payment","postgres","redis"],"inventory":[],"payment":[],"postgres":[],"redis":[]},
+  "fields":["name","value","error_type","operation","duration_ms","version"],
+  "faults":{
+    "slow_sql":{"logs":{"field":"error_type","op":"eq","value":"SlowQuery"},"traces":{"match":{"operation":"postgres.query"},"field":"duration_ms","op":"gte","value":1000}},
+    "pool_pressure":{"metrics":{"match":{"name":"db_pool_utilization"},"field":"value","op":"gte","value":0.9},"logs":{"field":"error_type","op":"eq","value":"PoolTimeout"}}
+  }
+}
