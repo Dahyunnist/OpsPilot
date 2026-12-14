@@ -127,3 +127,31 @@ def test_auto_reuses_cached_reads():
     from scripts.inquiry_calibration import trial
     r = trial("ambt","auto")
     assert r["mode"] == "single" and r["reads"] == 4 and r["calls"] == 3
+
+def test_restart_and_migration(tmp_path):
+    from opspilot.local_jobs import LocalJobs
+    import json
+    path = tmp_path / "test.db"
+    jobs = LocalJobs(path)
+    line = json.dumps(dict(incident_id="demo",last_seen_at=I.start,window_seconds=60))
+    now = 1767225660
+    jobs.ingest([line],now-1)
+    assert not jobs.claim(now-1)
+    jobs.ingest([line,line],now)
+    stale,_ = jobs.claim(now)
+    jobs.db.close()
+    jobs = LocalJobs(path)
+    assert not jobs.claim(now+59)
+    token,_ = jobs.claim(now+60)
+    with pytest.raises(ValueError):
+        jobs.finish(stale,now+61,{})
+    jobs.finish(token,now+61)
+    assert not jobs.claim(now+62)
+    token,_ = jobs.claim(now+65)
+    jobs.finish(token,now+66,{"status":"abstain"})
+    jobs.ingest([line],now+70)
+    assert not jobs.claim(now+400)
+    assert list(jobs.completed()) == [("demo",{"status":"abstain"})]
+    with pytest.raises(ValueError):
+        jobs.ingest([line.replace("60","61")],now+400)
+    jobs.db.close()
