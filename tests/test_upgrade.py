@@ -29,3 +29,50 @@ def test_adapter():
     with pytest.raises(ValueError):
         observe(None, C, EvidenceQuery(replace(I, service="other"), "logs"))
     assert "PRIVATE" not in str(observe(Snapshot(ROWS), C, EvidenceQuery(I,"logs")))
+
+from unittest.mock import Mock
+from opspilot.inquiry import Session
+
+
+def actor(*steps):
+    m = Mock()
+    m.complete.side_effect = [{"data":dict(action="query" if isinstance(s,str) else "finish",
+            cause="broker/unknown", support=[], contradictions=[], missing="verify",
+            reason="done", **({"tool":s} if isinstance(s,str) else {}))} for s in steps]
+    for item, step in zip(values := list(m.complete.side_effect), steps):
+        if isinstance(step, dict):
+            item["data"].update(step)
+    m.complete.side_effect = values
+    return m
+
+
+BACK = dict(cause="broker/backlog", support=["0",ROWS[0]["record_id"]])
+SLOW = dict(cause="broker/slow_publish", support=["1",ROWS[1]["record_id"]])
+
+
+def test_dynamic():
+    m = actor("get_topology","logs","metrics",BACK)
+    r = Session(Snapshot(ROWS),C,I).run(m)
+    assert r.status == "supported" and r.queries == 2 and r.calls == 4
+    assert r.hypotheses[0].cause != r.hypotheses[-1].cause
+    assert "backlog" not in m.complete.call_args_list[0].args[1]
+    assert Session(Snapshot(ROWS),C,I).run().calls == 0
+
+
+@pytest.mark.parametrize("steps", [
+    ("logs","logs"), ("secret",), (dict(service="other"),),
+    (dict(support=["fake"]),), ("metrics","logs",dict(BACK,cause="broker/new")),
+    ("metrics","logs",dict(BACK,contradictions=["1"])),
+    ("metrics","logs",dict(BACK,support=["1", ROWS[0]["record_id"]]))])
+def test_gate(steps):
+    assert not Session(Snapshot(ROWS),C,I).run(actor(*steps)).confirmed
+
+
+def test_limits():
+    m = actor("logs")
+    s = Session(Snapshot(ROWS),C,I,calls=0)
+    assert s.run(m).status == "degraded"
+    s.cancel.set()
+    assert s.run(m).reason == "TimeoutError"
+    m.complete.assert_not_called()
+    assert Session(Snapshot(ROWS),C,I,queries=0).run(m).status == "degraded"
