@@ -60,3 +60,62 @@ class LocalJobs:
     def completed(self):
         for key, result in self.db.execute("SELECT id,result FROM jobs WHERE result IS NOT NULL"):
             yield key, json.loads(result)
+
+    def run_once(self, resolver, clock):
+        """One rules-only attempt. Requeue on missing or partial observations."""
+        claimed = self.claim(clock())
+        if not claimed:
+            return "idle"
+        token, envelope = claimed
+        key = envelope["incident_id"]
+        try:
+            report = resolver(envelope)
+            states = report["source_status"]
+            if (report["incident_id"] != key or
+                    set(states) != {"logs","metrics","deployments","traces"} or
+                    not set(states.values()) <= {"ok","empty"}):
+                raise ValueError("incomplete evidence")
+            result = dict(incident_id=key, status=report["status"], mode="rules",
+                          root_causes=report["root_causes"], model_calls=0,
+                          source_status=states)
+        except Exception:
+            self.finish(token,clock())
+            return "retry"
+        self.finish(token,clock(),result)
+        return "completed"
+
+
+def main(argv=None):
+    import argparse
+    from pathlib import Path
+    from time import time
+    p = argparse.ArgumentParser()
+    p.add_argument("--db", type=Path, required=True)
+    operation = p.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--import-closed",type=Path)
+    operation.add_argument("--lab-once",action="store_true")
+    operation.add_argument("--export",type=Path)
+    args = p.parse_args(argv)
+    if args.db.suffix != ".sqlite3":
+        p.error("use a dedicated .sqlite3 file")
+    jobs = LocalJobs(args.db)
+    try:
+        if args.import_closed:
+            with args.import_closed.open(encoding="utf8") as stream:
+                jobs.ingest(stream,time())
+        elif args.export:
+            with args.export.open("x",encoding="utf8") as out:
+                for key,result in jobs.completed():
+                    out.write(json.dumps(result,allow_nan=False)+"\n")
+        else:
+            from .alert_webhook import resolve_live_envelope
+            status = jobs.run_once(resolve_live_envelope,time)
+            print(status)
+            return int(status == "retry")
+        return 0
+    finally:
+        jobs.db.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

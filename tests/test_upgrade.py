@@ -275,3 +275,32 @@ def test_external_materials_fail_closed(tmp_path):
     assert not out.exists()
     with pytest.raises(ValueError):
         render(b"{}", "control")
+
+def test_sqlite_worker_roundtrip(tmp_path):
+    from opspilot.local_jobs import LocalJobs, main
+    import json
+    source = tmp_path/"spool.jsonl"
+    source.write_text(json.dumps(dict(incident_id="abc",last_seen_at=I.start,window_seconds=60)))
+    db = tmp_path/"alerts.sqlite3"
+    cmd = ["--db",str(db)]
+    assert main(cmd+["--import-closed",str(source)]) == 0
+    worker = LocalJobs(db)
+    states = dict.fromkeys(["logs","metrics","deployments","traces"],"ok")
+    resolver = Mock(return_value=dict(incident_id="abc",source_status=states,
+                      root_causes=[],status="insufficient_evidence",records=["SECRET"]))
+    now = 1767225660
+    states["metrics"] = "partial"
+    assert worker.run_once(resolver,lambda:now) == "retry"
+    assert worker.run_once(resolver,lambda:now) == "idle"
+    now += 2
+    states["metrics"] = "empty"
+    assert worker.run_once(resolver,lambda:now) == "completed"
+    assert worker.run_once(resolver,lambda:now) == "idle"
+    worker.db.close()
+    assert resolver.call_count == 2
+    target = tmp_path/"export.jsonl"
+    assert main(cmd+["--export",str(target)]) == 0
+    assert json.loads(target.read_text())["model_calls"] == 0
+    assert "SECRET" not in target.read_text()
+    with pytest.raises(FileExistsError):
+        main(cmd+["--export",str(target)])
