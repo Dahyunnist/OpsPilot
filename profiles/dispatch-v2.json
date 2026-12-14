@@ -1,0 +1,11 @@
+{
+  "version":"dispatch-v2",
+  "topology":{"dispatch":["broker"],"broker":[]},
+  "sources":["metrics","logs","traces","deployments"],
+  "fields":["name","value","error_type","operation","duration_ms","version"],
+  "metric_names":["queue_depth"],
+  "faults":{
+    "backlog":{"metrics":{"field":"value","op":"gte","value":80,"match":{"name":"queue_depth"}},"logs":{"field":"error_type","op":"eq","value":"Backpressure"}},
+    "slow_publish":{"traces":{"field":"duration_ms","op":"gte","value":500,"match":{"operation":"publish"}},"logs":{"field":"error_type","op":"eq","value":"PublishTimeout"}}
+  }
+}
