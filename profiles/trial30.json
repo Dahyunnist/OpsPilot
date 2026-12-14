@@ -1,0 +1,221 @@
+{
+  "definitions": {
+    "connection_refused":"TCP connection refused with delayed connection attempt",
+    "cache_timeout":"Cache timeout with slow Redis read",
+    "payment_timeout":"Gateway timeout with delayed payment call",
+    "lock_timeout":"Lock wait timeout and slow database lock",
+    "dns_failure":"Resolution error with slow DNS lookup",
+    "queue_saturation":"Full queue and delayed publish",
+    "disk_contention":"Busy disk with delayed write",
+    "tls_timeout":"Handshake timeout with slow TLS negotiation",
+    "slow_sql":"Slow PostgreSQL query corroborated by log or request duration increase",
+    "pool_pressure":"Database pool timeout with high pool utilization"
+  },
+  "topology": {
+    "gateway": [
+      "orders"
+    ],
+    "orders": [
+      "inventory",
+      "payment",
+      "postgres",
+      "redis"
+    ],
+    "inventory": [],
+    "payment": [],
+    "postgres": [],
+    "redis": []
+  },
+  "fields": [
+    "name",
+    "value",
+    "error_type",
+    "operation",
+    "duration_ms",
+    "version"
+  ],
+  "anchors": {
+    "slow_sql": [
+      "traces"
+    ]
+  },
+  "metric_names": [
+    "opspilot_http_duration_ms_sum",
+    "db_pool_utilization"
+  ],
+  "counter_metrics": [
+    "opspilot_http_duration_ms_sum"
+  ],
+  "alternatives": {
+    "slow_sql": {
+      "metrics": {
+        "match": {
+          "name": "opspilot_http_duration_ms_sum"
+        },
+        "field": "delta",
+        "op": "gte",
+        "value": 1200
+      },
+      "traces": {
+        "match": {
+          "operation": "postgres.query"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 1000
+      }
+    }
+  },
+  "faults": {
+    "slow_sql": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "SlowQuery"
+      },
+      "traces": {
+        "match": {
+          "operation": "postgres.query"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 1000
+      }
+    },
+    "pool_pressure": {
+      "metrics": {
+        "match": {
+          "name": "db_pool_utilization"
+        },
+        "field": "value",
+        "op": "gte",
+        "value": 0.9
+      },
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "PoolTimeout"
+      }
+    },
+    "connection_refused": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "ConnectionRefused"
+      },
+      "traces": {
+        "match": {
+          "operation": "tcp.connect"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 500
+      }
+    },
+    "cache_timeout": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "CacheTimeout"
+      },
+      "traces": {
+        "match": {
+          "operation": "redis.get"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 400
+      }
+    },
+    "payment_timeout": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "GatewayTimeout"
+      },
+      "traces": {
+        "match": {
+          "operation": "payment.call"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 3000
+      }
+    },
+    "lock_timeout": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "LockWaitTimeout"
+      },
+      "traces": {
+        "match": {
+          "operation": "db.lock"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 2000
+      }
+    },
+    "dns_failure": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "ResolutionFailure"
+      },
+      "traces": {
+        "match": {
+          "operation": "dns.lookup"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 500
+      }
+    },
+    "queue_saturation": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "QueueFull"
+      },
+      "traces": {
+        "match": {
+          "operation": "queue.publish"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 1000
+      }
+    },
+    "disk_contention": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "DiskBusy"
+      },
+      "traces": {
+        "match": {
+          "operation": "disk.write"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 500
+      }
+    },
+    "tls_timeout": {
+      "logs": {
+        "field": "error_type",
+        "op": "eq",
+        "value": "HandshakeTimeout"
+      },
+      "traces": {
+        "match": {
+          "operation": "tls.handshake"
+        },
+        "field": "duration_ms",
+        "op": "gte",
+        "value": 1000
+      }
+    }
+  }
+}

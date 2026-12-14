@@ -31,8 +31,16 @@ def reconcile(config, facts, opinions):
     for opinion in opinions:
         for cause in list(confirmed):
             refs = opinion.get(cause, [])
-            if (not isinstance(refs, list) or not all(isinstance(k, str) and k in rules[cause] for k in refs)
-                    or {facts[k]["source"] for k in refs} != {facts[k]["source"] for k in rules[cause]}):
+            service, fault = cause.split("/", 1)
+            # Only a configured fault-specific signal can anchor independent corroboration.
+            anchors = config.get("anchors", {}).get(fault, [])
+            if (not isinstance(refs, list) or not refs or not all(
+                    isinstance(k, str) and k in facts and facts[k]["service"] == service for k in refs)):
+                del confirmed[cause]
+                continue
+            common = set(refs).intersection(rules[cause])
+            if (not any(facts[k]["source"] in anchors for k in common)
+                    and {facts[k]["source"] for k in common} != {facts[k]["source"] for k in rules[cause]}):
                 del confirmed[cause]
     return {"rules": rules, "opinions": opinions, "confirmed": confirmed,
             "status": "supported" if confirmed else "abstain"}

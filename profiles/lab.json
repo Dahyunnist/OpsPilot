@@ -1,6 +1,7 @@
 {
   "topology":{"gateway":["orders"],"orders":["inventory","payment","postgres","redis"],"inventory":[],"payment":[],"postgres":[],"redis":[]},
   "fields":["name","value","error_type","operation","duration_ms","version"],
+  "anchors":{"slow_sql":["traces"]},
   "metric_names":["opspilot_http_duration_ms_sum","db_pool_utilization"],
   "counter_metrics":["opspilot_http_duration_ms_sum"],
   "alternatives":{"slow_sql":{"metrics":{"match":{"name":"opspilot_http_duration_ms_sum"},"field":"delta","op":"gte","value":1200},"traces":{"match":{"operation":"postgres.query"},"field":"duration_ms","op":"gte","value":1000}}},

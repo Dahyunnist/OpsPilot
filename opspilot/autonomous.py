@@ -36,7 +36,9 @@ def investigate(provider, config, target, start, end, reviewers=(), *, initial=(
                 available = [t for t in TOOLS if t not in asked] if turn < max_queries else []
                 context = dict(target=target, tools=available,
                                faults=list(config["faults"]), facts=seen, hypothesis=hypothesis)
-                message = json.dumps(context, allow_nan=False)
+                if "definitions" in config:
+                    context["definitions"] = config["definitions"]
+                message = json.dumps(context, allow_nan=False, separators=(",", ":"))
                 if len(message.encode()) > 32000:
                     raise ValueError("context limit")
                 instruction = (SYSTEM + " Query only a remaining tool from tools, using its exact name."
@@ -45,6 +47,11 @@ def investigate(provider, config, target, start, end, reviewers=(), *, initial=(
                                 'Do not list alternatives without evidence. For counters cite the sample with the relevant delta. '
                                 'Use {"action":"finish","causes":{"<service>/<fault>":["<key>","<key>"]}} '
                                 'or {"action":"abstain"}. Substitute actual service and fault names.')
+                instruction += (" Evaluate each fault independently, including simultaneous faults. "
+                                "Use source types, not number of services, for independence. "
+                                "Join an error with a matching slow operation on the same service. "
+                                "Copy record IDs exactly from the facts dictionary keys. "
+                                "Do not require a deployment when signals already corroborate.")
                 answer = model.complete(instruction, message, 512)["data"]
                 action = answer["action"]
                 if action == "abstain":
