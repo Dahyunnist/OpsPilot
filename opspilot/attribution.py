@@ -15,13 +15,13 @@ def matches(attrs, signal):
 
 def attribute(config, facts):
     hypotheses = {}
-    for cause, signals in config["faults"].items():
+    for cause, signals in [*config["faults"].items(), *config.get("alternatives", {}).items()]:
         for service in config["topology"]:
             refs = [key for key, row in facts.items() if row["service"] == service
                     and row["source"] in signals
                     and matches(row["attributes"], signals[row["source"]])]
             if {facts[key]["source"] for key in refs} == set(signals):
-                hypotheses[f"{service}/{cause}"] = sorted(refs)
+                hypotheses.setdefault(f"{service}/{cause}", sorted(refs))
     return hypotheses
 
 
