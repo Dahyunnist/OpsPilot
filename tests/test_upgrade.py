@@ -155,3 +155,37 @@ def test_restart_and_migration(tmp_path):
     with pytest.raises(ValueError):
         jobs.ingest([line.replace("60","61")],now+400)
     jobs.db.close()
+
+def test_frozen_replay():
+    import json
+    from pathlib import Path
+    from scripts.inquiry_calibration import evaluate
+    saved = json.loads(Path("reports/upgrade-evaluation/paired.json").read_text())
+    live = evaluate()
+    for key in ("config_sha","snapshot_sha","max_calls","max_reads"):
+        assert live[key] == saved[key]
+    for arm, rows in live["traces"].items():
+        for row, expected in zip(rows,saved["traces"][arm],strict=True):
+            assert dict(row,ms=None) == dict(expected,ms=None)
+
+
+def test_same_id_changed_window_or_cancel():
+    q = EvidenceQuery(I,"logs")
+    later = replace(I,end="2026-01-01T00:02:00Z")
+    assert q.fingerprint(C) != EvidenceQuery(later,"logs").fingerprint(C)
+    s = Session(Snapshot(ROWS),C,I)
+    m = actor("logs")
+    def cancel(*args):
+        s.cancel.set()
+        return {"data":{}}
+    m.complete.side_effect = cancel
+    r = s.run(m)
+    assert r.reason == "TimeoutError" and not r.confirmed and not s.records
+
+
+def test_disagreement():
+    a = actor("logs","metrics",BACK)
+    b = actor("logs","metrics",dict(BACK,contradictions=["1"]))
+    r,_ = supervise(Session(Snapshot(ROWS),C,I),
+                    {"primary":(a,None),"challenge":(b,None)})
+    assert r.status == "abstain" and "broker/backlog" in r.reason
