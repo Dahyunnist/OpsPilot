@@ -76,3 +76,39 @@ def test_limits():
     assert s.run(m).reason == "TimeoutError"
     m.complete.assert_not_called()
     assert Session(Snapshot(ROWS),C,I,queries=0).run(m).status == "degraded"
+
+from threading import Barrier
+from opspilot.supervisor import supervise, route
+
+
+def team():
+    return {"load":(actor("logs","metrics",BACK), ["logs","metrics"]),
+            "latency":(actor("logs","traces",SLOW), ["logs","traces"])}
+
+
+@pytest.mark.parametrize("parallel",[True,False])
+def test_team(parallel):
+    experts = team()
+    if parallel:
+        barrier = Barrier(2, timeout=2)
+        def bind(stream):
+            def call(*args):
+                barrier.wait()
+                return next(stream)
+            return call
+        for m,_ in experts.values():
+            m.complete.side_effect = bind(m.complete.side_effect)
+    s = Session(Snapshot(ROWS),C,I,calls=6,queries=3)
+    assert route(s, []) == "single"
+    report, tasks = supervise(s, experts, parallel=parallel, independent=True)
+    assert len(report.confirmed) == 2 and s.calls == s.queries == 0
+    assert tasks[0].hypothesis != tasks[1].hypothesis and report.calls == 6
+    assert route(s,[]) == "rules"
+
+
+def test_timeout():
+    experts = team()
+    experts["latency"][0].complete.side_effect = TimeoutError
+    r,t = supervise(Session(Snapshot(ROWS),C,I),experts)
+    assert r.status == "degraded" and set(r.confirmed) == {"broker/backlog"}
+    assert t[1].missing == "TimeoutError" and r.calls == 4
