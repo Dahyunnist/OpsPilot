@@ -13,3 +13,6 @@ Windows NN Python，python -m pytest -q -p no:cacheprovider tests/test_autonomou
 选择进程内有界循环和类型化交接，避免为两个同进程任务引入 HTTP、额外图状态和重试。只在显式声明独立时并行，其余串行。共享调用和读取配额，取消和超时在调用边界检查，无法强杀阻塞 provider。固定工具参数继承事件窗口、服务和一跳拓扑，模型只能选来源。每轮只提出一个候选，冲突时保留分歧并要求复查，不做多数表决。未覆盖依赖图、自动质询补查、开放根因语义证明或真实模型成本控制。旧 autonomous 保留历史协议，v2 是实验路径，真实接入前须解决复合候选和预算。旧 lab 硬编码未整体迁移。未联网核对 A2A 版本。
 
 JSONL 接收和消费仍单机，全量扫描、文件增长和写后崩溃窗口存在。已有 distributed.Scheduler 供外置部署。local_jobs.LocalJobs 仅在停写的可信副本上试迁移。SQLite ≥3.35，ingest(lines, unix_time) 只收已静默事件，重复键变更拒绝。claim 返回租约和事件，finish 传结果完成或传 None 退避，过期重领，按事件 ID 幂等，至少一次。导入前须排除已有完成记录。回滚时停新消费者，用 completed() 对齐旧结果后恢复原 spool。保留全部历史，未启用自动清理或在线双写。
+
+## 后续收口
+复合终止候选上限已从一条提升到四条。review_cli 支持离线五策略和标准导出。GuardedReview 增加进程内整笔预留和精确出站许可，未连接真实供应商。SQLite 试迁移增加一次规则消费和导出。旧入口保持原语义，尚未替换默认 JSONL。源码验证见 tests/test_upgrade.py。

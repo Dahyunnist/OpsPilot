@@ -266,3 +266,5 @@ See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract repor
 
 ## 自主调查实验入口
 运行 `python -m scripts.inquiry_calibration`，无需密钥。见 [演示](docs/demo.md)、[架构审计](docs/architecture-audit.md) 和 [八案脚本校准](reports/upgrade-evaluation/README.md)。实验路径独立于默认告警消费者。外部微服务和真实模型对照待验收。
+
+运行 `python -m opspilot.review_cli --demo --strategy auto` 可复现复合案。三轮 Auto 为 7/8、6/8、7/8，首轮未升级，第三轮支持多候选。均为同集开发校准。官方 Demo 八种配置只完成生成核验，实际部署 0。
