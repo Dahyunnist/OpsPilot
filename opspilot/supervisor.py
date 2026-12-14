@@ -52,7 +52,7 @@ def supervise(session, experts, *, parallel=False, independent=False, initial=()
         merged.observations.extend(r.observations)
         merged.hypotheses.extend(r.hypotheses)
         merged.confirmed.update(r.confirmed)
-    conflicts = {t.hypothesis for t in tasks if t.contradictions}
+    conflicts = {h.cause for h in merged.hypotheses if h.contradictions}
     refs = {}
     for cause, ids in merged.confirmed.items():
         for key in ids:

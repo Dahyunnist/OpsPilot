@@ -161,7 +161,7 @@ def test_frozen_replay():
     from pathlib import Path
     from scripts.inquiry_calibration import evaluate
     saved = json.loads(Path("reports/upgrade-evaluation/paired.json").read_text())
-    live = evaluate()
+    live = evaluate(legacy=True)
     for key in ("config_sha","snapshot_sha","max_calls","max_reads"):
         assert live[key] == saved[key]
     for arm, rows in live["traces"].items():
@@ -189,3 +189,33 @@ def test_disagreement():
     r,_ = supervise(Session(Snapshot(ROWS),C,I),
                     {"primary":(a,None),"challenge":(b,None)})
     assert r.status == "abstain" and "broker/backlog" in r.reason
+
+def test_compound_order_invariant():
+    from scripts.inquiry_calibration import trial
+    for arm in ("auto","single","multi"):
+        for case in ("ambt","tbma"):
+            assert set(trial(case,arm)["confirmed"]) == {"broker/backlog","broker/slow_publish"}
+
+
+def test_compound_checks_all_candidates():
+    extra = dict(SLOW, contradictions=["1"], missing="verify")
+    s = Session(Snapshot(ROWS), C, I)
+    r = s.run(actor("logs","metrics","traces",dict(BACK,additional=[extra])))
+    assert set(r.confirmed) == {"broker/backlog"}
+    assert r.reason == "unverified_or_contradicted"
+    extra["support"] = ["ghost"]
+    assert not s.run(actor("logs","metrics","traces",dict(BACK,additional=[extra]))).confirmed
+
+
+def test_compound_frozen():
+    from scripts.inquiry_calibration import evaluate
+    from pathlib import Path
+    import json
+    root = Path("reports/upgrade-evaluation")
+    old = json.loads((root/"paired.json").read_text())
+    new = json.loads((root/"compound.json").read_text())
+    current = evaluate()
+    assert old["snapshot_sha"] == new["snapshot_sha"] == current["snapshot_sha"]
+    for arm in current["metrics"]:
+        assert current["metrics"][arm]["exact"] == new["metrics"][arm]["exact"]
+    assert old["metrics"]["auto"]["exact"] == 6

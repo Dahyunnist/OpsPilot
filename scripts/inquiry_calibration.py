@@ -25,6 +25,9 @@ LABELS = [[A],[B],[A,B],[],[],["broker/clock_skew"],[B],[A]]
 
 
 class Script:
+    def __init__(self, legacy=False):
+        self.legacy = legacy
+
     def complete(self, instruction, message, limit):
         ctx = json.loads(message)
         facts = ctx["facts"]
@@ -33,6 +36,7 @@ class Script:
         for source in ("logs","metrics","traces"):
             if source in ctx["tools"]:
                 return {"data":dict(answer, action="query", tool=source)}
+        proposals = {}
         for key, row in facts.items():
             error = row["attributes"].get("error_type")
             if error not in ("Backpressure","PublishTimeout"):
@@ -40,12 +44,17 @@ class Script:
             cause, other = (A,"metrics") if error == "Backpressure" else (B,"traces")
             for ref, signal in facts.items():
                 if signal["source"] == other:
-                    return {"data":dict(answer, action="finish", cause=cause,
-                                        support=[key,ref], reason="paired")}
+                    proposals.setdefault(cause, dict(cause=cause, support=[key,ref],
+                                                      contradictions=[], missing=""))
+        if proposals:
+            first, *rest = proposals.values()
+            answer.update(first, action="finish", reason="paired")
+            if not self.legacy:
+                answer["additional"] = rest
         return {"data":answer}
 
 
-def trial(case, arm):
+def trial(case, arm, legacy=False):
     rows = [dict(record_id=k, source=SIGNALS[k][0], attributes=SIGNALS[k][1],
                  timestamp=START, service="broker") for k in case]
     incident = Incident("dispatch",START,"2026-01-01T00:01:00Z",digest(rows))
@@ -59,10 +68,10 @@ def trial(case, arm):
         if arm != "auto":
             r = session.run()
     elif mode == "multi":
-        r,_ = supervise(session, {"load":(Script(),["logs","metrics"]),
-                                 "span":(Script(),["logs","traces"])}, initial=["logs"])
+        r,_ = supervise(session, {"load":(Script(legacy),["logs","metrics"]),
+                                 "span":(Script(legacy),["logs","traces"])}, initial=["logs"])
     else:
-        r = session.run(Script(), initial=["logs","metrics"] if mode == "fixed" else ["logs"],
+        r = session.run(Script(legacy), initial=["logs","metrics"] if mode == "fixed" else ["logs"],
                         fixed=mode == "fixed")
     return dict(input_sha=digest(vars(incident)), status=r.status, confirmed=r.confirmed,
                 observations=r.observations, calls=r.calls, reads=4-session.queries,
@@ -94,8 +103,8 @@ def score(rows):
                 reads=sum(r["reads"] for r in rows), p50_ms=times[3], p95_ms=times[-1])
 
 
-def evaluate():
-    traces = {arm:[trial(case,arm) for case in CASES]
+def evaluate(legacy=False):
+    traces = {arm:[trial(case,arm,legacy) for case in CASES]
               for arm in ("rules","fixed","single","multi","auto")}
     for batch in zip(*traces.values()):
         if len({r["input_sha"] for r in batch}) != 1:
