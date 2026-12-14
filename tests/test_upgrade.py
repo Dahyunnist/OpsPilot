@@ -219,3 +219,48 @@ def test_compound_frozen():
     for arm in current["metrics"]:
         assert current["metrics"][arm]["exact"] == new["metrics"][arm]["exact"]
     assert old["metrics"]["auto"]["exact"] == 6
+
+def test_approved_budget():
+    from opspilot.guarded_review import GuardedReview
+    from opspilot.evidence import digest
+    factory = Mock()
+    factory.return_value.model = "fake"
+    provider = factory.return_value.complete
+    provider.return_value = {"usage":{"prompt_tokens":2,"completion_tokens":3},"data":{}}
+    args = dict(factory=factory, model="fake", approved=[digest(["fake","s","u",8])],
+                count=lambda *_:2,input_price=1,output_price=2,max_calls=3,input_limit=4)
+    for enabled,cap,user in [(False,20,"u"),(True,19,"u"),(True,20,"different")]:
+        with pytest.raises((PermissionError,RuntimeError)):
+            GuardedReview(**args,cap=cap,allow=enabled).complete("s",user,8)
+    factory.assert_not_called()
+    gate = GuardedReview(**args,cap=60,allow=True)
+    gate.complete("s","u",8)
+    assert gate.used == 8 and gate.reserved == 20
+    provider.return_value = {"data":{}}
+    with pytest.raises(ValueError):
+        gate.complete("s","u",8)
+    with pytest.raises(PermissionError):
+        gate.complete("s","u",8)
+    assert gate.reserved == 40 and provider.call_count == 2
+    factory.assert_called_once()
+
+
+@pytest.mark.parametrize("arm",["rules","fixed","single","multi","auto"])
+def test_entry(arm,capsys):
+    from opspilot.review_cli import main
+    import json
+    assert main(["--demo","--strategy",arm]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["provider_calls"] == 0
+    assert len(r["result"]["confirmed"]) == (1 if arm == "fixed" else 2)
+
+def test_unrestricted_provider_denied():
+    from opspilot.review_cli import review
+    from scripts.inquiry_calibration import fixture
+    incident,rows = fixture("am")
+    m = Mock()
+    with pytest.raises(PermissionError):
+        review(C,incident,rows,"single",m)
+    m.complete.assert_not_called()
+    with pytest.raises(ValueError):
+        review(C,incident,rows[:-1],"rules")

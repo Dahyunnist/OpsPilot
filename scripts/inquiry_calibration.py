@@ -54,10 +54,15 @@ class Script:
         return {"data":answer}
 
 
-def trial(case, arm, legacy=False):
+def fixture(case):
     rows = [dict(record_id=k, source=SIGNALS[k][0], attributes=SIGNALS[k][1],
                  timestamp=START, service="broker") for k in case]
     incident = Incident("dispatch",START,"2026-01-01T00:01:00Z",digest(rows))
+    return incident, rows
+
+
+def trial(case, arm, legacy=False):
+    incident, rows = fixture(case)
     session = Session(Snapshot(rows),CONFIG,incident,calls=8,queries=4)
     start = perf_counter()
     mode = arm
