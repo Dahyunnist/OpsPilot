@@ -264,3 +264,14 @@ def test_unrestricted_provider_denied():
     m.complete.assert_not_called()
     with pytest.raises(ValueError):
         review(C,incident,rows[:-1],"rules")
+
+def test_external_materials_fail_closed(tmp_path):
+    from scripts.otel_scenarios import prepare, FILES, render, CASES
+    assert len(CASES) == 8 and len(CASES["compound"]) == 2
+    (tmp_path/"docker-compose.yml").write_text("drift")
+    out = tmp_path/"flags.json"
+    with pytest.raises(ValueError):
+        prepare(tmp_path,"control",out)
+    assert not out.exists()
+    with pytest.raises(ValueError):
+        render(b"{}", "control")

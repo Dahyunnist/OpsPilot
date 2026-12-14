@@ -1,0 +1,19 @@
+{
+  "revision": "63649d6d6a59de88fb421b88c3c3a6185b6d21ad",
+  "materials": {
+    "docker-compose.yml": "c9801f63a855f896873d4b0ea75956ab62796b1e90fbedb1d985e36a21fd5b58",
+    "docker-compose.minimal.yml": "22f75bacb04f44cd02796b08d7b6e89d935799a8a2b44933871fea4143df8cf7",
+    "src/flagd/demo.flagd.json": "1ee5c0258e3e13609ecec75979cee286ab00f442d288112e39e3db8433d176c6"
+  },
+  "generated": {
+    "control": "41ff4cd978faf14c66eb24a79df4b73316c655b38425668a251c6793a5aca9ad",
+    "delay": "2c55c4e8aca3346a2af76fce583de81cd9d30d50e00a8c29de302d03d25c0eaf",
+    "cache": "f530ebd68d9058003681151b61e83f85d7e8f24b8eb79df72673e460f123bdce",
+    "disconnect": "449246563e9b3aa968527860bab8b7188094a79c41048f35831d8f40a4a5a38d",
+    "partial": "80e783924d768a7548af69098cfc0cf5255cf27ccea9ac5f82af93bdfb3ded2d",
+    "catalog": "db472e89b8b997fd4b9de6e2e212c78e2736771624ea47f84d8064eb9605ee8a",
+    "compound": "87fe6ab66b5cfb1ace9528f7b291f4ce178cc088e43e98adf805ddcaac4f7b12",
+    "unseen": "ae3ff892f066250a857cbc00280ec92b5aa8f18648c54a8fc4f286c67e452557"
+  },
+  "deployments": 0
+}
