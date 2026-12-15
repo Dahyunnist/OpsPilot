@@ -325,3 +325,10 @@ def test_error_not_empty():
     assert r.status == "degraded" and r.reason == "incomplete_observations"
     assert all(o["status"] == "error" for o in r.observations)
     assert Session(Snapshot([]),C,I).run().status == "abstain"
+
+def test_unique_service_from_citations():
+    session = Session(Snapshot(ROWS),C,I)
+    r = session.run(actor("logs","metrics",dict(BACK,cause="backlog")))
+    assert set(r.confirmed) == {"broker/backlog"}
+    assert not session.run(actor("logs","metrics",dict(BACK,cause="dispatch/backlog"))).confirmed
+    assert not session.run(actor("logs",dict(cause="backlog",support=["0"]))).confirmed

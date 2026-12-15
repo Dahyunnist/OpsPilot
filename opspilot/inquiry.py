@@ -134,6 +134,12 @@ class Session:
                         if (not isinstance(ids,list) or len(ids)>30 or len(set(ids)) != len(ids)
                                 or any(k not in facts for k in ids)):
                             raise ValueError("citation")
+                    if cause and "/" not in cause:
+                        services = {facts[k]["service"] for k in item["support"]}
+                        if len(services) == 1:
+                            cause = next(iter(services)) + "/" + cause
+                    if any(other.cause == cause for other in candidates):
+                        raise ValueError("duplicate candidate")
                     candidates.append(Hypothesis(cause, tuple(item["support"]),
                                                  tuple(item["contradictions"]), str(item["missing"])[:160]))
                 report.hypotheses.extend(candidates)
