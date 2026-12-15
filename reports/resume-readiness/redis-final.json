@@ -1,0 +1,129 @@
+{
+  "image": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+  "cases": [
+    {
+      "case": "normal",
+      "ops": [
+        "GET"
+      ],
+      "window": [
+        "2026-12-15T07:06:28.144645+00:00",
+        "2026-12-15T07:06:28.403913+00:00"
+      ],
+      "sha": "e9e2b980516c8a07ca90f76360a616f793ea0f0b13612fef6853a35908f9cdea",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 124.59680000029039,
+      "recovery": true,
+      "deltas": {},
+      "responses": [
+        "text"
+      ],
+      "match": true
+    },
+    {
+      "case": "type",
+      "ops": [
+        "LPUSH"
+      ],
+      "window": [
+        "2026-12-15T07:06:29.489513+00:00",
+        "2026-12-15T07:06:29.802490+00:00"
+      ],
+      "sha": "d29f2d4e6b0888196d848fd511b9ad61f3485ece337f77a086b4dca7774d58a0",
+      "status": "supported",
+      "predictions": {
+        "cache/WRONGTYPE": [
+          "l0",
+          "mWRONGTYPE"
+        ]
+      },
+      "sources": {
+        "logs": "ok",
+        "metrics": "ok"
+      },
+      "ms": 168.2357999998203,
+      "recovery": true,
+      "deltas": {
+        "WRONGTYPE": 1
+      },
+      "responses": [
+        "WRONGTYPE"
+      ],
+      "match": true
+    },
+    {
+      "case": "compound",
+      "ops": [
+        "LPUSH",
+        "INCR"
+      ],
+      "window": [
+        "2026-12-15T07:06:30.979002+00:00",
+        "2026-12-15T07:06:31.288131+00:00"
+      ],
+      "sha": "95d655c2675b740b8cb4e50d88b1583c1f8d8b45fdeea935fb1900aa91ddc126",
+      "status": "supported",
+      "predictions": {
+        "cache/WRONGTYPE": [
+          "l0",
+          "mWRONGTYPE"
+        ],
+        "cache/ERR": [
+          "l1",
+          "mERR"
+        ]
+      },
+      "sources": {
+        "logs": "ok",
+        "metrics": "ok"
+      },
+      "ms": 203.3540999982506,
+      "recovery": true,
+      "deltas": {
+        "ERR": 1,
+        "WRONGTYPE": 1
+      },
+      "responses": [
+        "WRONGTYPE",
+        "ERR"
+      ],
+      "match": true
+    },
+    {
+      "case": "missing",
+      "ops": [
+        "LPUSH"
+      ],
+      "window": [
+        "2026-12-15T07:06:32.343705+00:00",
+        "2026-12-15T07:06:32.610710+00:00"
+      ],
+      "sha": "b09102e9c7c0406acc6f44d3ad6f28fb3d55f6496b0a00c81e5fd6d09378862a",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 131.71539999893866,
+      "recovery": true,
+      "deltas": {
+        "ERR": 0,
+        "WRONGTYPE": 1
+      },
+      "responses": [
+        "WRONGTYPE"
+      ],
+      "match": true
+    }
+  ],
+  "provider_calls": 0,
+  "version": "redis_version:7.4.11",
+  "clean": true,
+  "unchanged": true
+}

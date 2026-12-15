@@ -1,0 +1,103 @@
+{
+  "image": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+  "cases": [
+    {
+      "case": "normal",
+      "ops": [
+        "GET"
+      ],
+      "window": [
+        "2026-12-15T07:05:50.627540+00:00",
+        "2026-12-15T07:05:51.077143+00:00"
+      ],
+      "sha": "cf02d30735c78cda2d91811768474b027a2f23243987d507ccd275a7f004e283",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 227.82240000015008,
+      "recovery": true,
+      "responses": [
+        "text"
+      ],
+      "match": true
+    },
+    {
+      "case": "type",
+      "ops": [
+        "LPUSH"
+      ],
+      "window": [
+        "2026-12-15T07:05:53.016068+00:00",
+        "2026-12-15T07:05:53.521085+00:00"
+      ],
+      "sha": "209a7fb9c5861ddd1c0afbcb77ff6b4dad9bf5acdf3dd382f5a6486661e2b154",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 247.6767000007385,
+      "recovery": true,
+      "responses": [
+        "WRONGTYPE"
+      ],
+      "match": false
+    },
+    {
+      "case": "compound",
+      "ops": [
+        "LPUSH",
+        "INCR"
+      ],
+      "window": [
+        "2026-12-15T07:05:55.418568+00:00",
+        "2026-12-15T07:05:55.848715+00:00"
+      ],
+      "sha": "60e3f4968a6e8bf20867d3774e5aff373351369bb19f86ba2e437651b7b816aa",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 302.2060000002966,
+      "recovery": true,
+      "responses": [
+        "WRONGTYPE",
+        "ERR"
+      ],
+      "match": false
+    },
+    {
+      "case": "missing",
+      "ops": [
+        "LPUSH"
+      ],
+      "window": [
+        "2026-12-15T07:05:56.774353+00:00",
+        "2026-12-15T07:05:57.011467+00:00"
+      ],
+      "sha": "9d303e1e02d6c003f982e66ca1db7c58440f15084a0848ded8a13323bf2cac27",
+      "status": "abstain",
+      "predictions": {},
+      "sources": {
+        "logs": "ok",
+        "metrics": "empty"
+      },
+      "ms": 105.66639999888139,
+      "recovery": true,
+      "responses": [
+        "WRONGTYPE"
+      ],
+      "match": true
+    }
+  ],
+  "provider_calls": 0,
+  "version": "redis_version:7.4.11",
+  "clean": true,
+  "unchanged": false
+}
