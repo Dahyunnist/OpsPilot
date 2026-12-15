@@ -83,23 +83,23 @@ def freeze(model):
                 config=digest(CONFIG),per_arm_limit=8,arms=ARMS,max_calls=120,reserve=0.18432)
 
 
-def main():
+def main(*, workload=None, ledger=LEDGER, env_file=Path(".env")):
     parser = argparse.ArgumentParser()
     parser.add_argument("--execute-sha")
     args = parser.parse_args()
-    load_project_env()
+    load_project_env(env_file)
     model = os.environ["LLM_MODEL"]
-    plan = freeze(model)
+    plan = freeze(model) if workload is None else workload.freeze(model)
     sha = digest(plan)
     print(sha,len(plan["payloads"]),flush=True)
     if not args.execute_sha:
         return
-    if args.execute_sha != sha or not LEDGER.is_file() or not LEDGER.read_bytes().startswith(
+    if args.execute_sha != sha or not ledger.is_file() or not ledger.read_bytes().startswith(
             Path("reports/api-cost-ledger.jsonl").read_bytes()):
         raise ValueError("plan or ledger drift")
     if os.environ["LLM_BASE_URL"].rstrip("/") != "https://api.deepseek.com":
         raise ValueError("endpoint")
-    budget = RunBudget(CAP_USD,LEDGER,model,plan["reserve"])
+    budget = RunBudget(CAP_USD,ledger,model,plan["reserve"])
     if not 0 <= budget.prior_spent_usd <= CAP_USD-plan["reserve"]:
         raise ValueError("cap")
     key = os.environ["LLM_API_KEY"]
@@ -155,9 +155,10 @@ def main():
                 before = time.monotonic()
                 paid = len(cache)
                 prior = budget.spent_usd
-                r = execute(case,arm,send)
+                run_case = execute if workload is None else workload.execute
+                r = run_case(case,arm,send)
                 row = dict(status=r.status,confirmed=r.confirmed,observations=r.observations,
-                           calls=r.calls,reads=r.queries,ms=(time.monotonic()-before)*1000,
+                           calls=r.calls,reads=r.queries,reason=r.reason,pending=[h.cause for h in r.hypotheses if h.cause not in r.confirmed],ms=(time.monotonic()-before)*1000,
                            requests=len(cache)-paid,cost=budget.spent_usd-prior)
                 save(dict(arm=arm,row=row))
                 results[arm].append(row)

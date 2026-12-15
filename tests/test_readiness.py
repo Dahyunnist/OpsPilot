@@ -20,3 +20,23 @@ def test_denied_cached_source():
     s.read("metrics")
     r=s.run(Script(),initial=["metrics"],domain=["logs"])
     assert r.status == "degraded" and not r.calls and not r.observations
+
+
+def test_paired_plan():
+    from scripts.readiness_trial import Workload
+    plan = Workload.freeze("fake")
+    assert len(plan["payloads"]) == 57
+    assert len(set(plan["inputs"])) == 8
+    assert plan["per_arm_limit"] == 4
+    assert not set(plan["payloads"]) & set(Workload.freeze("other")["payloads"])
+
+
+def test_host_record():
+    from pathlib import Path
+    root=Path("reports/resume-readiness")
+    for file,expected in [("redis",2),("redis-recheck",2),("redis-final",4)]:
+        report=json.loads((root/(file+".json")).read_text())
+        assert report["clean"] and all(c["recovery"] for c in report["cases"])
+        assert sum(c["match"] for c in report["cases"])==expected
+    assert report["cases"][-1]["status"]=="abstain"
+    assert len(report["cases"][2]["predictions"])==2
