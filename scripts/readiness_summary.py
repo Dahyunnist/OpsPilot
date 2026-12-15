@@ -7,14 +7,17 @@ from scripts.inquiry_calibration import LABELS
 PLAN="cb821d79b0159defa14621122f4d1c70bbc595aee6f12f7926193e1e49d46576"
 
 
-def summarize():
-    log=[json.loads(line) for line in (ROOT/(PLAN+".jsonl")).read_text().splitlines()]
+RETEST="0d8b33f89ecbb5325f2794ac5149131b533174902f70bcb3aed1a758ceef9681"
+
+
+def summarize(plan_id=PLAN):
+    log=[json.loads(line) for line in (ROOT/(plan_id+".jsonl")).read_text().splitlines()]
     plan=log[0]["plan"]
-    if digest(plan)!=PLAN:
+    if digest(plan)!=plan_id:
         raise ValueError("plan mismatch")
     rows=[x for x in log if "row" in x]
     replies=[x["reply"] for x in log if "reply" in x]
-    out=dict(plan=PLAN,revision="674a9d5",kind="synthetic development",rows=[],
+    out=dict(plan=plan_id,revision="674a9d5" if plan_id==PLAN else "ad7847a",kind="synthetic development",rows=[],
              attempts=sum("intent" in x for x in log),completed=len(replies),
              tokens={k:sum(r["usage"][k] for r in replies)
                      for k in ("prompt_tokens","completion_tokens")})
@@ -45,8 +48,10 @@ def summarize():
 
 
 if __name__=="__main__":
-    out=summarize()
-    with Path("reports/resume-readiness/paid.json").open("x") as target:
+    import sys
+    retry = sys.argv[1:] == ["--retest"]
+    out=summarize(RETEST if retry else PLAN)
+    with Path("reports/resume-readiness/retest.json" if retry else "reports/resume-readiness/paid.json").open("x") as target:
         json.dump(out,target,indent=2)
     print(out["attempts"],out["completed"],out["tokens"])
     for arm in ARMS:

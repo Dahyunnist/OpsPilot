@@ -40,3 +40,16 @@ def test_host_record():
         assert sum(c["match"] for c in report["cases"])==expected
     assert report["cases"][-1]["status"]=="abstain"
     assert len(report["cases"][2]["predictions"])==2
+
+def test_paid_artifacts():
+    from pathlib import Path
+    root = Path("reports/resume-readiness")
+    for name,total,hits in [("paid",39,[7,3,1,1,5]),("retest",43,[7,6,6,6,7])]:
+        d=json.loads((root/(name+".json")).read_text())
+        rows=d["rows"]
+        assert d["attempts"]==d["completed"]==total==sum(r["provider_requests"] for r in rows)
+        assert len({(r["input_sha"],r["arm"]) for r in rows})==len(rows)==40
+        assert all(r["queries"]<=3 and r["model_steps"]<=4 for r in rows)
+        assert [sum(r["exact"] for r in rows if r["arm"]==a)
+                for a in ("rules","fixed","single","multi","auto")]==hits
+        assert not any(set(r)&{"prompt","reply","messages","user","raw"} for r in rows)

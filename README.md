@@ -57,3 +57,9 @@ python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts
 运行 `python -m opspilot.review_cli --demo --strategy auto`，查看同一事件中两个故障的证据。该示例离线运行，不执行处置。
 
 [演示指南](docs/demo.md) · [架构审计](docs/architecture-audit.md) · [评测记录](reports/upgrade-evaluation/)
+
+## 查看自主调查轨迹
+
+运行 `python -m opspilot.review_cli --demo --strategy auto`。演示使用脚本回答，不需要密钥。查看 observations、pending、counterevidence、sources 和 budget。外部快照只读规则模式。旧告警入口默认 JSONL 和规则。
+
+[投递前验收与失败记录](reports/resume-readiness/README.md) · [简历证据](docs/resume-evidence.md)
