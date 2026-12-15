@@ -3,10 +3,10 @@ import argparse
 from dataclasses import asdict
 import json
 from pathlib import Path
-from .evidence import Incident, digest, exports
+from .evidence import Incident, EvidenceQuery, digest, exports
 from .inquiry import Session
 from .guarded_review import GuardedReview
-from .sources import Snapshot, profile
+from .sources import Snapshot, profile, TOOLS
 from .supervisor import route, supervise
 
 
@@ -14,6 +14,21 @@ def review(config, incident, rows, strategy="rules", reviewer=None):
     if digest(rows) != incident.revision:
         raise ValueError("snapshot changed")
     session = Session(Snapshot(rows), config, incident)
+    report = dispatch(session,strategy,reviewer)
+    report.budget = dict(calls=8-session.calls, reads=4-session.queries,call_limit=8,read_limit=4)
+    for source in config.get("sources",TOOLS):
+        key = EvidenceQuery(incident,source).fingerprint(config)
+        report.sources[source] = session.cache.get(key, ("unqueried",{}))[0]
+    report.pending = [h for h in report.hypotheses if h.cause and h.cause not in report.confirmed]
+    report.counterevidence = sorted({k for h in report.hypotheses for k in h.contradictions})
+    report.missing = [k for k,v in report.sources.items() if v != "ok"]
+    if any(v in ("error","possibly_truncated") for v in report.sources.values()):
+        report.status = "degraded"
+    return report
+
+
+def dispatch(session,strategy,reviewer):
+    config = session.config
     if strategy == "auto":
         baseline = session.run()
         strategy = route(session,baseline.confirmed)

@@ -25,6 +25,11 @@ class InvestigationReport:
     reason: str = ""
     calls: int = 0
     queries: int = 0
+    budget: dict = field(default_factory=dict)
+    sources: dict = field(default_factory=dict)
+    pending: list = field(default_factory=list)
+    counterevidence: list = field(default_factory=list)
+    missing: list = field(default_factory=list)
 
 
 class Session:
