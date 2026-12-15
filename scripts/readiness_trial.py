@@ -10,11 +10,22 @@ from opspilot.evidence import digest
 from scripts.inquiry_calibration import fixture, CONFIG, CASES
 from scripts import paid_dispatch as paid
 
-PROMPT = paid.SYSTEM + (
+LEGACY = paid.SYSTEM + (
     " Mandatory JSON contract v3. For finish/abstain reason must be a nonempty explanation. "
     "Qualify each fault with the observed service and slash. If evidence is insufficient, "
     "give a provisional cause when plausible with missing checks. Only query advertised tools. "
     "No fabricated citations. Do not repeat a query.")
+
+
+PROMPT = LEGACY + (
+    " Count distinct facts[id].source values: logs plus traces suffice, logs plus metrics suffice. "
+    "An empty unrelated source is not a veto. Facts dictionary keys only as citations. "
+    "For supported configured faults copy canonical suffix exactly: backlog or slow_publish. "
+    "Keep provisional unknown causes separate. Never combine causes in a string. "
+    "Query replies must have exactly these keys: action, cause, support, contradictions, "
+    "missing, reason, tool. NO arguments field. Additional findings only on finish. "
+    "Each additional object has exactly cause, support, contradictions, missing."
+)
 
 
 class Workload:
