@@ -1,0 +1,292 @@
+{
+  "plan_sha": "1b055b81e82a1c9e268aeade9dc863465686f072b2befd83c0189b19812b4c53",
+  "requests": 43,
+  "first": {
+    "rules": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0.0,
+      "reads": 32,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0
+    },
+    "fixed": {
+      "n": 8,
+      "exact": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        0,
+        0
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 7,
+      "usd": 0.00109491,
+      "reads": 16,
+      "p50_ms": 1110.0000000000136,
+      "p95_ms": 1437.0000000000118
+    },
+    "single": {
+      "n": 8,
+      "exact": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        0,
+        0
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 20,
+      "usd": 0.00283297,
+      "reads": 24,
+      "p50_ms": 2780.999999999949,
+      "p95_ms": 4327.9999999999745
+    },
+    "multi": {
+      "n": 8,
+      "exact": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        0,
+        0
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 16,
+      "usd": 0.00236455,
+      "reads": 32,
+      "p50_ms": 3078.000000000088,
+      "p95_ms": 3500.0
+    },
+    "auto": {
+      "n": 8,
+      "exact": 6,
+      "precision": 1.0,
+      "recall": 0.5714285714285714,
+      "f1": 0.7272727272727273,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 1,
+      "citations": [
+        8,
+        8
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0.0,
+      "reads": 28,
+      "p50_ms": 0.0,
+      "p95_ms": 15.99999999996271
+    }
+  },
+  "offline_replay": {
+    "rules": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 32,
+      "statuses": [
+        "supported",
+        "supported",
+        "supported",
+        "abstain",
+        "abstain",
+        "abstain",
+        "supported",
+        "supported"
+      ]
+    },
+    "fixed": {
+      "n": 8,
+      "exact": 2,
+      "precision": 1.0,
+      "recall": 0.14285714285714285,
+      "f1": 0.25,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        2,
+        2
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 16,
+      "statuses": [
+        "degraded",
+        "abstain",
+        "supported",
+        "abstain",
+        "abstain",
+        "abstain",
+        "abstain",
+        "degraded"
+      ]
+    },
+    "single": {
+      "n": 8,
+      "exact": 5,
+      "precision": 1.0,
+      "recall": 0.42857142857142855,
+      "f1": 0.6,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        6,
+        6
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 24,
+      "statuses": [
+        "supported",
+        "supported",
+        "degraded",
+        "abstain",
+        "abstain",
+        "abstain",
+        "supported",
+        "degraded"
+      ]
+    },
+    "multi": {
+      "n": 8,
+      "exact": 4,
+      "precision": 1.0,
+      "recall": 0.42857142857142855,
+      "f1": 0.6,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 2,
+      "citations": [
+        6,
+        6
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 32,
+      "statuses": [
+        "degraded",
+        "supported",
+        "supported",
+        "abstain",
+        "abstain",
+        "abstain",
+        "supported",
+        "degraded"
+      ]
+    },
+    "auto": {
+      "n": 8,
+      "exact": 6,
+      "precision": 1.0,
+      "recall": 0.5714285714285714,
+      "f1": 0.7272727272727273,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 1,
+      "citations": [
+        8,
+        8
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 28,
+      "statuses": [
+        "supported",
+        "supported",
+        "degraded",
+        "abstain",
+        "abstain",
+        "abstain",
+        "supported",
+        "supported"
+      ]
+    }
+  },
+  "inputs": [
+    "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+    "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+    "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+    "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+    "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+    "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+    "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+    "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53"
+  ],
+  "tokens": {
+    "prompt_tokens": 11494,
+    "completion_tokens": 2966
+  }
+}

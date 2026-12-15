@@ -51,3 +51,9 @@ python -m opspilot.alert_webhook --host 127.0.0.1 --port 8088 --queue var/alerts
 ---
 
 [开发记录与评测说明](DEVELOPMENT.md)
+
+## 复现复合故障调查
+
+运行 `python -m opspilot.review_cli --demo --strategy auto`，查看同一事件中两个故障的证据。该示例离线运行，不执行处置。
+
+[演示指南](docs/demo.md) · [架构审计](docs/architecture-audit.md) · [评测记录](reports/upgrade-evaluation/)

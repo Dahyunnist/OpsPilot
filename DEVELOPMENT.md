@@ -263,3 +263,8 @@ See [stage-OP2](docs/learning/stage-OP2.md) and the deterministic contract repor
 
 2026-12-10 A2A 回归：宿主 `tests/test_agents.py` 的 4 个 loopback 用例被 Windows `WinError 10013` 阻断；改在已有 Docker runner 内复跑同一文件，20/20 passed。容器无外网、只读根文件系统、非 root，项目源码只读挂载；模型和外部网络调用均为 0。宿主失败是宿主权限问题，不是 A2A 测试失败。报告：[A2A 容器回归](reports/op3-a2a-container-regression-2026-12-10.json)。该试跑用 NN Python 3.14 site-packages 只读 overlay 到 Python 3.12 容器，禁用 pytest 插件自动加载；不是锁定 Linux 依赖环境，也不是 OpsPilot 全量测试。
 2026-12-10 在禁外网、只读 rootfs 容器内合并复跑 	ests/test_agents.py 与 	ests/test_alert_webhook.py：58 passed。覆盖 A2A loopback、Alertmanager storm、单次派发及预算/超时降级；全为本地合成/fake 测试，无模型或外部网络调用。NN Python 3.14 site-packages 只读 overlay 到 Python 3.12 runner，pytest 插件自动加载关闭；该结果不是锁定 Linux 环境、全量套件或生产负载证明。详见[容器回归报告](reports/op3-a2a-alert-container-regression-2026-12-10.json)。
+
+## 自主调查实验入口
+运行 `python -m scripts.inquiry_calibration`，无需密钥。见 [演示](docs/demo.md)、[架构审计](docs/architecture-audit.md) 和 [八案脚本校准](reports/upgrade-evaluation/README.md)。实验路径独立于默认告警消费者。外部微服务和真实模型对照待验收。
+
+运行 `python -m opspilot.review_cli --demo --strategy auto` 可复现复合案。三轮 Auto 为 7/8、6/8、7/8，首轮未升级，第三轮支持多候选。均为同集开发校准。官方 Demo 八种配置只完成生成核验，实际部署 0。

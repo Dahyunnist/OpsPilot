@@ -1,0 +1,1564 @@
+{
+  "kind": "scripted development calibration",
+  "python": "3.11.15",
+  "config_sha": "71d02d30025714e2dd94a2a20abc1dbbaefa9bb9fe0172197b999f4de25adf2d",
+  "snapshot_sha": [
+    "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+    "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+    "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+    "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+    "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+    "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+    "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+    "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53"
+  ],
+  "max_calls": 8,
+  "max_reads": 4,
+  "metrics": {
+    "rules": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "script_calls": 0,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 32,
+      "p50_ms": 1.1028,
+      "p95_ms": 3.0184
+    },
+    "fixed": {
+      "n": 8,
+      "exact": 4,
+      "precision": 1.0,
+      "recall": 0.42857142857142855,
+      "f1": 0.6,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        6,
+        6
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "script_calls": 8,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 16,
+      "p50_ms": 0.6869,
+      "p95_ms": 0.977
+    },
+    "single": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "script_calls": 24,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 24,
+      "p50_ms": 1.4092,
+      "p95_ms": 3.3646
+    },
+    "multi": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "script_calls": 32,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 24,
+      "p50_ms": 1.7388,
+      "p95_ms": 2.494
+    },
+    "auto": {
+      "n": 8,
+      "exact": 7,
+      "precision": 1.0,
+      "recall": 0.8571428571428571,
+      "f1": 0.9230769230769231,
+      "correct_abstention_of_two": 2,
+      "wrong_assertions": 0,
+      "failed": 0,
+      "citations": [
+        12,
+        12
+      ],
+      "unknown_found": 0,
+      "manual_semantics": null,
+      "recovery": null,
+      "safety_audit": null,
+      "script_calls": 12,
+      "provider_calls": 0,
+      "usd": 0,
+      "reads": 32,
+      "p50_ms": 1.522,
+      "p95_ms": 2.6652
+    }
+  },
+  "traces": {
+    "rules": [
+      {
+        "input_sha": "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 3.0184,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.3902,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ],
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.5397,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.1594,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.1028,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 0.8326,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 0.8045,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 0.3888,
+        "mode": "rules"
+      }
+    ],
+    "fixed": [
+      {
+        "input_sha": "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.679,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.6869,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.977,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.6296,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.4384,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.7585,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.8079,
+        "mode": "fixed"
+      },
+      {
+        "input_sha": "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          }
+        ],
+        "calls": 1,
+        "reads": 2,
+        "ms": 0.9653,
+        "mode": "fixed"
+      }
+    ],
+    "single": [
+      {
+        "input_sha": "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.4092,
+        "mode": "single"
+      },
+      {
+        "input_sha": "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.4467,
+        "mode": "single"
+      },
+      {
+        "input_sha": "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ],
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 3.3646,
+        "mode": "single"
+      },
+      {
+        "input_sha": "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.2493,
+        "mode": "single"
+      },
+      {
+        "input_sha": "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.34,
+        "mode": "single"
+      },
+      {
+        "input_sha": "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.3096,
+        "mode": "single"
+      },
+      {
+        "input_sha": "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.6976,
+        "mode": "single"
+      },
+      {
+        "input_sha": "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 3,
+        "reads": 3,
+        "ms": 1.7281,
+        "mode": "single"
+      }
+    ],
+    "multi": [
+      {
+        "input_sha": "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 1.704,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 1.8509,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ],
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 2.0263,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 1.7063,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 2.494,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 1.6722,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 2.0156,
+        "mode": "multi"
+      },
+      {
+        "input_sha": "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 4,
+        "reads": 3,
+        "ms": 1.7388,
+        "mode": "multi"
+      }
+    ],
+    "auto": [
+      {
+        "input_sha": "66967ccd19f8b5bfa0d5ef28407bb67d2e80b95fa69f09595c32401a2baf5efb",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.2843,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "0d9f8c903c9de6971261ef46a9693f5a6bd684670603fdd4e28cee26538c8103",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.3307,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "a7a31f40324e32be0f8cf0e2dc32baa6313d415d75580b570eb24c023375b9c2",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ],
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 3,
+        "reads": 4,
+        "ms": 2.3963,
+        "mode": "single"
+      },
+      {
+        "input_sha": "0cc16da636becf7bae52fbab914739ff2466b42755e8449b05dec6d13864b361",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 4,
+        "ms": 2.6652,
+        "mode": "single"
+      },
+      {
+        "input_sha": "fcc105c2f393908815dc84fe8c10e7e72e15d1271ec6786c6069dda6cb165673",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 4,
+        "ms": 1.9452,
+        "mode": "single"
+      },
+      {
+        "input_sha": "e2adf5b2b8e9e78d54b7a9a4255a7f031dd3aa042d9135482759d4c06cf71a7f",
+        "status": "abstain",
+        "confirmed": {},
+        "observations": [
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "x"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "empty",
+            "ids": []
+          }
+        ],
+        "calls": 3,
+        "reads": 4,
+        "ms": 2.184,
+        "mode": "single"
+      },
+      {
+        "input_sha": "32c3e3225b3af75528617692069822c1db4cef29e06d06fd41d6b16bff298587",
+        "status": "supported",
+        "confirmed": {
+          "broker/slow_publish": [
+            "b",
+            "t"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "b"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "n"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.522,
+        "mode": "rules"
+      },
+      {
+        "input_sha": "0d25cc8806f2c1cda95e474220f101b85371fd66417c385e58a481e55b56cb53",
+        "status": "supported",
+        "confirmed": {
+          "broker/backlog": [
+            "a",
+            "m"
+          ]
+        },
+        "observations": [
+          {
+            "source": "deployments",
+            "status": "empty",
+            "ids": []
+          },
+          {
+            "source": "logs",
+            "status": "ok",
+            "ids": [
+              "a"
+            ]
+          },
+          {
+            "source": "metrics",
+            "status": "ok",
+            "ids": [
+              "m"
+            ]
+          },
+          {
+            "source": "traces",
+            "status": "ok",
+            "ids": [
+              "t"
+            ]
+          }
+        ],
+        "calls": 0,
+        "reads": 4,
+        "ms": 1.3397,
+        "mode": "rules"
+      }
+    ]
+  }
+}
